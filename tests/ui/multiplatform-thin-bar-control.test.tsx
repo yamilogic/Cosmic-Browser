@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { render, fireEvent, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import WorkspaceContent from '../../src/renderer/src/components/dashboard/WorkspaceContent'
+import { PlatformControlSidebar } from '../../src/renderer/src/platforms/components/PlatformControlSidebar'
 import { useProfileStore } from '../../src/renderer/src/hooks/useProfiles'
 import { useDashboardStore } from '../../src/renderer/src/hooks/useDashboard'
-import type { DashboardProject, DashboardProjectSnapshot } from '../../src/shared/dashboard-contract'
+import type { DashboardProject } from '../../src/shared/dashboard-contract'
 import type { Profile } from '../../src/shared/types'
 
 describe('Multiplatform Vertical Control Sidebar & Re-authenticate Parity', () => {
@@ -81,35 +81,21 @@ describe('Multiplatform Vertical Control Sidebar & Re-authenticate Parity', () =
     createdAt: new Date().toISOString()
   }
 
-  const mockSnapshot = {
-    project: mockProjectWithoutSources,
-    summary: 'Mock Summary',
-    newMessageCount: 0,
-    totalMessageCount: 0,
-    completion: 50,
-    pace: 'on-track',
-    mood: { state: 'calm', signal: 'steady' }
-  } as unknown as DashboardProjectSnapshot
-
-  const defaultProps = {
-    view: { centre: 'card', leftSidebar: 'show', rightSidebar: 'hide', identity: 'card' } as any,
-    summary: {} as any,
-    project: mockProjectWithoutSources,
-    snapshot: mockSnapshot,
-    channels: { teamConnected: true } as any,
-    syncing: false,
-    onSync: vi.fn(),
-    onOpenSettings: vi.fn(),
-    onSelect: vi.fn()
-  }
-
   it('renders PlatformControlSidebar with Re-authenticate at the bottom for Teams even without pre-existing source', () => {
     useProfileStore.setState({ profiles: [mockProfile], activeProfileId: 'prof-1' })
 
+    const handleReauth = vi.fn(() => {
+      void window.api.profiles.startAppLogin('prof-1', 'teams')
+    })
+
     render(
-      <WorkspaceContent
-        {...defaultProps}
-        nav={{ selection: 'c:teams', openGroup: 'slack' } as any}
+      <PlatformControlSidebar
+        open={true}
+        onClose={vi.fn()}
+        platform="teams"
+        project={mockProjectWithoutSources}
+        source={{ id: 'src-teams', appId: 'teams', channels: [] } as any}
+        onReauthenticate={handleReauth}
       />
     )
 
@@ -129,10 +115,18 @@ describe('Multiplatform Vertical Control Sidebar & Re-authenticate Parity', () =
   it('renders PlatformControlSidebar with Re-authenticate at the bottom for WhatsApp even without pre-existing source', () => {
     useProfileStore.setState({ profiles: [mockProfile], activeProfileId: 'prof-1' })
 
+    const handleReauth = vi.fn(() => {
+      void window.api.profiles.startAppLogin('prof-1', 'whatsapp')
+    })
+
     render(
-      <WorkspaceContent
-        {...defaultProps}
-        nav={{ selection: 'c:whatsapp', openGroup: 'slack' } as any}
+      <PlatformControlSidebar
+        open={true}
+        onClose={vi.fn()}
+        platform="whatsapp"
+        project={mockProjectWithoutSources}
+        source={{ id: 'src-wa', appId: 'whatsapp', channels: [] } as any}
+        onReauthenticate={handleReauth}
       />
     )
 

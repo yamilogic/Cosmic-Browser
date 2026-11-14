@@ -146,6 +146,12 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
   it('clicking child tab updates basicActiveTab and selects project', () => {
     const { getAllByText } = render(<BasicSidebarProjectTree baseAppLayout="standard" />)
 
+    // Talk to Project AI button sets basicActiveTab = 'xomni'
+    const aiBtn = getAllByText('Talk to Project AI')[0]
+    expect(aiBtn).toBeDefined()
+    fireEvent.click(aiBtn)
+    expect(useDashboardStore.getState().basicActiveTab).toBe('xomni')
+
     const slackBtn = getAllByText('Slack')[0]
     fireEvent.click(slackBtn)
 
@@ -156,6 +162,53 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
     fireEvent.click(dashBtn)
 
     expect(useDashboardStore.getState().basicActiveTab).toBe('dashboard')
+  })
+
+  it('renders Profile filter dropdown and filters projects by selected profile', () => {
+    useProfileStore.setState({
+      profiles: [
+        {
+          id: 'prof-1',
+          displayName: 'Ashutosh Profile 1',
+          createdAt: new Date().toISOString(),
+          avatarColor: '#6366f1',
+          muted: false,
+          googleAuthStatus: 'not-signed-in',
+          apps: {} as any,
+          customLinks: []
+        },
+        {
+          id: 'prof-2',
+          displayName: 'Ashutosh Profile 2',
+          createdAt: new Date().toISOString(),
+          avatarColor: '#10b981',
+          muted: false,
+          googleAuthStatus: 'not-signed-in',
+          apps: {} as any,
+          customLinks: []
+        }
+      ]
+    })
+
+    const { getByLabelText, queryByText, getByText } = render(<BasicSidebarProjectTree baseAppLayout="standard" />)
+
+    const profileSelect = getByLabelText('Filter by Profile') as HTMLSelectElement
+    expect(profileSelect).toBeDefined()
+
+    // By default, 'all' profiles are shown
+    expect(profileSelect.value).toBe('all')
+    expect(getByText('Rajesh-test-03')).toBeDefined()
+    expect(getByText('Ashutosh-Test-01')).toBeDefined()
+
+    // Filter to 'prof-1' (which owns proj-1 'Rajesh-test-03')
+    fireEvent.change(profileSelect, { target: { value: 'prof-1' } })
+    expect(getByText('Rajesh-test-03')).toBeDefined()
+    // proj-2 belongs to 'prof-2', so it should be filtered out
+    expect(queryByText('Ashutosh-Test-01')).toBeNull()
+
+    // Filter back to 'all'
+    fireEvent.change(profileSelect, { target: { value: 'all' } })
+    expect(getByText('Ashutosh-Test-01')).toBeDefined()
   })
 
   it('clicking project header toggles expand/collapse', () => {

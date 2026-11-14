@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { ScopeAvatarMenu } from './ScopeAvatarMenu'
 import { ChromiumColonMenu } from './ChromiumColonMenu'
 import { SidebarPanelIcon } from '../SidebarPanelIcon'
@@ -182,12 +182,18 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
     }
   }
 
+  const handleTabsWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.deltaY !== 0) {
+      e.currentTarget.scrollLeft += e.deltaY
+    }
+  }, [])
+
   return (
     <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
       {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs + Card Settings + New Tab) */}
       <div className="cosmic-tab-strip" role="tablist">
-        {/* Scrollable Tabs Container with thin scroll slider */}
-        <div className="cosmic-tabs-scroll-area">
+        {/* Scrollable Tabs Container with Chrome/Brave-style flex shrinking & wheel scroll */}
+        <div className="cosmic-tabs-scroll-area" onWheel={handleTabsWheel}>
           {/* If an active project is selected, project its inner workspace sections as tabs */}
           {cardTabs && cardTabs.length > 0 && (
             <>

@@ -88,7 +88,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         flexDirection: 'column',
         position: 'relative',
         zIndex: 20,
-        userSelect: 'none'
+        userSelect: 'none',
+        overflowX: 'hidden'
       }}
       aria-label="Tab Actions and Tools Sidebar"
     >
@@ -151,6 +152,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           flex: 1,
           padding: '16px',
           overflowY: 'auto',
+          overflowX: 'hidden',
           display: 'flex',
           flexDirection: 'column',
           gap: 16

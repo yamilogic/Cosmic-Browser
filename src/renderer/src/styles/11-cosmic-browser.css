@@ -66,23 +66,16 @@ svg {
   height: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
   -webkit-app-region: drag;
 }
 
 .cosmic-tabs-scroll-area::-webkit-scrollbar {
-  height: 3px;
-}
-.cosmic-tabs-scroll-area::-webkit-scrollbar-track {
-  background: transparent;
-}
-.cosmic-tabs-scroll-area::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.25);
-  border-radius: 2px;
-}
-.cosmic-tabs-scroll-area::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.45);
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
 }
 
 .cosmic-tab-strip-spacer {
@@ -172,9 +165,10 @@ svg {
   align-items: center;
   gap: 7px;
   height: 32px;
-  min-width: 90px;
-  max-width: 190px;
-  padding: 0 11px;
+  flex: 0 1 180px;
+  min-width: 38px;
+  max-width: 180px;
+  padding: 0 10px;
   background: transparent;
   border: none;
   border-top-left-radius: 8px;
@@ -183,9 +177,9 @@ svg {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: min-width 0.15s ease, max-width 0.15s ease, background 0.15s ease, color 0.15s ease;
   position: relative;
-  flex-shrink: 0;
+  overflow: hidden;
   -webkit-app-region: no-drag;
 }
 .cosmic-tab:hover {
@@ -286,6 +280,10 @@ svg {
   padding: 0;
   opacity: 0.7;
   transition: all 0.15s ease;
+}
+.cosmic-tab:not(.is-active):not(:hover) .cosmic-tab-close {
+  opacity: 0;
+  pointer-events: none;
 }
 .cosmic-tab-close:hover {
   background: rgba(255, 255, 255, 0.15);

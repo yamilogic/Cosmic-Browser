@@ -217,6 +217,7 @@ describe('ProfileSidebar & Bookmarks Bar Look Switcher', () => {
     const { container } = render(
       <OmniboxBar
         {...defaultOmniboxProps}
+        pinnedProjects={[{ id: 'proj-1', name: 'Test Pinned Card' } as any]}
       />
     )
 
