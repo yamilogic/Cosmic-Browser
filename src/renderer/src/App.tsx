@@ -435,7 +435,6 @@ function App(): React.JSX.Element {
   const isCosmicActive = settings.sidebarLook === 'new-cosmic'
   const isMinimalActive = settings.sidebarLook === 'minimal'
   const isBasicActive = settings.sidebarLook === 'basic'
-  const isAncientActive = settings.sidebarLook === 'ancient'
   const isCosmicOrMinimal = isCosmicActive || isMinimalActive || isBasicActive
   const showCosmicCard = Boolean(isCosmicOrMinimal && cosmicSelectedCardId && !browserAuthBusy)
   const dashboardOpen = useDashboardStore((s) => s.dashboardOpen)
@@ -457,6 +456,8 @@ function App(): React.JSX.Element {
       !showCosmicCard
     )
   const basicActiveTab = useDashboardStore((s) => s.basicActiveTab)
+  const rightControlSidebarOpen = useDashboardStore((s) => s.rightControlSidebarOpen)
+  const setRightControlSidebarOpen = useDashboardStore((s) => s.setRightControlSidebarOpen)
   const activeCardProject = useMemo(() => {
     if (!snapshot || !cosmicSelectedCardId) return null
     const found = (snapshot.projects.find((p) => p.project.id === cosmicSelectedCardId)?.project ?? null) as DashboardProject | null
@@ -469,6 +470,58 @@ function App(): React.JSX.Element {
     }
     return found
   }, [snapshot, cosmicSelectedCardId, activeCompany, companies])
+
+  const activePlatformControl = useMemo(() => {
+    if (topbarMode === 'card' && activeCardProject) {
+      if (basicActiveTab === 'slack') {
+        return {
+          platform: 'slack',
+          label: 'Slack Control',
+          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+        }
+      }
+      if (basicActiveTab === 'teams' || basicActiveTab === 'c:teams') {
+        return {
+          platform: 'teams',
+          label: 'Teams Control',
+          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+        }
+      }
+      if (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp') {
+        return {
+          platform: 'whatsapp',
+          label: 'WhatsApp Control',
+          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+        }
+      }
+    }
+    if (topbarMode === 'browser') {
+      const activeTab = tabs.find((t) => t.id === activeTabId)
+      const url = activeTab?.url || ''
+      if (url.includes('app.slack.com') || url.includes('slack.com')) {
+        return {
+          platform: 'slack',
+          label: 'Slack Control',
+          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+        }
+      }
+      if (url.includes('teams.microsoft.com') || url.includes('teams.live.com')) {
+        return {
+          platform: 'teams',
+          label: 'Teams Control',
+          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+        }
+      }
+      if (url.includes('web.whatsapp.com')) {
+        return {
+          platform: 'whatsapp',
+          label: 'WhatsApp Control',
+          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+        }
+      }
+    }
+    return null
+  }, [topbarMode, activeCardProject, basicActiveTab, tabs, activeTabId, setRightControlSidebarOpen])
 
   const projectCardTabs = useMemo<ProjectCardTabItem[]>(() => {
     if (!activeCardProject) return []
@@ -867,6 +920,15 @@ function App(): React.JSX.Element {
     activeProfile,
     browserUrl
   ])
+
+  useEffect(() => {
+    if (basicActiveTab && topbarMode !== 'card') {
+      setTopbarMode('card')
+      setIsNewTab(false)
+      setShowCompanyObservability(false)
+      setActiveHub(null)
+    }
+  }, [basicActiveTab, topbarMode])
 
   const showEmbed = Boolean(
     adminAuthenticated &&
@@ -1366,8 +1428,10 @@ function App(): React.JSX.Element {
           onSelectProfile={(p) => {
             void handleSelectProfile(p.id)
           }}
+          platformControl={activePlatformControl}
+          rightSidebarOpen={rightControlSidebarOpen}
           onToggleRightSidebar={() => {
-            setApiDrawerState((prev) => ({ ...prev, isOpen: !prev.isOpen }))
+            setRightControlSidebarOpen((prev) => !prev)
           }}
           onToggleFullScreen={() => {
             const e = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })

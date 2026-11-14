@@ -3,10 +3,11 @@ import { render, fireEvent, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import WorkspaceContent from '../../src/renderer/src/components/dashboard/WorkspaceContent'
 import { useProfileStore } from '../../src/renderer/src/hooks/useProfiles'
+import { useDashboardStore } from '../../src/renderer/src/hooks/useDashboard'
 import type { DashboardProject, DashboardProjectSnapshot } from '../../src/shared/dashboard-contract'
 import type { Profile } from '../../src/shared/types'
 
-describe('Multiplatform Thin-Bar Control & Re-authenticate Parity', () => {
+describe('Multiplatform Vertical Control Sidebar & Re-authenticate Parity', () => {
   beforeEach(() => {
     class MockResizeObserver {
       observe = vi.fn()
@@ -35,6 +36,8 @@ describe('Multiplatform Thin-Bar Control & Re-authenticate Parity', () => {
         onSettingsChanged: vi.fn().mockReturnValue(() => undefined)
       }
     } as any
+
+    useDashboardStore.setState({ rightControlSidebarOpen: true })
   })
 
   afterEach(() => {
@@ -100,7 +103,7 @@ describe('Multiplatform Thin-Bar Control & Re-authenticate Parity', () => {
     onSelect: vi.fn()
   }
 
-  it('renders both ⚙️ Control and Re-authenticate buttons on Teams thin bar even without pre-existing source', () => {
+  it('renders PlatformControlSidebar with Re-authenticate at the bottom for Teams even without pre-existing source', () => {
     useProfileStore.setState({ profiles: [mockProfile], activeProfileId: 'prof-1' })
 
     render(
@@ -110,23 +113,20 @@ describe('Multiplatform Thin-Bar Control & Re-authenticate Parity', () => {
       />
     )
 
-    // Verify thin header bar displays Microsoft Teams and Connected
+    // Verify vertical sidebar displays Microsoft Teams and Connected
     expect(screen.getAllByText('Microsoft Teams').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Connected')).toBeDefined()
 
-    // Verify BOTH Control and Re-authenticate exist
-    const controlBtn = screen.getByRole('button', { name: /⚙️ Control/i })
-    const reauthBtn = screen.getByRole('button', { name: /Re-authenticate/i })
-
-    expect(controlBtn).toBeDefined()
+    // Verify Re-authenticate Workspace exists at the bottom of the sidebar
+    const reauthBtn = screen.getByRole('button', { name: /Re-authenticate Workspace/i })
     expect(reauthBtn).toBeDefined()
 
-    // Clicking ⚙️ Control opens TeamsControlModal
-    fireEvent.click(controlBtn)
-    expect(screen.getByTestId('teams-control-modal')).toBeDefined()
+    // Clicking Re-authenticate calls startAppLogin
+    fireEvent.click(reauthBtn)
+    expect(window.api.profiles.startAppLogin).toHaveBeenCalledWith('prof-1', 'teams')
   })
 
-  it('renders both ⚙️ Control and Re-authenticate buttons on WhatsApp thin bar even without pre-existing source', () => {
+  it('renders PlatformControlSidebar with Re-authenticate at the bottom for WhatsApp even without pre-existing source', () => {
     useProfileStore.setState({ profiles: [mockProfile], activeProfileId: 'prof-1' })
 
     render(
@@ -136,19 +136,16 @@ describe('Multiplatform Thin-Bar Control & Re-authenticate Parity', () => {
       />
     )
 
-    // Verify thin header bar displays WhatsApp and Connected
+    // Verify vertical sidebar displays WhatsApp Web and Connected
     expect(screen.getByText('WhatsApp Web')).toBeDefined()
     expect(screen.getByText('Connected')).toBeDefined()
 
-    // Verify BOTH Control and Re-authenticate exist
-    const controlBtn = screen.getByRole('button', { name: /⚙️ Control/i })
-    const reauthBtn = screen.getByRole('button', { name: /Re-authenticate/i })
-
-    expect(controlBtn).toBeDefined()
+    // Verify Re-authenticate Workspace exists at the bottom of the sidebar
+    const reauthBtn = screen.getByRole('button', { name: /Re-authenticate Workspace/i })
     expect(reauthBtn).toBeDefined()
 
-    // Clicking ⚙️ Control opens WhatsAppControlModal
-    fireEvent.click(controlBtn)
-    expect(screen.getByTestId('whatsapp-control-modal')).toBeDefined()
+    // Clicking Re-authenticate calls startAppLogin
+    fireEvent.click(reauthBtn)
+    expect(window.api.profiles.startAppLogin).toHaveBeenCalledWith('prof-1', 'whatsapp')
   })
 })

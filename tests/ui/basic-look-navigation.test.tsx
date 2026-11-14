@@ -291,16 +291,17 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
     useDashboardStore.setState({
       snapshot: mockSnapshot as any,
       cosmicSelectedCardId: 'proj-1',
-      basicActiveTab: 'slack'
+      basicActiveTab: 'slack',
+      rightControlSidebarOpen: true
     })
 
     const { getByText, queryByText } = render(
       <CosmicWorkspaceView sidebarLook="basic" />
     )
 
-    // Should render the Slack Workspace header
+    // Should render the Slack Workspace in PlatformControlSidebar
     expect(getByText('Slack Workspace')).not.toBeNull()
-    expect(getByText('Re-authenticate')).not.toBeNull()
+    expect(getByText('Re-authenticate Workspace')).not.toBeNull()
 
     // Must NOT render the read-only SlackChatTab message
     expect(queryByText(/No stored messages yet/i)).toBeNull()
@@ -347,29 +348,27 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
         projects: [projectWithSource, mockSnapshot.projects[1]]
       } as any,
       cosmicSelectedCardId: 'proj-1',
-      basicActiveTab: 'slack'
+      basicActiveTab: 'slack',
+      rightControlSidebarOpen: true
     })
 
-    const { getByText, queryByText, queryByRole, findByRole } = render(
+    const { getByText, queryByText, queryByRole } = render(
       <CosmicWorkspaceView sidebarLook="basic" />
     )
 
-    // Should render Control button in header
-    expect(getByText(/Control/i)).not.toBeNull()
-    expect(getByText('Re-authenticate')).not.toBeNull()
+    // Should render PlatformControlSidebar with Slack Workspace and Re-authenticate Workspace
+    expect(getByText('Slack Workspace')).not.toBeNull()
+    expect(getByText('Connected')).not.toBeNull()
+    expect(getByText('Re-authenticate Workspace')).not.toBeNull()
 
     // Must NOT render yellow banner
     expect(queryByText(/Choose the 2–3 channels this card should scrape/i)).toBeNull()
 
     // Must NOT automatically open the control modal dialog
     expect(queryByRole('dialog', { name: /workspace control/i })).toBeNull()
-
-    // Clicking Control manually opens the modal
-    fireEvent.click(getByText(/Control/i))
-    expect(await findByRole('dialog', { name: /workspace control/i })).not.toBeNull()
   })
 
-  it('renders thin header navbar for Teams and WhatsApp with Connected badge and Re-authenticate', () => {
+  it('renders PlatformControlSidebar for Teams and WhatsApp with Connected badge and Re-authenticate', () => {
     useProfileStore.setState({
       profiles: [
         {
@@ -391,7 +390,8 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
     useDashboardStore.setState({
       snapshot: mockSnapshot as any,
       cosmicSelectedCardId: 'proj-1',
-      basicActiveTab: 'teams'
+      basicActiveTab: 'teams',
+      rightControlSidebarOpen: true
     })
 
     const { getAllByText, getByText, unmount } = render(
@@ -400,14 +400,15 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
 
     expect(getAllByText('Microsoft Teams').length).toBeGreaterThan(0)
     expect(getByText('Connected')).not.toBeNull()
-    expect(getByText('Re-authenticate')).not.toBeNull()
+    expect(getByText('Re-authenticate Workspace')).not.toBeNull()
     unmount()
 
     // Test WhatsApp tab
     useDashboardStore.setState({
       snapshot: mockSnapshot as any,
       cosmicSelectedCardId: 'proj-1',
-      basicActiveTab: 'whatsapp'
+      basicActiveTab: 'whatsapp',
+      rightControlSidebarOpen: true
     })
 
     const renderedWhatsApp = render(
@@ -416,7 +417,7 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
 
     expect(renderedWhatsApp.getAllByText('WhatsApp Web').length).toBeGreaterThan(0)
     expect(renderedWhatsApp.getByText('Connected')).not.toBeNull()
-    expect(renderedWhatsApp.getByText('Re-authenticate')).not.toBeNull()
+    expect(renderedWhatsApp.getByText('Re-authenticate Workspace')).not.toBeNull()
     renderedWhatsApp.unmount()
   })
 

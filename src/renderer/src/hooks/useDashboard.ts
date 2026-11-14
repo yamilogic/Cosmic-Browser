@@ -36,6 +36,9 @@ interface DashboardState {
   /** Basic look: Active tab under selected project card ('dashboard' | 'slack' | 'teams' | 'whatsapp' | string) */
   basicActiveTab: string
   setBasicNavigation: (projectId: string, tab?: string) => void
+  /** Vertical Right Control Sidebar state */
+  rightControlSidebarOpen: boolean
+  setRightControlSidebarOpen: (open: boolean | ((prev: boolean) => boolean)) => void
 
   openDashboard: (appId?: 'slack') => void
   closeDashboard: () => void
@@ -91,6 +94,12 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       basicActiveTab: tab,
       dashboardOpen: tab === 'dashboard'
     }),
+  rightControlSidebarOpen: false,
+  setRightControlSidebarOpen: (open) =>
+    set((s) => ({
+      rightControlSidebarOpen:
+        typeof open === 'function' ? open(s.rightControlSidebarOpen) : open
+    })),
   loading: false,
   syncingProjectIds: [],
   progress: null,

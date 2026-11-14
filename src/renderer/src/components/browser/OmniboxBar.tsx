@@ -45,7 +45,13 @@ interface OmniboxBarProps {
   onSelectCompany: (company: Company) => void
   onCreateCompany: (name: string) => Promise<void>
   onSelectProfile: (profile: Profile) => void
-  onToggleRightSidebar: () => void
+  onToggleRightSidebar?: () => void
+  rightSidebarOpen?: boolean
+  platformControl?: {
+    platform: string
+    label: string
+    onClick: () => void
+  } | null
   onToggleFullScreen: () => void
   onOpenObservability: () => void
   onOpenAddProfile?: () => void
@@ -103,6 +109,8 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onCreateCompany,
   onSelectProfile,
   onToggleRightSidebar,
+  rightSidebarOpen = false,
+  platformControl = null,
   onToggleFullScreen: _onToggleFullScreen,
   onOpenObservability,
   onOpenAddProfile,
@@ -546,6 +554,32 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
               <span>{bm.name}</span>
             </button>
           ))}
+        </div>
+
+        {/* Right side of Bookmarks Bar: Platform Control Button (if applicable) & Right Sidebar Collapse Toggle */}
+        <div className="cosmic-bookmarks-right-actions">
+          {platformControl && (
+            <button
+              type="button"
+              onClick={platformControl.onClick}
+              className="cosmic-bookmark-control-btn"
+              title={`Open ${platformControl.label} configuration and scraping`}
+            >
+              <span style={{ fontSize: '11px' }}>⚙️</span>
+              <span>{platformControl.label}</span>
+            </button>
+          )}
+          {onToggleRightSidebar && (
+            <button
+              type="button"
+              onClick={onToggleRightSidebar}
+              className={`cosmic-bookmark-toggle-btn cosmic-bookmark-toggle-right ${rightSidebarOpen ? 'is-expanded' : 'is-collapsed'}`}
+              title={rightSidebarOpen ? 'Hide platform control sidebar' : 'Show platform control sidebar'}
+              aria-label={rightSidebarOpen ? 'Hide control sidebar' : 'Show control sidebar'}
+            >
+              <SidebarPanelIcon collapsed={!rightSidebarOpen} flip />
+            </button>
+          )}
         </div>
       </div>
     </header>

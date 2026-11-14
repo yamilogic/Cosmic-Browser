@@ -18,7 +18,7 @@ import AgentChatPanel from './AgentChatPanel'
 import { requestMessageJump } from './jump-to-message'
 import SchedulesPage from './SchedulesPage'
 import { SourceChannelPicker } from './SourceChannelPicker'
-import { PlatformThinBar } from '../../platforms/components/PlatformThinBar'
+import { PlatformControlSidebar } from '../../platforms/components/PlatformControlSidebar'
 import { PlatformControlModal } from '../../platforms/components/PlatformControlModal'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { useDashboardStore } from '../../hooks/useDashboard'
@@ -121,12 +121,15 @@ export default function WorkspaceContent({
 
   const profiles = useProfileStore((s) => s.profiles)
   const targetProfile = profiles.find((p) => p.id === project.profileId) ?? profiles[0]
+  const rightControlSidebarOpen = useDashboardStore((s) => s.rightControlSidebarOpen)
+  const setRightControlSidebarOpen = useDashboardStore((s) => s.setRightControlSidebarOpen)
+  const loadSnapshot = useDashboardStore((s) => s.loadSnapshot)
 
   const [authBusyApp, setAuthBusyApp] = useState<'slack' | 'teams' | 'whatsapp' | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
   const [slackViewMode, setSlackViewMode] = useState<'messages' | 'live'>('live')
   const [cardAuthenticated, setCardAuthenticated] = useState<boolean | null>(null)
-  const [cardAuth, setCardAuth] = useState<{
+  const [_cardAuth, setCardAuth] = useState<{
     slack: boolean | null
     teams: boolean | null
     whatsapp: boolean | null
@@ -275,6 +278,26 @@ export default function WorkspaceContent({
     return ''
   }, [project?.teamId, targetProfile])
 
+  const effectiveSlackSource: ProjectSource = useMemo(() => {
+    if (slackBrowserSource) return slackBrowserSource
+    const prof = targetProfile ?? profiles.find((p) => p.id === project.profileId)
+    const nowIso = new Date().toISOString()
+    return {
+      id: `src-${project.id}-slack`,
+      workspaceName: project.teamName || 'Slack Workspace',
+      kind: 'browser',
+      platform: 'slack',
+      profileId: prof?.id ?? project.profileId,
+      workspaceId: effectiveSlackTeamId || project.teamId || 'team',
+      channels: [],
+      role: 'ours',
+      backfillDays: 30,
+      enabled: true,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    }
+  }, [slackBrowserSource, targetProfile, profiles, project, effectiveSlackTeamId])
+
   // Auto-heal project teamId if placeholder
   useEffect(() => {
     if (!project || !effectiveSlackTeamId) return
@@ -348,51 +371,53 @@ export default function WorkspaceContent({
           profileId,
           appId
         })
-        const isAuth = await window.api.dashboard.checkCardAuth({ projectId, appId })
-        setCardAuth((prev) => ({ ...prev, [appId]: Boolean(isAuth) }))
-        if (appId === 'slack') {
-          setCardAuthenticated(Boolean(isAuth))
-        }
-        if (isAuth) {
+      } else if (window.api?.profiles?.startAppLogin) {
+        await window.api.profiles.startAppLogin(profileId, appId)
+      }
+      const isAuth = await window.api.dashboard.checkCardAuth({ projectId, appId })
+      setCardAuth((prev) => ({ ...prev, [appId]: Boolean(isAuth) }))
+      if (appId === 'slack') {
+        setCardAuthenticated(Boolean(isAuth))
+      }
+      if (isAuth) {
+        await useDashboardStore.getState().loadSnapshot()
+        const currentProject =
+          useDashboardStore
+            .getState()
+            .snapshot?.projects.find((p) => p.project.id === projectId)?.project ?? project
+        let existingSource = (currentProject.sources ?? []).find(
+          (s) => s.kind === 'browser' && s.platform === appId && s.enabled !== false
+        )
+        if (!existingSource) {
+          const now = new Date().toISOString()
+          const newSourceId = `src-${appId}-${Date.now()}`
+          const defaultWsName =
+            appId === 'teams' ? 'Microsoft Teams' : appId === 'whatsapp' ? 'WhatsApp' : 'Slack Workspace'
+          const newSource: ProjectSource = {
+            id: newSourceId,
+            kind: 'browser',
+            platform: appId,
+            profileId,
+            workspaceId: appId === 'slack' ? (effectiveSlackTeamId || currentProject.teamId || 'team') : appId,
+            workspaceName: currentProject.teamName || defaultWsName,
+            channels: [],
+            role: 'client',
+            enabled: true,
+            backfillDays: 7,
+            status: 'connected',
+            selectionMode: 'include',
+            createdAt: now,
+            updatedAt: now
+          }
+          existingSource = newSource
+          await useDashboardStore.getState().upsertProject({
+            ...currentProject,
+            sources: [...(currentProject.sources ?? []), newSource]
+          })
           await useDashboardStore.getState().loadSnapshot()
-          const currentProject =
-            useDashboardStore
-              .getState()
-              .snapshot?.projects.find((p) => p.project.id === projectId)?.project ?? project
-          let existingSource = (currentProject.sources ?? []).find(
-            (s) => s.kind === 'browser' && s.platform === appId && s.enabled !== false
-          )
-          if (!existingSource) {
-            const now = new Date().toISOString()
-            const newSourceId = `src-${appId}-${Date.now()}`
-            const defaultWsName =
-              appId === 'teams' ? 'Microsoft Teams' : appId === 'whatsapp' ? 'WhatsApp' : 'Slack Workspace'
-            const newSource: ProjectSource = {
-              id: newSourceId,
-              kind: 'browser',
-              platform: appId,
-              profileId,
-              workspaceId: appId === 'slack' ? (effectiveSlackTeamId || currentProject.teamId || 'team') : appId,
-              workspaceName: currentProject.teamName || defaultWsName,
-              channels: [],
-              role: 'client',
-              enabled: true,
-              backfillDays: 7,
-              status: 'connected',
-              selectionMode: 'include',
-              createdAt: now,
-              updatedAt: now
-            }
-            existingSource = newSource
-            await useDashboardStore.getState().upsertProject({
-              ...currentProject,
-              sources: [...(currentProject.sources ?? []), newSource]
-            })
-            await useDashboardStore.getState().loadSnapshot()
-          }
-          if (existingSource && !existingSource.channelsReviewedAt) {
-            setChannelPickerSourceId(existingSource.id)
-          }
+        }
+        if (existingSource && !existingSource.channelsReviewedAt) {
+          setChannelPickerSourceId(existingSource.id)
         }
       }
     } catch (err) {
@@ -524,25 +549,13 @@ export default function WorkspaceContent({
     if (sel && isGlobalWorkspaceId(sel)) {
       // Global workspace selected: mount real live Slack WebContentsView inside this card
       const [, pId, tId] = sel.split(':')
-      const targetP = profiles.find((p) => p.id === pId)
-      const targetWs = targetP?.apps?.slack?.availableWorkspaces?.find((w) => w.teamId === tId)
-      const wsName = targetWs?.teamName || tId
       const matchingSource = (project.sources ?? []).find(
         (s) => s.profileId === pId && s.workspaceId === tId && s.enabled !== false
       )
 
       body = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)' }}>
-          <PlatformThinBar
-            platform="slack"
-            workspaceName="Slack Workspace"
-            subtitle={wsName}
-            isConnected={true}
-            channelCount={matchingSource?.channels?.filter((c) => c.enabled !== false).length ?? 0}
-            onOpenControl={() => matchingSource && setControlSource(matchingSource)}
-            onReauthenticate={() => void handleStartCardAppLogin(project.id, pId, 'slack')}
-          />
-          <div style={{ flex: '1 1 0%', minHeight: 0, height: '100%', width: '100%', position: 'relative' }}>
+        <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
             <CardLiveSlackEmbed
               key={`global-embed:${pId}:${tId}`}
               profileId={pId}
@@ -551,6 +564,17 @@ export default function WorkspaceContent({
               hidden={Boolean(channelPickerSourceId)}
             />
           </div>
+          {rightControlSidebarOpen && (matchingSource || effectiveSlackSource) && (
+            <PlatformControlSidebar
+              open={rightControlSidebarOpen}
+              platform="slack"
+              project={project}
+              source={matchingSource || effectiveSlackSource}
+              onClose={() => setRightControlSidebarOpen(false)}
+              onReauthenticate={() => void handleStartCardAppLogin(project.id, pId, 'slack')}
+              onSaved={() => void loadSnapshot()}
+            />
+          )}
         </div>
       )
     } else if (sel && (sel.startsWith('c:preset:') || sel.startsWith('c:link:') || sel.startsWith('c:custom:'))) {
@@ -659,22 +683,9 @@ export default function WorkspaceContent({
         </div>
       )
     } else if (sel && sel.startsWith('c:teams')) {
-      const isConnected =
-        cardAuth.teams === true ||
-        (cardAuth.teams === null && targetProfile?.apps?.teams?.sessionStatus === 'signed-in') ||
-        teamsSource?.status === 'connected'
       body = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)' }}>
-          <PlatformThinBar
-            platform="teams"
-            workspaceName="Microsoft Teams"
-            subtitle={targetProfile?.displayName}
-            isConnected={isConnected}
-            channelCount={effectiveTeamsSource.channels.filter((c) => c.enabled !== false).length}
-            onOpenControl={() => setControlSource(effectiveTeamsSource)}
-            onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'teams')}
-          />
-          <div style={{ flex: '1 1 0%', minHeight: 0, width: '100%', position: 'relative', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
             <CardLiveSlackEmbed
               key={`live-embed-teams-${project.id}`}
               appId="teams"
@@ -683,25 +694,23 @@ export default function WorkspaceContent({
               hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
             />
           </div>
+          {rightControlSidebarOpen && (
+            <PlatformControlSidebar
+              open={rightControlSidebarOpen}
+              platform="teams"
+              project={project}
+              source={effectiveTeamsSource}
+              onClose={() => setRightControlSidebarOpen(false)}
+              onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'teams')}
+              onSaved={() => void loadSnapshot()}
+            />
+          )}
         </div>
       )
     } else if (sel && sel.startsWith('c:whatsapp')) {
-      const isConnected =
-        cardAuth.whatsapp === true ||
-        (cardAuth.whatsapp === null && targetProfile?.apps?.whatsapp?.sessionStatus === 'signed-in') ||
-        effectiveWhatsAppSource?.status === 'connected'
       body = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: '#111b21' }}>
-          <PlatformThinBar
-            platform="whatsapp"
-            workspaceName="WhatsApp Web"
-            subtitle={targetProfile?.displayName}
-            isConnected={isConnected}
-            channelCount={effectiveWhatsAppSource.channels.filter((c) => c.enabled !== false).length}
-            onOpenControl={() => setControlSource(effectiveWhatsAppSource)}
-            onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'whatsapp')}
-          />
-          <div style={{ flex: '1 1 0%', minHeight: 0, width: '100%', position: 'relative', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: '#111b21', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
             <CardLiveSlackEmbed
               key={`live-embed-whatsapp-${project.id}`}
               appId="whatsapp"
@@ -710,6 +719,17 @@ export default function WorkspaceContent({
               hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
             />
           </div>
+          {rightControlSidebarOpen && (
+            <PlatformControlSidebar
+              open={rightControlSidebarOpen}
+              platform="whatsapp"
+              project={project}
+              source={effectiveWhatsAppSource}
+              onClose={() => setRightControlSidebarOpen(false)}
+              onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'whatsapp')}
+              onSaved={() => void loadSnapshot()}
+            />
+          )}
         </div>
       )
     } else if (
@@ -775,17 +795,8 @@ export default function WorkspaceContent({
 
       if (isWholeWorkspace && slackViewMode === 'live' && (cardAuthenticated === true || effectiveSlackTeamId || project.teamId || channels.teamConnected)) {
         body = (
-          <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)' }}>
-            <PlatformThinBar
-              platform="slack"
-              workspaceName="Slack Workspace"
-              subtitle={project.teamName || effectiveSlackTeamId || (project.teamId && !project.teamId.startsWith('pending-') ? project.teamId : undefined) || targetProfile?.displayName}
-              isConnected={Boolean(cardAuthenticated === true || Boolean(effectiveSlackTeamId) || (project.teamId && !project.teamId.startsWith('pending-') && project.teamId !== 'team') || channels.teamConnected)}
-              channelCount={slackBrowserSource?.channels?.filter((c) => c.enabled !== false).length ?? 0}
-              onOpenControl={() => slackBrowserSource && setControlSource(slackBrowserSource)}
-              onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'slack')}
-            />
-            <div style={{ flex: '1 1 0%', minHeight: 0, width: '100%', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
               <CardLiveSlackEmbed
                 projectId={project.id}
                 appId="slack"
@@ -802,6 +813,17 @@ export default function WorkspaceContent({
                 }
               />
             </div>
+            {rightControlSidebarOpen && (
+              <PlatformControlSidebar
+                open={rightControlSidebarOpen}
+                platform="slack"
+                project={project}
+                source={effectiveSlackSource}
+                onClose={() => setRightControlSidebarOpen(false)}
+                onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'slack')}
+                onSaved={() => void loadSnapshot()}
+              />
+            )}
           </div>
         )
       } else {

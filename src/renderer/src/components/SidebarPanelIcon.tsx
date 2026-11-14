@@ -1,5 +1,5 @@
-/** Left-panel toggle — same idea as macOS IDE / VS Code sidebar control. */
-export function SidebarPanelIcon({ collapsed }: { collapsed?: boolean }): React.JSX.Element {
+/** Left or right panel toggle — same idea as macOS IDE / VS Code sidebar control. */
+export function SidebarPanelIcon({ collapsed, flip }: { collapsed?: boolean; flip?: boolean }): React.JSX.Element {
   return (
     <svg
       width="16"
@@ -8,6 +8,7 @@ export function SidebarPanelIcon({ collapsed }: { collapsed?: boolean }): React.
       fill="none"
       aria-hidden
       className="sidebar-panel-icon"
+      style={flip ? { transform: 'scaleX(-1)' } : undefined}
     >
       <rect
         x="1.75"
