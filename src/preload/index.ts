@@ -111,6 +111,12 @@ const api: IpcApi = {
       ipcRenderer.invoke(IpcChannels.ProfileSetLinkHiddenInSidebar, { profileId, linkId, hidden }),
     activateCustomLink: (profileId, linkId, url, bounds) =>
       ipcRenderer.invoke(IpcChannels.ProfileActivateCustomLink, { profileId, linkId, url, bounds }),
+    reloadCustomLink: (profileId, linkId) =>
+      ipcRenderer.invoke(IpcChannels.ProfileReloadCustomLink, { profileId, linkId }),
+    destroyCustomLink: (profileId, linkId) =>
+      ipcRenderer.invoke(IpcChannels.ProfileDestroyCustomLink, { profileId, linkId }),
+    navigateCustomLink: (profileId, linkId, direction) =>
+      ipcRenderer.invoke(IpcChannels.ProfileNavigateCustomLink, { profileId, linkId, direction }),
     updateBounds: (bounds: ViewportBounds) =>
       ipcRenderer.invoke(IpcChannels.ProfileUpdateBounds, bounds),
     setEmbedVisible: (visible: boolean) =>

@@ -1162,4 +1162,26 @@ export function registerProfileIpc(deps: ProfileIpcDeps): void {
       )
     }
   )
+
+  handleInvoke(
+    IpcChannels.ProfileReloadCustomLink,
+    async (payload: { profileId: string; linkId: string }) => {
+      deps.browserViewManager.reloadCustomLink(payload.profileId, payload.linkId)
+    }
+  )
+
+  handleInvoke(
+    IpcChannels.ProfileDestroyCustomLink,
+    async (payload: { profileId: string; linkId: string }) => {
+      const mainWindow = deps.getMainWindow()
+      deps.browserViewManager.destroyCustomLink(payload.profileId, payload.linkId, mainWindow ?? undefined)
+    }
+  )
+
+  handleInvoke(
+    IpcChannels.ProfileNavigateCustomLink,
+    async (payload: { profileId: string; linkId: string; direction: 'back' | 'forward' }) => {
+      deps.browserViewManager.navigateCustomLink(payload.profileId, payload.linkId, payload.direction)
+    }
+  )
 }

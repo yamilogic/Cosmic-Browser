@@ -93,12 +93,10 @@ describe('ProfileSidebar & Bookmarks Bar Look Switcher', () => {
     expect(menu).not.toBeNull()
 
     const items = menu?.querySelectorAll('.cosmic-look-dropdown-item')
-    expect(items?.length).toBe(4)
+    expect(items?.length).toBe(2)
 
     expect(items?.[0]?.textContent).toContain('Basic')
-    expect(items?.[1]?.textContent).toContain('Minimal')
-    expect(items?.[2]?.textContent).toContain('Cosmic')
-    expect(items?.[3]?.textContent).toContain('Ancient')
+    expect(items?.[1]?.textContent).toContain('Cosmic')
 
     // Select Basic
     fireEvent.click(items![0])
@@ -293,7 +291,7 @@ describe('ProfileSidebar & Bookmarks Bar Look Switcher', () => {
     expect(onNavigate).toHaveBeenCalledWith('cosmic://dashboard')
   })
 
-  it('can select Ancient look from bookmarks look switcher dropdown', () => {
+  it('restricts bookmarks look switcher dropdown strictly to Basic and Cosmic (hiding Minimal and Ancient)', () => {
     const onSelectLook = vi.fn()
     const { container } = render(
       <OmniboxBar
@@ -308,11 +306,17 @@ describe('ProfileSidebar & Bookmarks Bar Look Switcher', () => {
     fireEvent.click(triggerBtn!)
 
     const items = container.querySelectorAll('.cosmic-look-dropdown-item')
-    // Ancient is index 3
-    const ancientItem = Array.from(items).find((it) => it.textContent?.includes('Ancient'))
-    expect(ancientItem).not.toBeUndefined()
+    expect(items.length).toBe(2)
 
-    fireEvent.click(ancientItem!)
-    expect(onSelectLook).toHaveBeenCalledWith('ancient')
+    const ancientItem = Array.from(items).find((it) => it.textContent?.includes('Ancient'))
+    expect(ancientItem).toBeUndefined()
+
+    const minimalItem = Array.from(items).find((it) => it.textContent?.includes('Minimal'))
+    expect(minimalItem).toBeUndefined()
+
+    const cosmicItem = Array.from(items).find((it) => it.textContent?.includes('Cosmic'))
+    expect(cosmicItem).not.toBeUndefined()
+    fireEvent.click(cosmicItem!)
+    expect(onSelectLook).toHaveBeenCalledWith('new-cosmic')
   })
 })

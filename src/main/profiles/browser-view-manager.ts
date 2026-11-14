@@ -1297,6 +1297,11 @@ export class BrowserViewManager {
       })
       void view.webContents.loadURL(url)
       this.views.set(key, view)
+    } else {
+      const currentUrl = view.webContents.getURL()
+      if (url && url !== currentUrl && url !== 'about:blank') {
+        void view.webContents.loadURL(url)
+      }
     }
 
     this.lastBounds = bounds
@@ -1333,6 +1338,45 @@ export class BrowserViewManager {
     }
     this.noteActivity()
     log.info('custom link view activated', { profileId, linkId, url })
+  }
+
+  reloadCustomLink(profileId: string, linkId: string): void {
+    const key = customLinkKey(profileId, linkId)
+    const view = this.views.get(key)
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.reload()
+      log.info('custom link view reloaded', { profileId, linkId })
+    }
+  }
+
+  destroyCustomLink(profileId: string, linkId: string, mainWindow?: BrowserWindow): void {
+    const key = customLinkKey(profileId, linkId)
+    const view = this.views.get(key)
+    if (view) {
+      if (mainWindow && mainWindow.contentView.children.includes(view)) {
+        mainWindow.contentView.removeChildView(view)
+      }
+      if (!view.webContents.isDestroyed()) {
+        view.webContents.close()
+      }
+      this.views.delete(key)
+      if (this.activeKey === key) {
+        this.activeKey = null
+      }
+      log.info('custom link view destroyed', { profileId, linkId })
+    }
+  }
+
+  navigateCustomLink(profileId: string, linkId: string, direction: 'back' | 'forward'): void {
+    const key = customLinkKey(profileId, linkId)
+    const view = this.views.get(key)
+    if (view && !view.webContents.isDestroyed()) {
+      if (direction === 'back' && view.webContents.canGoBack()) {
+        view.webContents.goBack()
+      } else if (direction === 'forward' && view.webContents.canGoForward()) {
+        view.webContents.goForward()
+      }
+    }
   }
 
   activateSecondary(

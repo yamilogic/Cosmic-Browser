@@ -24,7 +24,7 @@ import { NewProfileModal } from './components/dashboard/NewProfileModal'
 import { NewProjectModal } from './components/dashboard/NewProjectModal'
 import { CardPickerModal } from './components/dashboard/CardPickerModal'
 import { CardAddModal } from './components/dashboard/CardAddModal'
-import type { DashboardProject, ProfileHub } from '../../shared/dashboard-contract'
+import type { DashboardProject, ProfileHub, ProjectSource } from '../../shared/dashboard-contract'
 import type { Company } from '../../shared/company-contract'
 import { OmniboxBar, type ProjectCardTabItem } from './components/browser/OmniboxBar'
 import { StartPage } from './components/browser/StartPage'
@@ -33,6 +33,9 @@ import { UniversalApiMonitorDrawer } from './components/network/UniversalApiMoni
 import { CompanyObservabilityView } from './components/observability/CompanyObservabilityView'
 import { ProfileHubView } from './components/hubs/ProfileHubView'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
+import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
+import { TabInfoModal } from './components/browser/TabInfoModal'
+import { PlatformControlModal } from './platforms/components/PlatformControlModal'
 import { sidebarToastFor } from './lib/sidebar-toast'
 import { modKey } from './lib/shortcut-label'
 import { useProfileStore } from './hooks/useProfiles'
@@ -57,13 +60,15 @@ function viewportBounds(): ViewportBounds {
     }
   }
   const rail = document.querySelector('.sidebar-rail')
-  const topbar = document.querySelector('.app-topbar')
+  const topbar = document.querySelector('.cosmic-topbar') || document.querySelector('.app-topbar')
   const railW = rail?.getBoundingClientRect().width ?? 300
-  const topH = topbar?.getBoundingClientRect().height ?? 0
+  const topH = topbar?.getBoundingClientRect().height ?? 76
+  const rightSidebar = document.querySelector('.right-tab-action-sidebar')
+  const rightW = rightSidebar?.getBoundingClientRect().width ?? 0
   return {
     x: Math.round(railW),
     y: Math.round(topH),
-    width: Math.max(40, Math.round(window.innerWidth - railW)),
+    width: Math.max(40, Math.round(window.innerWidth - railW - rightW)),
     height: Math.max(40, Math.round(window.innerHeight - topH))
   }
 }
@@ -106,6 +111,8 @@ function App(): React.JSX.Element {
   const [cardPickerOpen, setCardPickerOpen] = useState(false)
   const [cardAddProject, setCardAddProject] = useState<DashboardProject | null>(null)
   const [activeCustomLinkId, setActiveCustomLinkId] = useState<string | null>(null)
+  const [controlModalSource, setControlModalSource] = useState<ProjectSource | null>(null)
+  const [tabInfoModalOpen, setTabInfoModalOpen] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS)
   const [locked, setLocked] = useState(false)
   const [unlocking, setUnlocking] = useState(false)
@@ -471,27 +478,52 @@ function App(): React.JSX.Element {
     return found
   }, [snapshot, cosmicSelectedCardId, activeCompany, companies])
 
+  const activePlatformSource = useMemo<ProjectSource | null>(() => {
+    if (!activeCardProject?.sources || activeCardProject.sources.length === 0) return null
+    const platform =
+      basicActiveTab === 'slack'
+        ? 'slack'
+        : basicActiveTab === 'teams' || basicActiveTab === 'c:teams'
+          ? 'teams'
+          : basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp'
+            ? 'whatsapp'
+            : null
+    if (platform) {
+      const match = activeCardProject.sources.find((s) => s.platform === platform)
+      if (match) return match
+    }
+    return activeCardProject.sources[0] || null
+  }, [activeCardProject, basicActiveTab])
+
+  const handleOpenPlatformControl = useCallback(() => {
+    if (activePlatformSource) {
+      setControlModalSource(activePlatformSource)
+    } else {
+      setRightControlSidebarOpen((prev) => !prev)
+    }
+  }, [activePlatformSource, setRightControlSidebarOpen])
+
   const activePlatformControl = useMemo(() => {
     if (topbarMode === 'card' && activeCardProject) {
       if (basicActiveTab === 'slack') {
         return {
           platform: 'slack',
           label: 'Slack Control',
-          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+          onClick: handleOpenPlatformControl
         }
       }
       if (basicActiveTab === 'teams' || basicActiveTab === 'c:teams') {
         return {
           platform: 'teams',
           label: 'Teams Control',
-          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+          onClick: handleOpenPlatformControl
         }
       }
       if (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp') {
         return {
           platform: 'whatsapp',
           label: 'WhatsApp Control',
-          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+          onClick: handleOpenPlatformControl
         }
       }
     }
@@ -502,31 +534,38 @@ function App(): React.JSX.Element {
         return {
           platform: 'slack',
           label: 'Slack Control',
-          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+          onClick: handleOpenPlatformControl
         }
       }
       if (url.includes('teams.microsoft.com') || url.includes('teams.live.com')) {
         return {
           platform: 'teams',
           label: 'Teams Control',
-          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+          onClick: handleOpenPlatformControl
         }
       }
       if (url.includes('web.whatsapp.com')) {
         return {
           platform: 'whatsapp',
           label: 'WhatsApp Control',
-          onClick: () => setRightControlSidebarOpen((prev) => !prev)
+          onClick: handleOpenPlatformControl
         }
       }
     }
     return null
-  }, [topbarMode, activeCardProject, basicActiveTab, tabs, activeTabId, setRightControlSidebarOpen])
+  }, [topbarMode, activeCardProject, basicActiveTab, tabs, activeTabId, handleOpenPlatformControl])
 
   const projectCardTabs = useMemo<ProjectCardTabItem[]>(() => {
     if (!activeCardProject) return []
 
     const tabsList: ProjectCardTabItem[] = []
+    const isBasicLook = settings.sidebarLook === 'basic'
+    const appLayout = settings.baseAppLayout ?? 'standard'
+    const showAi = !isBasicLook || appLayout !== 'none'
+    const showSlack =
+      !isBasicLook ||
+      appLayout !== 'none' ||
+      activeCardProject.sources?.some((s) => s.platform === 'slack')
 
     // 1. Dashboard Tab
     tabsList.push({
@@ -546,36 +585,42 @@ function App(): React.JSX.Element {
     })
 
     // 2. Talk to Project AI Tab
-    tabsList.push({
-      id: 'ai',
-      title: 'Talk to Project AI',
-      icon: '🤖',
-      isActive: topbarMode === 'card' && (basicActiveTab === 'ai' || basicActiveTab === 'xomni'),
-      onClick: () => {
-        setTopbarMode('card')
-        setIsNewTab(false)
-        setShowCompanyObservability(false)
-        setActiveHub(null)
-        void window.api?.profiles?.setEmbedVisible?.(false)
-        void window.api?.profiles?.clearCardSlackEmbed?.()
-        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
-      }
-    })
+    if (showAi) {
+      tabsList.push({
+        id: 'ai',
+        title: 'Talk to Project AI',
+        icon: '🤖',
+        isActive: topbarMode === 'card' && (basicActiveTab === 'ai' || basicActiveTab === 'xomni'),
+        onClick: () => {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          setSidebarPanelMode('projects')
+          void window.api?.profiles?.setEmbedVisible?.(false)
+          void window.api?.profiles?.clearCardSlackEmbed?.()
+          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
+        }
+      })
+    }
 
     // 3. Slack Tab
-    tabsList.push({
-      id: 'slack',
-      title: 'Slack',
-      icon: '💬',
-      isActive: topbarMode === 'card' && basicActiveTab === 'slack',
-      onClick: () => {
-        setTopbarMode('card')
-        setIsNewTab(false)
-        setShowCompanyObservability(false)
-        setActiveHub(null)
-        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'slack')
-      }
-    })
+    if (showSlack) {
+      tabsList.push({
+        id: 'slack',
+        title: 'Slack',
+        icon: '💬',
+        isActive: topbarMode === 'card' && basicActiveTab === 'slack',
+        onClick: () => {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(true)
+          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'slack')
+        }
+      })
+    }
 
     // 4. Teams Tab (if teams source configured)
     const hasTeams = activeCardProject.sources?.some((s) => s.platform === 'teams')
@@ -590,6 +635,7 @@ function App(): React.JSX.Element {
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(true)
           useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'teams')
         }
       })
@@ -608,6 +654,7 @@ function App(): React.JSX.Element {
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(true)
           useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'whatsapp')
         }
       })
@@ -628,13 +675,14 @@ function App(): React.JSX.Element {
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(true)
           useDashboardStore.getState().setBasicNavigation(activeCardProject.id, tabKey)
         }
       })
     })
 
     return tabsList
-  }, [activeCardProject, topbarMode, basicActiveTab, profiles])
+  }, [activeCardProject, topbarMode, basicActiveTab, profiles, settings.sidebarLook, settings.baseAppLayout])
 
   const cardSettingsTab = useMemo<ProjectCardTabItem | null>(() => {
     if (!activeCardProject) return null
@@ -704,6 +752,7 @@ function App(): React.JSX.Element {
     const newId = `tab_${Date.now()}`
     setTabs((prev) => [...prev, { id: newId, title: 'New Tab', url: '' }])
     setActiveTabId(newId)
+    setActiveCustomLinkId(null)
     setTopbarMode('browser')
     setIsNewTab(true)
     setBrowserUrl('')
@@ -714,6 +763,8 @@ function App(): React.JSX.Element {
   }, [])
 
   const handleCloseTab = useCallback((id: string) => {
+    const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
+    void window.api?.profiles?.destroyCustomLink?.(targetProfileId, id)
     setTabs((prev) => {
       const filtered = prev.filter((t) => t.id !== id)
       if (filtered.length === 0) {
@@ -734,7 +785,7 @@ function App(): React.JSX.Element {
       }
       return currentActive
     })
-  }, [tabs])
+  }, [tabs, activeProfileId, profiles])
 
   const handleSelectTab = useCallback((id: string) => {
     setActiveTabId(id)
@@ -746,13 +797,14 @@ function App(): React.JSX.Element {
       if (!tab.url) {
         setIsNewTab(true)
         setBrowserUrl('')
+        setActiveCustomLinkId(null)
         void window.api?.profiles?.setEmbedVisible?.(false)
         void window.api?.profiles?.clearCardSlackEmbed?.()
       } else {
         setIsNewTab(false)
         setBrowserUrl(tab.url)
         const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
-        const linkId = 'omnibox-active'
+        const linkId = tab.id
         const bounds = viewportBounds()
         void window.api.profiles.activateCustomLink(targetProfileId, linkId, tab.url, bounds)
         setActiveCustomLinkId(linkId)
@@ -863,7 +915,7 @@ function App(): React.JSX.Element {
       )
 
       const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
-      const linkId = 'omnibox-active'
+      const linkId = activeTabId
       const bounds = viewportBounds()
       void window.api.profiles.activateCustomLink(targetProfileId, linkId, url, bounds)
       setActiveCustomLinkId(linkId)
@@ -881,13 +933,16 @@ function App(): React.JSX.Element {
     if (isNewTab) return 'cosmic://newtab'
     if (showCompanyObservability) return 'cosmic://observability'
     if (activeHub) return `cosmic://hub/${encodeURIComponent(activeHub.name || activeHub.id)}`
-    if (topbarMode === 'card' && activeCardProject) {
-      const pName = encodeURIComponent(activeCardProject.name || activeCardProject.teamName || 'project')
+    if (topbarMode === 'card') {
+      const pName = encodeURIComponent(activeCardProject?.name || activeCardProject?.teamName || 'project')
+      if (basicActiveTab === 'dashboard') {
+        return 'cosmic://dashboard'
+      }
       if (basicActiveTab === 'ai' || basicActiveTab === 'xomni') {
         return `cosmic://xomni/${pName}`
       }
       if (basicActiveTab === 'slack') {
-        const slackSource = activeCardProject.sources?.find((s) => s.platform === 'slack')
+        const slackSource = activeCardProject?.sources?.find((s) => s.platform === 'slack')
         const wsId = slackSource?.workspaceId || activeProfile?.apps.slack.pinnedWorkspaces[0]?.teamId
         return wsId ? `https://app.slack.com/client/${wsId}` : 'https://app.slack.com/client'
       }
@@ -1085,11 +1140,13 @@ function App(): React.JSX.Element {
 
   const handleBoundsChange = useCallback(
     (bounds: ViewportBounds) => {
-      if (activeProfileId && activeAppId && showEmbed && !splitOn) {
+      if (topbarMode === 'browser' && activeCustomLinkId) {
+        void window.api.profiles.updateBounds(bounds)
+      } else if (activeProfileId && activeAppId && showEmbed && !splitOn) {
         void window.api.profiles.updateBounds(bounds)
       }
     },
-    [activeProfileId, activeAppId, showEmbed, splitOn]
+    [topbarMode, activeCustomLinkId, activeProfileId, activeAppId, showEmbed, splitOn]
   )
 
   const handleSelectProfile = useCallback(
@@ -1404,20 +1461,23 @@ function App(): React.JSX.Element {
           onNewTab={handleNewTab}
           onNavigate={handleOmniboxNavigate}
           onGoBack={() => {
-            // History Back
+            const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
+            if (topbarMode === 'browser' && activeCustomLinkId) {
+              void window.api?.profiles?.navigateCustomLink?.(targetProfileId, activeCustomLinkId, 'back')
+            }
           }}
           onGoForward={() => {
-            // History Forward
+            const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
+            if (topbarMode === 'browser' && activeCustomLinkId) {
+              void window.api?.profiles?.navigateCustomLink?.(targetProfileId, activeCustomLinkId, 'forward')
+            }
           }}
           onReload={() => {
-            if (activeProfileId && activeCustomLinkId) {
-              const bounds = viewportBounds()
-              void window.api.profiles.activateCustomLink(
-                activeProfileId,
-                activeCustomLinkId,
-                browserUrl || 'https://google.com',
-                bounds
-              )
+            const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
+            if (topbarMode === 'browser' && activeCustomLinkId) {
+              void window.api?.profiles?.reloadCustomLink?.(targetProfileId, activeCustomLinkId)
+            } else if (activeAppId) {
+              void window.api?.profiles?.reloadCardEmbed?.()
             }
           }}
           onSelectCompany={(c) => {
@@ -1431,7 +1491,18 @@ function App(): React.JSX.Element {
           platformControl={activePlatformControl}
           rightSidebarOpen={rightControlSidebarOpen}
           onToggleRightSidebar={() => {
-            setRightControlSidebarOpen((prev) => !prev)
+            setRightControlSidebarOpen((prev) => {
+              const next = !prev
+              window.requestAnimationFrame(() => {
+                const bounds = viewportBounds()
+                if (topbarMode === 'browser' && activeCustomLinkId) {
+                  void window.api.profiles.updateBounds(bounds)
+                } else if (activeProfileId && activeAppId && showEmbed && !splitOn) {
+                  void window.api.profiles.updateBounds(bounds)
+                }
+              })
+              return next
+            })
           }}
           onToggleFullScreen={() => {
             const e = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
@@ -1752,7 +1823,7 @@ function App(): React.JSX.Element {
                 />
               ) : (
                 <div className={`main-embed${splitOn ? ' is-split' : ''} flex-1 flex flex-col w-full h-full relative`}>
-                  <SlackViewport hasActiveProfile={true} onBoundsChange={handleBoundsChange} />
+                  <SlackViewport hasActiveProfile={true} showScrapeNavbar={false} onBoundsChange={handleBoundsChange} />
                   {splitOn ? (
                     <div className="split-pane-label" aria-hidden>
                       Split
@@ -1768,7 +1839,7 @@ function App(): React.JSX.Element {
               <DashboardView />
             ) : showEmbed ? (
               <div className={`main-embed${splitOn ? ' is-split' : ''} flex-1 flex flex-col w-full h-full relative`}>
-                <SlackViewport hasActiveProfile={true} onBoundsChange={handleBoundsChange} />
+                <SlackViewport hasActiveProfile={true} showScrapeNavbar={basicActiveTab === 'slack'} onBoundsChange={handleBoundsChange} />
                 {splitOn ? (
                   <div className="split-pane-label" aria-hidden>
                     Split
@@ -1782,8 +1853,68 @@ function App(): React.JSX.Element {
               />
             )}
           </main>
+
+          <RightTabActionSidebar
+            open={rightControlSidebarOpen}
+            onClose={() => setRightControlSidebarOpen(false)}
+            currentUrl={activeViewUrl}
+            activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
+            platformControl={activePlatformControl}
+            onOpenTabInfo={() => setTabInfoModalOpen(true)}
+            onReauthenticate={activePlatformSource ? () => {
+              if (activeCardProject && activePlatformSource) {
+                const pId = activePlatformSource.profileId || activeProfileId || profiles[0]?.id || 'default'
+                const platform = (activePlatformSource.platform || 'slack') as AppId
+                void window.api.profiles.startCardAppLogin({
+                  projectId: activeCardProject.id,
+                  profileId: pId,
+                  appId: platform,
+                  bounds: viewportBounds()
+                })
+              }
+            } : undefined}
+            companyName={activeCompany?.name}
+            profileName={activeProfile?.displayName || activeProfile?.customName}
+            projectName={activeCardProject?.name || activeCardProject?.teamName}
+            onWidthChange={() => {
+              const bounds = viewportBounds()
+              if (topbarMode === 'browser' && activeCustomLinkId) {
+                void window.api.profiles.updateBounds(bounds)
+              }
+            }}
+          />
         </div>
       </div>
+
+      {/* Centered Platform Control Modal (Channels 4-Tier Matrix, Schedules, Logs) */}
+      {activeCardProject && controlModalSource && (
+        <PlatformControlModal
+          open={Boolean(controlModalSource)}
+          project={activeCardProject}
+          source={controlModalSource}
+          onClose={() => setControlModalSource(null)}
+          onSaved={() => {
+            void useDashboardStore.getState().loadSnapshot()
+            setToast('Platform settings saved.')
+          }}
+        />
+      )}
+
+      {/* Centered Tab Info Modal (Company, Profile, Project, URL, Status) */}
+      <TabInfoModal
+        open={tabInfoModalOpen}
+        onClose={() => setTabInfoModalOpen(false)}
+        currentUrl={activeViewUrl}
+        activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
+        companyName={activeCompany?.name}
+        profileName={activeProfile?.displayName || activeProfile?.customName}
+        projectName={activeCardProject?.name || activeCardProject?.teamName}
+        projectClient={activeCardProject?.clientName}
+        projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
+        platform={activePlatformControl?.platform}
+        connectionStatus="Connected"
+        cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
+      />
 
       {/* Universal Passive API & Network Monitor Drawer (Ticket 06 & 07) */}
       <UniversalApiMonitorDrawer

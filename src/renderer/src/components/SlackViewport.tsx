@@ -5,11 +5,13 @@ import { useDashboardStore } from '../hooks/useDashboard'
 
 interface SlackViewportProps {
   hasActiveProfile: boolean
+  showScrapeNavbar?: boolean
   onBoundsChange: (bounds: { x: number; y: number; width: number; height: number }) => void
 }
 
 export function SlackViewport({
   hasActiveProfile,
+  showScrapeNavbar = false,
   onBoundsChange
 }: SlackViewportProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
@@ -112,23 +114,25 @@ export function SlackViewport({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}>
-      <ScrapeNavbar
-        state={scrapeState}
-        workspaceName={workspaceName}
-        channelName={channelName}
-        progressText={progressText}
-        statusText={statusText}
-        snippets={snippets}
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((v) => !v)}
-        onPause={() => setScrapeState('paused')}
-        onResume={() => setScrapeState('reading')}
-        onStop={() => {
-          setScrapeState('idle')
-          setStatusText(undefined)
-        }}
-        onBackToDashboard={openDashboard}
-      />
+      {showScrapeNavbar && (
+        <ScrapeNavbar
+          state={scrapeState}
+          workspaceName={workspaceName}
+          channelName={channelName}
+          progressText={progressText}
+          statusText={statusText}
+          snippets={snippets}
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((v) => !v)}
+          onPause={() => setScrapeState('paused')}
+          onResume={() => setScrapeState('reading')}
+          onStop={() => {
+            setScrapeState('idle')
+            setStatusText(undefined)
+          }}
+          onBackToDashboard={openDashboard}
+        />
+      )}
       <div className="slack-viewport" ref={ref} data-testid="slack-viewport" style={{ flex: 1, position: 'relative', width: '100%' }}>
         {!hasActiveProfile ? (
           <div className="viewport-placeholder">

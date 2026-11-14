@@ -132,6 +132,9 @@ export const IpcChannels = {
   ProfileSetAccountScope: 'profile:set-account-scope',
   ProfileSetLinkHiddenInSidebar: 'profile:set-link-hidden-in-sidebar',
   ProfileActivateCustomLink: 'profile:activate-custom-link',
+  ProfileReloadCustomLink: 'profile:reload-custom-link',
+  ProfileDestroyCustomLink: 'profile:destroy-custom-link',
+  ProfileNavigateCustomLink: 'profile:navigate-custom-link',
   ProfileSessionStatusChanged: 'profile:session-status-changed',
   ProfileUpdated: 'profile:updated',
   ProfileAuthProgress: 'profile:auth-progress',
@@ -436,6 +439,13 @@ export interface IpcApi {
       linkId: string,
       url: string,
       bounds: ViewportBounds
+    ) => Promise<void>
+    reloadCustomLink: (profileId: string, linkId: string) => Promise<void>
+    destroyCustomLink: (profileId: string, linkId: string) => Promise<void>
+    navigateCustomLink: (
+      profileId: string,
+      linkId: string,
+      direction: 'back' | 'forward'
     ) => Promise<void>
     updateBounds: (bounds: ViewportBounds) => Promise<void>
     setEmbedVisible: (visible: boolean) => Promise<void>

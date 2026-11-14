@@ -59,9 +59,14 @@ export function CosmicWorkspaceView({
     }
   }, [snapshot, loadSnapshot])
 
-  // Clear native embeds whenever dashboard tab is selected
+  // Clear native embeds whenever dashboard or non-embed tab is selected
   useEffect(() => {
-    if (basicActiveTab === 'dashboard') {
+    if (
+      basicActiveTab === 'dashboard' ||
+      basicActiveTab === 'xomni' ||
+      basicActiveTab === 'ai' ||
+      basicActiveTab === 'settings'
+    ) {
       void window.api?.profiles?.setEmbedVisible?.(false)
       void window.api?.profiles?.clearCardSlackEmbed?.()
     }

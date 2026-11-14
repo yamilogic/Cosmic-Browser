@@ -351,8 +351,8 @@ body.is-resizing-sidebar webview {
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border-right: 1px solid #3c4043;
-  background: #202124;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: #16171d;
   overflow: auto;
   transition:
     background 0.25s ease,

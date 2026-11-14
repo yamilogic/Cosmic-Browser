@@ -507,7 +507,7 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
               type="button"
               onClick={() => setLookDropdownOpen(!lookDropdownOpen)}
               className="cosmic-look-dropdown-btn"
-              title="Switch Sidebar View Look (Basic, Minimal, Cosmic, Ancient)"
+              title="Switch Sidebar View Look (Basic, Cosmic)"
               aria-label="Switch sidebar look"
               aria-expanded={lookDropdownOpen}
             >
@@ -518,7 +518,7 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
             </button>
             {lookDropdownOpen && (
               <div className="cosmic-look-dropdown-menu" role="menu">
-                {(['basic', 'minimal', 'new-cosmic', 'ancient'] as const).map((lk) => {
+                {(['basic', 'new-cosmic'] as const).map((lk) => {
                   const label = lk === 'new-cosmic' ? 'Cosmic' : lk.charAt(0).toUpperCase() + lk.slice(1)
                   return (
                     <button

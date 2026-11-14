@@ -18,7 +18,6 @@ import AgentChatPanel from './AgentChatPanel'
 import { requestMessageJump } from './jump-to-message'
 import SchedulesPage from './SchedulesPage'
 import { SourceChannelPicker } from './SourceChannelPicker'
-import { PlatformControlSidebar } from '../../platforms/components/PlatformControlSidebar'
 import { PlatformControlModal } from '../../platforms/components/PlatformControlModal'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { useDashboardStore } from '../../hooks/useDashboard'
@@ -121,9 +120,6 @@ export default function WorkspaceContent({
 
   const profiles = useProfileStore((s) => s.profiles)
   const targetProfile = profiles.find((p) => p.id === project.profileId) ?? profiles[0]
-  const rightControlSidebarOpen = useDashboardStore((s) => s.rightControlSidebarOpen)
-  const setRightControlSidebarOpen = useDashboardStore((s) => s.setRightControlSidebarOpen)
-  const loadSnapshot = useDashboardStore((s) => s.loadSnapshot)
 
   const [authBusyApp, setAuthBusyApp] = useState<'slack' | 'teams' | 'whatsapp' | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -186,84 +182,6 @@ export default function WorkspaceContent({
 
 
 
-  const slackBrowserSource = useMemo(
-    () =>
-      (project.sources ?? []).find(
-        (source) => source.kind === 'browser' && source.enabled !== false
-      ) ?? null,
-    [project.sources]
-  )
-
-  const teamsSource = useMemo(
-    () =>
-      (project.sources ?? []).find(
-        (source) => source.platform === 'teams' && source.enabled !== false
-      ) ?? null,
-    [project.sources]
-  )
-
-  const effectiveTeamsSource: ProjectSource = useMemo(() => {
-    if (teamsSource) {
-      return {
-        ...teamsSource,
-        channels: (teamsSource.channels ?? []).filter(
-          (c) => !c.id.startsWith('C') && !c.id.startsWith('U') && !c.name.startsWith('#')
-        )
-      }
-    }
-    const prof = targetProfile ?? profiles.find((p) => p.id === project.profileId)
-    const nowIso = new Date().toISOString()
-    return {
-      id: `src-${project.id}-teams`,
-      workspaceName: 'Microsoft Teams',
-      kind: 'browser',
-      platform: 'teams',
-      profileId: prof?.id ?? project.profileId,
-      workspaceId: prof?.apps?.teams?.availableWorkspaces?.[0]?.teamId ?? 'teams-home',
-      channels: [],
-      role: 'client',
-      backfillDays: 30,
-      enabled: true,
-      createdAt: nowIso,
-      updatedAt: nowIso
-    }
-  }, [teamsSource, targetProfile, profiles, project])
-
-  const whatsappSource = useMemo(
-    () =>
-      (project.sources ?? []).find(
-        (source) => source.platform === 'whatsapp' && source.enabled !== false
-      ) ?? null,
-    [project.sources]
-  )
-
-  const effectiveWhatsAppSource: ProjectSource = useMemo(() => {
-    if (whatsappSource) {
-      return {
-        ...whatsappSource,
-        channels: (whatsappSource.channels ?? []).filter(
-          (c) => !c.id.startsWith('C') && !c.id.startsWith('U') && !c.name.startsWith('#')
-        )
-      }
-    }
-    const prof = targetProfile ?? profiles.find((p) => p.id === project.profileId)
-    const nowIso = new Date().toISOString()
-    return {
-      id: `src-${project.id}-whatsapp`,
-      workspaceName: 'WhatsApp Web',
-      kind: 'browser',
-      platform: 'whatsapp',
-      profileId: prof?.id ?? project.profileId,
-      workspaceId: 'whatsapp-web',
-      channels: [],
-      role: 'client',
-      backfillDays: 30,
-      enabled: true,
-      createdAt: nowIso,
-      updatedAt: nowIso
-    }
-  }, [whatsappSource, targetProfile, profiles, project])
-
   // Resolve genuine Slack team ID strictly for THIS card / profile, without cross-profile leakage
   const effectiveSlackTeamId = useMemo(() => {
     if (project?.teamId && /^T[A-Z0-9]+$/i.test(project.teamId)) {
@@ -277,26 +195,6 @@ export default function WorkspaceContent({
     }
     return ''
   }, [project?.teamId, targetProfile])
-
-  const effectiveSlackSource: ProjectSource = useMemo(() => {
-    if (slackBrowserSource) return slackBrowserSource
-    const prof = targetProfile ?? profiles.find((p) => p.id === project.profileId)
-    const nowIso = new Date().toISOString()
-    return {
-      id: `src-${project.id}-slack`,
-      workspaceName: project.teamName || 'Slack Workspace',
-      kind: 'browser',
-      platform: 'slack',
-      profileId: prof?.id ?? project.profileId,
-      workspaceId: effectiveSlackTeamId || project.teamId || 'team',
-      channels: [],
-      role: 'ours',
-      backfillDays: 30,
-      enabled: true,
-      createdAt: nowIso,
-      updatedAt: nowIso
-    }
-  }, [slackBrowserSource, targetProfile, profiles, project, effectiveSlackTeamId])
 
   // Auto-heal project teamId if placeholder
   useEffect(() => {
@@ -549,32 +447,16 @@ export default function WorkspaceContent({
     if (sel && isGlobalWorkspaceId(sel)) {
       // Global workspace selected: mount real live Slack WebContentsView inside this card
       const [, pId, tId] = sel.split(':')
-      const matchingSource = (project.sources ?? []).find(
-        (s) => s.profileId === pId && s.workspaceId === tId && s.enabled !== false
-      )
 
       body = (
-        <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
-            <CardLiveSlackEmbed
-              key={`global-embed:${pId}:${tId}`}
-              profileId={pId}
-              teamId={tId}
-              appId="slack"
-              hidden={Boolean(channelPickerSourceId)}
-            />
-          </div>
-          {rightControlSidebarOpen && (matchingSource || effectiveSlackSource) && (
-            <PlatformControlSidebar
-              open={rightControlSidebarOpen}
-              platform="slack"
-              project={project}
-              source={matchingSource || effectiveSlackSource}
-              onClose={() => setRightControlSidebarOpen(false)}
-              onReauthenticate={() => void handleStartCardAppLogin(project.id, pId, 'slack')}
-              onSaved={() => void loadSnapshot()}
-            />
-          )}
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
+          <CardLiveSlackEmbed
+            key={`global-embed:${pId}:${tId}`}
+            profileId={pId}
+            teamId={tId}
+            appId="slack"
+            hidden={Boolean(channelPickerSourceId)}
+          />
         </div>
       )
     } else if (sel && (sel.startsWith('c:preset:') || sel.startsWith('c:link:') || sel.startsWith('c:custom:'))) {
@@ -684,52 +566,26 @@ export default function WorkspaceContent({
       )
     } else if (sel && sel.startsWith('c:teams')) {
       body = (
-        <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
-            <CardLiveSlackEmbed
-              key={`live-embed-teams-${project.id}`}
-              appId="teams"
-              projectId={project.id}
-              profileId={targetProfile?.id}
-              hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
-            />
-          </div>
-          {rightControlSidebarOpen && (
-            <PlatformControlSidebar
-              open={rightControlSidebarOpen}
-              platform="teams"
-              project={project}
-              source={effectiveTeamsSource}
-              onClose={() => setRightControlSidebarOpen(false)}
-              onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'teams')}
-              onSaved={() => void loadSnapshot()}
-            />
-          )}
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
+          <CardLiveSlackEmbed
+            key={`live-embed-teams-${project.id}`}
+            appId="teams"
+            projectId={project.id}
+            profileId={targetProfile?.id}
+            hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
+          />
         </div>
       )
     } else if (sel && sel.startsWith('c:whatsapp')) {
       body = (
-        <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: '#111b21', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
-            <CardLiveSlackEmbed
-              key={`live-embed-whatsapp-${project.id}`}
-              appId="whatsapp"
-              projectId={project.id}
-              profileId={targetProfile?.id}
-              hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
-            />
-          </div>
-          {rightControlSidebarOpen && (
-            <PlatformControlSidebar
-              open={rightControlSidebarOpen}
-              platform="whatsapp"
-              project={project}
-              source={effectiveWhatsAppSource}
-              onClose={() => setRightControlSidebarOpen(false)}
-              onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'whatsapp')}
-              onSaved={() => void loadSnapshot()}
-            />
-          )}
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: '#111b21', position: 'relative', overflow: 'hidden' }}>
+          <CardLiveSlackEmbed
+            key={`live-embed-whatsapp-${project.id}`}
+            appId="whatsapp"
+            projectId={project.id}
+            profileId={targetProfile?.id}
+            hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
+          />
         </div>
       )
     } else if (
@@ -795,35 +651,22 @@ export default function WorkspaceContent({
 
       if (isWholeWorkspace && slackViewMode === 'live' && (cardAuthenticated === true || effectiveSlackTeamId || project.teamId || channels.teamConnected)) {
         body = (
-          <div style={{ display: 'flex', flexDirection: 'row', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ flex: '1 1 0%', minHeight: 0, minWidth: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
-              <CardLiveSlackEmbed
-                projectId={project.id}
-                appId="slack"
-                profileId={targetProfile?.id}
-                hidden={Boolean(channelPickerSourceId)}
-                teamId={
-                  effectiveSlackTeamId ||
-                  (project.teamId &&
-                  !project.teamId.startsWith('team-') &&
-                  !project.teamId.startsWith('pending-') &&
-                  project.teamId !== 'team'
-                    ? project.teamId
-                    : undefined)
-                }
-              />
-            </div>
-            {rightControlSidebarOpen && (
-              <PlatformControlSidebar
-                open={rightControlSidebarOpen}
-                platform="slack"
-                project={project}
-                source={effectiveSlackSource}
-                onClose={() => setRightControlSidebarOpen(false)}
-                onReauthenticate={() => void handleStartCardAppLogin(project.id, targetProfile?.id, 'slack')}
-                onSaved={() => void loadSnapshot()}
-              />
-            )}
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
+            <CardLiveSlackEmbed
+              projectId={project.id}
+              appId="slack"
+              profileId={targetProfile?.id}
+              hidden={Boolean(channelPickerSourceId)}
+              teamId={
+                effectiveSlackTeamId ||
+                (project.teamId &&
+                !project.teamId.startsWith('team-') &&
+                !project.teamId.startsWith('pending-') &&
+                project.teamId !== 'team'
+                  ? project.teamId
+                  : undefined)
+              }
+            />
           </div>
         )
       } else {
