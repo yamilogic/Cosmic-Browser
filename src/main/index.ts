@@ -17,6 +17,8 @@ import { AppLockController, notifyUnreadIncrease } from './app-lock'
 import { AppSettingsStore, defaultAppSettingsPath } from './app-settings'
 import { registerAppIpc } from './ipc/app.ipc'
 import { registerCompanyIpc } from './ipc/company.ipc'
+import { registerNetworkMonitorIpc } from './ipc/network-monitor.ipc'
+import { PassiveNetworkMonitor } from './network/passive-network-monitor'
 import { CompanyStore } from './company/company-store'
 import { registerOauthIpc } from './ipc/oauth.ipc'
 import { registerProfileIpc } from './ipc/profiles.ipc'
@@ -98,6 +100,9 @@ if (!gotSingleInstanceLock) {
 
   let mainWindow: BrowserWindow | null = null
   const browserViewManager = new BrowserViewManager()
+  const networkMonitor = new PassiveNetworkMonitor()
+  browserViewManager.setNetworkMonitor(networkMonitor)
+  browserViewManager.setMainWindowGetter(() => mainWindow)
   let lastUnread: Record<string, number> = {}
   const pendingUnreadNotices = new Map<string, number>()
   let unreadNoticeTimer: ReturnType<typeof setTimeout> | null = null
@@ -666,6 +671,7 @@ if (!gotSingleInstanceLock) {
     )
 
     registerCompanyIpc({ companyStore })
+    registerNetworkMonitorIpc({ networkMonitor })
     registerProfileIpc({
       profileStore,
       browserViewManager,

@@ -244,7 +244,10 @@ export const IpcChannels = {
   CompanyGet: 'company:get',
   CompanyCreate: 'company:create',
   CompanyUpdate: 'company:update',
-  CompanyDelete: 'company:delete'
+  CompanyDelete: 'company:delete',
+  NetworkGetRequests: 'network:get-requests',
+  NetworkGetTokens: 'network:get-tokens',
+  NetworkClear: 'network:clear'
 } as const
 
 export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels]
@@ -375,6 +378,16 @@ export interface IpcApi {
     create: (name: string) => Promise<Company>
     update: (id: string, updates: UpdateCompanyPayload) => Promise<Company>
     delete: (id: string) => Promise<boolean>
+  }
+  network: {
+    getRequests: (
+      partitionKey: string,
+      filter?: import('./network-contract').NetworkTrafficFilter
+    ) => Promise<import('./network-contract').InterceptedHttpRequest[]>
+    getTokens: (
+      partitionKey: string
+    ) => Promise<import('./network-contract').ExtractedAuthTokens>
+    clear: (partitionKey: string) => Promise<void>
   }
   profiles: {
     list: () => Promise<Profile[]>

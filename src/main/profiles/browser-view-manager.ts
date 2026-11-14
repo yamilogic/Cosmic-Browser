@@ -1,4 +1,5 @@
-import { WebContentsView, app, session, type BrowserWindow, type Rectangle } from 'electron'
+import { WebContentsView, Menu, MenuItem, app, session, type BrowserWindow, type Rectangle } from 'electron'
+import type { PassiveNetworkMonitor } from '../network/passive-network-monitor'
 import { join } from 'node:path'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import type { AppId, AvailableWorkspace, DiscoveredWorkspace } from '../../shared/types'
@@ -120,6 +121,88 @@ export class BrowserViewManager {
   private readonly captureDebounce = new Map<string, ReturnType<typeof setTimeout>>()
   private themeSampleTimer: ReturnType<typeof setTimeout> | null = null
   private lastEmittedThemeKey: string | null = null
+  private networkMonitor: PassiveNetworkMonitor | null = null
+  private getMainWindowFn: (() => BrowserWindow | null) | null = null
+
+  setNetworkMonitor(monitor: PassiveNetworkMonitor): void {
+    this.networkMonitor = monitor
+  }
+
+  setMainWindowGetter(fn: () => BrowserWindow | null): void {
+    this.getMainWindowFn = fn
+  }
+
+  private wireNetworkAndContextMenu(view: WebContentsView, partitionKey: string): void {
+    if (this.networkMonitor) {
+      this.networkMonitor.attachToSession(view.webContents.session, partitionKey)
+    }
+
+    view.webContents.on('context-menu', (_event, params) => {
+      const menu = new Menu()
+
+      menu.append(
+        new MenuItem({
+          label: 'Inspect Element',
+          click: () => {
+            view.webContents.inspectElement(params.x, params.y)
+            if (!view.webContents.isDevToolsOpened()) {
+              view.webContents.openDevTools({ mode: 'detach' })
+            }
+          }
+        })
+      )
+
+      menu.append(new MenuItem({ type: 'separator' }))
+
+      menu.append(
+        new MenuItem({
+          label: '⚡ View Live APIs (GET/POST/PUT/DELETE)',
+          click: () => {
+            const win = this.getMainWindowFn ? this.getMainWindowFn() : null
+            if (win && !win.isDestroyed()) {
+              win.webContents.send('open-live-api-drawer', { partitionKey, tab: 'apis' })
+            }
+          }
+        })
+      )
+
+      menu.append(
+        new MenuItem({
+          label: '📜 View Page Activity Logs',
+          click: () => {
+            const win = this.getMainWindowFn ? this.getMainWindowFn() : null
+            if (win && !win.isDestroyed()) {
+              win.webContents.send('open-live-api-drawer', { partitionKey, tab: 'logs' })
+            }
+          }
+        })
+      )
+
+      menu.append(
+        new MenuItem({
+          label: '🔑 Inspect Auth & Session Tokens',
+          click: () => {
+            const win = this.getMainWindowFn ? this.getMainWindowFn() : null
+            if (win && !win.isDestroyed()) {
+              win.webContents.send('open-live-api-drawer', { partitionKey, tab: 'auth' })
+            }
+          }
+        })
+      )
+
+      menu.append(new MenuItem({ type: 'separator' }))
+
+      menu.append(
+        new MenuItem({
+          label: 'Reload Page',
+          accelerator: 'CmdOrCtrl+R',
+          click: () => view.webContents.reload()
+        })
+      )
+
+      menu.popup()
+    })
+  }
 
   setActivityHandler(handler: (() => void) | null): void {
     this.activityHandler = handler
@@ -513,6 +596,7 @@ export class BrowserViewManager {
 
     this.wirePassiveCapture(profileId, appId, view)
     this.wireUnread(profileId, appId, view)
+    this.wireNetworkAndContextMenu(view, partitionForProfile(profileId, appId))
 
     if (!options?.deferLoad) {
       void view.webContents.loadURL(homeUrlForApp(appId))
@@ -558,6 +642,7 @@ export class BrowserViewManager {
     }
 
     this.wireCardPassiveCapture(projectId, appId, view)
+    this.wireNetworkAndContextMenu(view, partitionForCard(projectId, appId))
 
     view.webContents.on('dom-ready', () => {
       if (appId === 'slack') {

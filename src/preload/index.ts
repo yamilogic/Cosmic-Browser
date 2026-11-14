@@ -51,6 +51,14 @@ const api: IpcApi = {
       ipcRenderer.invoke(IpcChannels.CompanyUpdate, { id, updates }),
     delete: (id: string) => ipcRenderer.invoke(IpcChannels.CompanyDelete, { id })
   },
+  network: {
+    getRequests: (partitionKey, filter) =>
+      ipcRenderer.invoke(IpcChannels.NetworkGetRequests, { partitionKey, filter }),
+    getTokens: (partitionKey) =>
+      ipcRenderer.invoke(IpcChannels.NetworkGetTokens, { partitionKey }),
+    clear: (partitionKey) =>
+      ipcRenderer.invoke(IpcChannels.NetworkClear, { partitionKey })
+  },
   profiles: {
     list: () => ipcRenderer.invoke(IpcChannels.ProfileList),
     create: (displayName: string) => ipcRenderer.invoke(IpcChannels.ProfileCreate, { displayName }),
