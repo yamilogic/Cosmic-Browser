@@ -169,6 +169,15 @@ svg {
   color: #FFFFFF;
 }
 
+.cosmic-tab-pinned-settings {
+  min-width: auto;
+  max-width: none;
+  padding: 0 12px;
+  margin-right: 6px;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
 .cosmic-tab:not(.is-active) + .cosmic-tab:not(.is-active)::before {
   content: "";
   position: absolute;

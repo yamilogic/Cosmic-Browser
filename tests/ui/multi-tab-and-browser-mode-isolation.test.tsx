@@ -4,6 +4,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OmniboxBar } from '../../src/renderer/src/components/browser/OmniboxBar'
 
 describe('Multi-Tab Creation & Browser Mode Isolation', () => {
+  const baseProps = {
+    activeCompany: null,
+    companies: [],
+    activeProfile: null,
+    profiles: [],
+    onNavigate: vi.fn(),
+    onGoBack: vi.fn(),
+    onGoForward: vi.fn(),
+    onReload: vi.fn(),
+    onSelectCompany: vi.fn(),
+    onCreateCompany: vi.fn().mockResolvedValue(undefined),
+    onSelectProfile: vi.fn(),
+    onToggleFullScreen: vi.fn(),
+    onOpenObservability: vi.fn()
+  }
+
   beforeEach(() => {
     class MockResizeObserver {
       observe = vi.fn()
@@ -48,8 +64,8 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
 
     const { container } = render(
       <OmniboxBar
+        {...baseProps}
         currentUrl="https://chatgpt.com"
-        profiles={[]}
         tabs={browserTabs}
         activeTabId="tab_2"
         activeMode="browser"
@@ -58,7 +74,6 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
         onNewTab={handleNewTab}
         onSelectTab={handleSelectTab}
         onCloseTab={handleCloseTab}
-        onNavigate={vi.fn()}
       />
     )
 
@@ -81,7 +96,6 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
 
     // Verify selecting a browser tab invokes callback
     const tabsInStrip = tabStrip?.querySelectorAll('.cosmic-tab') ?? []
-    // Tab 3 is YouTube (card tabs: dashboard, slack; then tabs: tab_1, tab_2, tab_3)
     const youtubeTab = Array.from(tabsInStrip).find((el) => el.textContent?.includes('YouTube'))
     expect(youtubeTab).not.toBeUndefined()
     fireEvent.click(youtubeTab!)
@@ -103,13 +117,12 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
 
     render(
       <OmniboxBar
+        {...baseProps}
         currentUrl="https://google.com"
-        profiles={[]}
         tabs={browserTabs}
         activeTabId="tab_1"
         activeMode="browser"
         onCloseTab={handleCloseTab}
-        onNavigate={vi.fn()}
       />
     )
 
@@ -120,5 +133,57 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
     // Close the second tab
     fireEvent.click(closeButtons[1])
     expect(handleCloseTab).toHaveBeenCalledWith('tab_2')
+  })
+
+  it('renders settings tab locked at the very end after the spacer and after the + button', () => {
+    const handleSettingsClick = vi.fn()
+    const cardSettingsTab = {
+      id: 'settings',
+      title: 'Settings',
+      icon: '⚙️',
+      isActive: false,
+      onClick: handleSettingsClick
+    }
+
+    const browserTabs = [
+      { id: 'tab_1', title: 'Tab 1', url: 'https://google.com' },
+      { id: 'tab_2', title: 'Tab 2', url: 'https://github.com' }
+    ]
+
+    const { container } = render(
+      <OmniboxBar
+        {...baseProps}
+        currentUrl="https://google.com"
+        tabs={browserTabs}
+        activeTabId="tab_1"
+        activeMode="browser"
+        cardSettingsTab={cardSettingsTab}
+        onNewTab={vi.fn()}
+        onSelectTab={vi.fn()}
+        onCloseTab={vi.fn()}
+      />
+    )
+
+    const tabStrip = container.querySelector('.cosmic-tab-strip')
+    expect(tabStrip).not.toBeNull()
+
+    const newTabBtn = screen.getByLabelText('Open new tab')
+    const spacer = container.querySelector('.cosmic-tab-strip-spacer')
+    const settingsTab = container.querySelector('.cosmic-tab-pinned-settings')
+    const winControls = container.querySelector('.cosmic-window-controls')
+
+    expect(newTabBtn).not.toBeNull()
+    expect(spacer).not.toBeNull()
+    expect(settingsTab).not.toBeNull()
+    expect(winControls).not.toBeNull()
+
+    // Verify DOM order: newTabBtn precedes spacer, spacer precedes settingsTab, settingsTab precedes winControls
+    expect(newTabBtn.compareDocumentPosition(spacer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(spacer!.compareDocumentPosition(settingsTab!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(settingsTab!.compareDocumentPosition(winControls!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    // Verify clicking settings tab triggers callback
+    fireEvent.click(settingsTab!)
+    expect(handleSettingsClick).toHaveBeenCalledTimes(1)
   })
 })

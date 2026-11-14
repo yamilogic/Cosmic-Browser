@@ -256,21 +256,6 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           )
         })}
 
-        {/* Card Settings Tab (Placed at the end of tabs, right before the + button) */}
-        {cardSettingsTab && (
-          <div
-            role="tab"
-            aria-selected={activeMode === 'card' && Boolean(cardSettingsTab.isActive)}
-            className={`cosmic-tab is-card-tab ${activeMode === 'card' && Boolean(cardSettingsTab.isActive) ? 'is-active' : ''}`}
-            onClick={cardSettingsTab.onClick}
-            title={cardSettingsTab.title}
-            style={{ marginLeft: '4px', marginRight: '2px' }}
-          >
-            <span className="cosmic-tab-favicon">{cardSettingsTab.icon}</span>
-            <span className="cosmic-tab-title">{cardSettingsTab.title}</span>
-          </div>
-        )}
-
         {/* Optional Add Website button (Default Hidden, shown only if explicitly enabled) */}
         {showAddWebsiteToCard && onAddWebsiteToCard && (
           <button
@@ -295,8 +280,22 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           +
         </button>
 
-        {/* Draggable spacer pushing window controls to the right */}
+        {/* Draggable spacer pushing window controls and pinned settings to the right */}
         <div className="cosmic-tab-strip-spacer" aria-hidden />
+
+        {/* Card Settings Tab (Locked at the very end, right before window controls) */}
+        {cardSettingsTab && (
+          <div
+            role="tab"
+            aria-selected={activeMode === 'card' && Boolean(cardSettingsTab.isActive)}
+            className={`cosmic-tab is-card-tab cosmic-tab-pinned-settings ${activeMode === 'card' && Boolean(cardSettingsTab.isActive) ? 'is-active' : ''}`}
+            onClick={cardSettingsTab.onClick}
+            title={cardSettingsTab.title}
+          >
+            <span className="cosmic-tab-favicon">{cardSettingsTab.icon}</span>
+            <span className="cosmic-tab-title">{cardSettingsTab.title}</span>
+          </div>
+        )}
 
         {/* Chrome-Style Window Controls (Minimize, Maximize, Close) */}
         <div className="cosmic-window-controls" role="group" aria-label="Window controls">
