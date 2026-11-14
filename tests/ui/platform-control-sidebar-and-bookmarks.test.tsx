@@ -414,7 +414,7 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     expect(lockedControls!.contains(winControls!)).toBe(true)
   })
 
-  it('renders two cascading dropdowns (Profile & Project Cards) in CosmicSidebarNav and selecting a card triggers navigation', () => {
+  it('renders clean single level1 dropdown in CosmicSidebarNav and lists cards directly without second card dropdown', () => {
     const proj1: DashboardProject = {
       ...mockProject,
       id: 'proj-cascade-1',
@@ -447,17 +447,17 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
 
     render(<CosmicSidebarNav />)
 
-    // Dropdown 1: Profile filter
+    // Clean Level 1 select
     const profileSelect = screen.getByLabelText('Dashboard') as HTMLSelectElement
     expect(profileSelect).toBeDefined()
 
-    // Dropdown 2: Project card filter
-    const cardSelect = screen.getByLabelText('Select Project Card') as HTMLSelectElement
-    expect(cardSelect).toBeDefined()
+    // No redundant project card dropdown in sidebar
+    expect(screen.queryByLabelText('Select Project Card')).toBeNull()
 
-    // Selecting a card from Dropdown 2 navigates to that card
-    fireEvent.change(cardSelect, { target: { value: 'proj-cascade-1' } })
+    // Cards are listed directly in sidebar
+    const alphaCard = screen.getByText('Alpha Project')
+    expect(alphaCard).toBeDefined()
+    fireEvent.click(alphaCard)
     expect(setCosmicNavMock).toHaveBeenCalledWith('all', 'proj-cascade-1')
-    expect(setBasicNavMock).toHaveBeenCalledWith('proj-cascade-1', 'slack')
   })
 })

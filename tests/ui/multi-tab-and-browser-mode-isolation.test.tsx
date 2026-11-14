@@ -186,4 +186,85 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
     fireEvent.click(settingsTab!)
     expect(handleSettingsClick).toHaveBeenCalledTimes(1)
   })
+
+  it('renders Profile and Project Card selectors in top navbar and handles selection', () => {
+    const handleSelectProfile = vi.fn()
+    const handleSelectProject = vi.fn()
+
+    const mockProfiles = [
+      {
+        id: 'prof-alpha',
+        displayName: 'Alpha Profile',
+        avatarColor: '#6366f1',
+        createdAt: '',
+        googleAuthStatus: 'not-signed-in' as const,
+        muted: false,
+        apps: {} as any,
+        customLinks: []
+      }
+    ]
+
+    const mockProjects = [
+      {
+        id: 'proj-1',
+        name: 'Alpha Project 1',
+        profileId: 'prof-alpha',
+        clientName: 'Client-A',
+        teamId: 'T1',
+        appId: 'slack' as const,
+        tokenSource: 'oauth' as const,
+        monitors: [],
+        createdAt: ''
+      },
+      {
+        id: 'proj-2',
+        name: 'Beta Project 2',
+        profileId: 'prof-beta',
+        clientName: 'Client-B',
+        teamId: 'T2',
+        appId: 'slack' as const,
+        tokenSource: 'oauth' as const,
+        monitors: [],
+        createdAt: ''
+      }
+    ]
+
+    const { getByLabelText, getByText } = render(
+      <OmniboxBar
+        {...baseProps}
+        currentUrl="cosmic://dashboard"
+        profiles={mockProfiles}
+        activeProfile={null}
+        allProjects={mockProjects}
+        activeProjectName="Alpha Project 1"
+        activeProjectId="proj-1"
+        onSelectProfile={handleSelectProfile}
+        onSelectProject={handleSelectProject}
+      />
+    )
+
+    // 1. Profile selector renders in top navbar
+    const profileBtn = getByLabelText('Profile selector')
+    expect(profileBtn).toBeDefined()
+    expect(profileBtn.textContent).toContain('All Profiles')
+
+    // Click profile selector to open dropdown menu
+    fireEvent.click(profileBtn)
+    const profileOption = getByText(/Alpha Profile/)
+    expect(profileOption).toBeDefined()
+    fireEvent.click(profileOption)
+    expect(handleSelectProfile).toHaveBeenCalledWith(mockProfiles[0])
+
+    // 2. Project card selector renders in top navbar
+    const cardBtn = getByLabelText('Project card selector')
+    expect(cardBtn).toBeDefined()
+    expect(cardBtn.textContent).toContain('Alpha Project 1')
+
+    // Click card selector to open dropdown menu
+    fireEvent.click(cardBtn)
+    const cardOption = getByText(/Beta Project 2/)
+    expect(cardOption).toBeDefined()
+    fireEvent.click(cardOption)
+    expect(handleSelectProject).toHaveBeenCalledWith('proj-2')
+  })
 })

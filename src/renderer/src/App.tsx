@@ -735,6 +735,35 @@ function App(): React.JSX.Element {
       .filter((p): p is DashboardProject => Boolean(p))
   }, [snapshot?.pinnedOrder, snapshot?.projects])
 
+  const allProjectsList = useMemo<DashboardProject[]>(() => {
+    if (!snapshot?.projects) return []
+    return snapshot.projects
+      .filter(
+        (p) =>
+          p.project.workflowStatus !== 'completed' &&
+          p.project.workflowStatus !== 'removed' &&
+          !p.project.hiddenInSidebar
+      )
+      .map((p) => p.project)
+  }, [snapshot])
+
+  const handleSelectProjectFromNavbar = useCallback(
+    (projectId: string) => {
+      setTopbarMode('card')
+      setIsNewTab(false)
+      setShowCompanyObservability(false)
+      setActiveHub(null)
+      const project = snapshot?.projects.find((p) => p.project.id === projectId)?.project
+      const targetProfileId = project?.profileId || activeProfileId || 'default'
+      useDashboardStore.getState().setCosmicNavigation(targetProfileId, projectId)
+      useDashboardStore.getState().setBasicNavigation(projectId, 'dashboard')
+      useProfileStore.getState().clearActiveApp()
+      void window.api?.profiles?.setEmbedVisible?.(false)
+      void window.api?.profiles?.clearCardSlackEmbed?.()
+    },
+    [snapshot, activeProfileId]
+  )
+
   const activePartitionKey = useMemo(() => {
     if (cosmicSelectedCardId) return `persist:card-${cosmicSelectedCardId}`
     if (activeProfileId) return `persist:profile-${activeProfileId}`
@@ -1228,8 +1257,13 @@ function App(): React.JSX.Element {
   )
 
   const handleSelectProfile = useCallback(
-    async (profileId: string) => {
+    async (profileId: string | null) => {
       setActiveCustomLinkId(null)
+      if (!profileId) {
+        useProfileStore.setState({ activeProfileId: null, activeAppId: null })
+        useDashboardStore.getState().setCosmicNavigation('all', null)
+        return
+      }
       if (profileId === activeProfileId) {
         return
       }
@@ -1523,6 +1557,9 @@ function App(): React.JSX.Element {
           tabs={tabs}
           activeTabId={activeTabId}
           activeProjectName={activeCardProject?.name || activeCardProject?.teamName || null}
+          activeProjectId={activeCardProject?.id || null}
+          allProjects={allProjectsList}
+          onSelectProject={handleSelectProjectFromNavbar}
           cardTabs={projectCardTabs}
           cardSettingsTab={cardSettingsTab}
           showAddWebsiteToCard={settings.showTopbarAddWebsite ?? false}
@@ -1564,7 +1601,7 @@ function App(): React.JSX.Element {
           }}
           onCreateCompany={handleCreateCompany}
           onSelectProfile={(p) => {
-            void handleSelectProfile(p.id)
+            void handleSelectProfile(p ? p.id : null)
           }}
           rightSidebarOpen={rightControlSidebarOpen}
           onToggleRightSidebar={() => {
@@ -1599,7 +1636,6 @@ function App(): React.JSX.Element {
             void window.api.app.setSettings({ sidebarLook: lk }).then(setSettings)
           }}
           pinnedProjects={pinnedProjects}
-          activeProjectId={activeCardProject?.id}
           onSelectPinnedProject={handleSelectPinnedProject}
           sidebarButtons={settings.sidebarButtons}
           onAddPlatform={() => setAddPlatformOpen(true)}

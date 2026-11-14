@@ -3,7 +3,7 @@ import { useDashboardStore } from '../../hooks/useDashboard'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { AppIcon } from '../AppIcon'
 import { getBaseLayoutItems, type BaseAppLayoutKey } from '../../../../shared/base-app-presets'
-import { profileDisplayLabel, type AppId } from '../../../../shared/types'
+import type { AppId } from '../../../../shared/types'
 import type { DashboardProject } from '../../../../shared/dashboard-contract'
 import { CardRemoveOrDeleteModal } from './CardRemoveOrDeleteModal'
 
@@ -51,7 +51,6 @@ export function BasicSidebarProjectTree({
   const profiles = useProfileStore((s) => s.profiles)
 
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({})
-  const [selectedProfileFilter, setSelectedProfileFilter] = useState<string>('all')
   const [cardActionTarget, setCardActionTarget] = useState<DashboardProject | null>(null)
 
   // Ensure snapshot is loaded
@@ -63,15 +62,14 @@ export function BasicSidebarProjectTree({
 
   const pinnedOrder = snapshot?.pinnedOrder ?? []
 
-  // Active projects filtered by selected profile (or all), with pinned projects sorted first
+  // Active projects across all profiles, with pinned projects sorted first
   const activeProjects = useMemo(() => {
     if (!snapshot) return []
     const uncompleted = snapshot.projects.filter(
       (p) =>
         p.project.workflowStatus !== 'completed' &&
         p.project.workflowStatus !== 'removed' &&
-        !p.project.hiddenInSidebar &&
-        (selectedProfileFilter === 'all' || p.project.profileId === selectedProfileFilter)
+        !p.project.hiddenInSidebar
     )
 
     return [...uncompleted].sort((a, b) => {
@@ -87,7 +85,7 @@ export function BasicSidebarProjectTree({
       if (bIsPinned) return 1
       return 0
     })
-  }, [snapshot, pinnedOrder, selectedProfileFilter])
+  }, [snapshot, pinnedOrder])
 
   // Auto-expand the currently selected project card if any
   useEffect(() => {
@@ -147,56 +145,6 @@ export function BasicSidebarProjectTree({
         flex: 1
       }}
     >
-      {/* 1. Profile Filter Dropdown (Show individual profile name; dropdown if multiple) */}
-      <div style={{ padding: '2px 4px 6px' }}>
-        <label
-          htmlFor="basic-profile-filter-select"
-          style={{
-            fontSize: '10px',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--text-faint, #64748b)',
-            display: 'block',
-            marginBottom: '4px'
-          }}
-        >
-          Profile
-        </label>
-        <select
-          id="basic-profile-filter-select"
-          aria-label="Filter by Profile"
-          value={selectedProfileFilter}
-          onChange={(e) => setSelectedProfileFilter(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '6px 8px',
-            fontSize: '12px',
-            fontWeight: 600,
-            borderRadius: '6px',
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            color: '#fff',
-            outline: 'none',
-            cursor: 'pointer'
-          }}
-        >
-          <option value="all">▦ All Profiles</option>
-          {profiles
-            .filter((p) => p.id !== 'global-account-profile')
-            .map((p) => {
-              const label = profileDisplayLabel(p)
-              const suffix = p.displayName && p.displayName !== label ? ` (${p.displayName})` : ''
-              return (
-                <option key={p.id} value={p.id}>
-                  👤 {label}
-                  {suffix}
-                </option>
-              )
-            })}
-        </select>
-      </div>
-
       <div
         style={{
           display: 'flex',

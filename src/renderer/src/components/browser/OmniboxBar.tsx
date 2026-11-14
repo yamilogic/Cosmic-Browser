@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { ScopeAvatarMenu } from './ScopeAvatarMenu'
 import { ChromiumColonMenu } from './ChromiumColonMenu'
 import { SidebarPanelIcon } from '../SidebarPanelIcon'
@@ -29,6 +29,9 @@ interface OmniboxBarProps {
   tabs?: BrowserTab[]
   activeTabId?: string
   activeProjectName?: string | null
+  activeProjectId?: string | null
+  allProjects?: DashboardProject[]
+  onSelectProject?: (projectId: string) => void
   cardTabs?: ProjectCardTabItem[]
   cardSettingsTab?: ProjectCardTabItem | null
   showAddWebsiteToCard?: boolean
@@ -45,7 +48,7 @@ interface OmniboxBarProps {
   onReload: () => void
   onSelectCompany: (company: Company) => void
   onCreateCompany: (name: string) => Promise<void>
-  onSelectProfile: (profile: Profile) => void
+  onSelectProfile: (profile: Profile | null) => void
   onToggleRightSidebar?: () => void
   rightSidebarOpen?: boolean
   onToggleFullScreen: () => void
@@ -64,7 +67,6 @@ interface OmniboxBarProps {
     profilesHub?: boolean
   }
   pinnedProjects?: DashboardProject[]
-  activeProjectId?: string | null
   onSelectPinnedProject?: (projectId: string) => void
   onAddPlatform?: () => void
   onNewProject?: () => void
@@ -81,6 +83,9 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   tabs = [{ id: 'tab_home', title: 'New Tab', url: '' }],
   activeTabId = 'tab_home',
   activeProjectName,
+  activeProjectId,
+  allProjects = [],
+  onSelectProject,
   cardTabs,
   cardSettingsTab,
   showAddWebsiteToCard = false,
@@ -108,7 +113,6 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   showLookSwitcher = false,
   onSelectLook,
   pinnedProjects = [],
-  activeProjectId,
   onSelectPinnedProject,
   sidebarButtons,
   onAddPlatform,
@@ -120,19 +124,38 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   const [lookDropdownOpen, setLookDropdownOpen] = useState(false)
   const lookDropdownRef = useRef<HTMLDivElement>(null)
 
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
+  const profileDropdownRef = useRef<HTMLDivElement>(null)
+
+  const [cardDropdownOpen, setCardDropdownOpen] = useState(false)
+  const cardDropdownRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent): void => {
       if (lookDropdownRef.current && !lookDropdownRef.current.contains(e.target as Node)) {
         setLookDropdownOpen(false)
       }
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target as Node)) {
+        setProfileDropdownOpen(false)
+      }
+      if (cardDropdownRef.current && !cardDropdownRef.current.contains(e.target as Node)) {
+        setCardDropdownOpen(false)
+      }
     }
-    if (lookDropdownOpen) {
+    if (lookDropdownOpen || profileDropdownOpen || cardDropdownOpen) {
       document.addEventListener('mousedown', handleOutsideClick)
     }
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick)
     }
-  }, [lookDropdownOpen])
+  }, [lookDropdownOpen, profileDropdownOpen, cardDropdownOpen])
+
+  // Filter projects by activeProfile if activeProfile is selected
+  const availableProjects = useMemo(() => {
+    if (!allProjects || allProjects.length === 0) return []
+    if (!activeProfile) return allProjects
+    return allProjects.filter((p) => !p.profileId || p.profileId === activeProfile.id)
+  }, [allProjects, activeProfile])
 
   useEffect(() => {
     setInputValue(currentUrl || '')
@@ -194,21 +217,130 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
       <div className="cosmic-tab-strip" role="tablist">
         {/* Scrollable Tabs Container with Chrome/Brave-style flex shrinking & wheel scroll */}
         <div className="cosmic-tabs-scroll-area" onWheel={handleTabsWheel}>
+          {/* Top Navbar Selectors: 1. Profile Dropdown, 2. Respective Project Card Dropdown */}
+          <div className="cosmic-navbar-selectors-group">
+            {/* 1. Profile Selector Dropdown */}
+            <div className="cosmic-navbar-selector-container" ref={profileDropdownRef}>
+              <button
+                type="button"
+                className={`cosmic-navbar-selector-btn cosmic-profile-selector-btn ${activeProfile ? 'is-active' : ''}`}
+                onClick={() => {
+                  setProfileDropdownOpen((prev) => !prev)
+                  setCardDropdownOpen(false)
+                }}
+                title="Filter by Profile"
+                aria-label="Profile selector"
+                aria-expanded={profileDropdownOpen}
+              >
+                <span className="cosmic-navbar-selector-icon">👤</span>
+                <span className="cosmic-navbar-selector-label">
+                  {activeProfile ? (activeProfile.customName || activeProfile.displayName) : 'All Profiles'}
+                </span>
+                <span className="cosmic-navbar-selector-arrow">▾</span>
+              </button>
+
+              {profileDropdownOpen && (
+                <div className="cosmic-navbar-dropdown-menu" role="menu">
+                  <button
+                    type="button"
+                    className={`cosmic-navbar-dropdown-item ${!activeProfile ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      onSelectProfile(null)
+                      setProfileDropdownOpen(false)
+                    }}
+                    role="menuitem"
+                  >
+                    <span>▦ All Profiles</span>
+                    {!activeProfile && <span className="cosmic-navbar-check">✓</span>}
+                  </button>
+                  {profiles
+                    .filter((p) => p.id !== 'global-account-profile')
+                    .map((p) => {
+                      const label = p.customName || p.displayName
+                      const isSelected = activeProfile?.id === p.id
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={`cosmic-navbar-dropdown-item ${isSelected ? 'is-selected' : ''}`}
+                          onClick={() => {
+                            onSelectProfile(p)
+                            setProfileDropdownOpen(false)
+                          }}
+                          role="menuitem"
+                        >
+                          <span>👤 {label}</span>
+                          {isSelected && <span className="cosmic-navbar-check">✓</span>}
+                        </button>
+                      )
+                    })}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Project Card Selector Dropdown */}
+            <div className="cosmic-navbar-selector-container" ref={cardDropdownRef}>
+              <button
+                type="button"
+                className={`cosmic-navbar-selector-btn cosmic-card-selector-btn ${activeProjectName ? 'has-card' : ''}`}
+                onClick={() => {
+                  setCardDropdownOpen((prev) => !prev)
+                  setProfileDropdownOpen(false)
+                }}
+                title={activeProjectName ? `Active Card: ${activeProjectName}` : 'Select Project Card'}
+                aria-label="Project card selector"
+                aria-expanded={cardDropdownOpen}
+              >
+                <span className="cosmic-navbar-selector-icon">📁</span>
+                <span className="cosmic-navbar-selector-label">
+                  {activeProjectName || 'Select Card'}
+                </span>
+                <span className="cosmic-navbar-selector-arrow">▾</span>
+              </button>
+
+              {cardDropdownOpen && (
+                <div className="cosmic-navbar-dropdown-menu" role="menu">
+                  {availableProjects.length === 0 ? (
+                    <div className="cosmic-navbar-dropdown-empty">
+                      No project cards available
+                    </div>
+                  ) : (
+                    availableProjects.map((p) => {
+                      const isSelected = activeProjectId === p.id
+                      const name = p.name || p.teamName || 'Project'
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={`cosmic-navbar-dropdown-item ${isSelected ? 'is-selected' : ''}`}
+                          onClick={() => {
+                            onSelectProject?.(p.id)
+                            setCardDropdownOpen(false)
+                          }}
+                          role="menuitem"
+                        >
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span>📁</span>
+                            <span style={{ fontWeight: 600 }}>{name}</span>
+                            {p.clientName && (
+                              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                                [{p.clientName}]
+                              </span>
+                            )}
+                          </span>
+                          {isSelected && <span className="cosmic-navbar-check">✓</span>}
+                        </button>
+                      )
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* If an active project is selected, project its inner workspace sections as tabs */}
           {cardTabs && cardTabs.length > 0 && (
             <>
-              {activeProjectName && (
-                <div
-                  className="cosmic-card-badge"
-                  title={`Active Project Card: ${activeProjectName}`}
-                >
-                  <span>📁</span>
-                  <span className="cosmic-card-badge-title">
-                    {activeProjectName}
-                  </span>
-                </div>
-              )}
-
               {cardTabs.map((ct) => {
                 const isCtActive = activeMode === 'card' && Boolean(ct.isActive)
                 return (
