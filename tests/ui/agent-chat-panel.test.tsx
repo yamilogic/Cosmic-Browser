@@ -549,9 +549,10 @@ describe('AgentChatPanel', () => {
       ]
     } as any)
 
-    expect(screen.getByText('Chat with project')).toBeTruthy()
+    expect(screen.getByText('Xomni')).toBeTruthy()
+    expect(screen.getByText('Acme')).toBeTruthy()
     expect(
-      screen.getByText(/CrewAI Master Supervisor · Cross-platform agent with direct dispatch/)
+      screen.getByText(/Chat with Acme · CrewAI Master Supervisor · Cross-platform agent/)
     ).toBeTruthy()
     expect(screen.getByText('⚡ Slack: Acme Slack')).toBeTruthy()
     expect(screen.queryByText(/AgentWork/)).toBeNull()

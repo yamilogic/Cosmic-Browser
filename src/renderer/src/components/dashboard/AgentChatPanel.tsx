@@ -11,6 +11,7 @@ import type {
 import ChatMarkdown from './ChatMarkdown'
 import SocialChannelSidebar from './SocialChannelSidebar'
 import ComposerAutocompletePopover, { AutocompleteItem } from './ComposerAutocompletePopover'
+import { SidebarPanelIcon } from '../SidebarPanelIcon'
 import type { XomniModeKey } from './workspace-nav'
 
 interface AgentChatPanelProps {
@@ -26,6 +27,9 @@ interface AgentChatPanelProps {
   onOpenControl?: (sourceId?: string) => void
   onOpenLiveEmbed?: () => void
   onOpenSource?: (ref: DashboardProjectChatSourceRef) => void
+  onBack?: () => void
+  onToggleSidebar?: () => void
+  onOpenFull?: () => void
 }
 
 type RetryMode = 'append' | 'retry' | 'none'
@@ -466,7 +470,10 @@ export default function AgentChatPanel({
   onOpenSettings,
   onOpenControl,
   onOpenLiveEmbed,
-  onOpenSource
+  onOpenSource,
+  onBack,
+  onToggleSidebar,
+  onOpenFull
 }: AgentChatPanelProps): React.ReactElement {
   const [messages, setMessages] = useState<DisplayChatMessage[]>([])
   const [loadingHistory, setLoadingHistory] = useState(true)
@@ -1393,10 +1400,57 @@ export default function AgentChatPanel({
               </>
             ) : (
             <>
-              <h3 className="chat-head-title">Chat with project</h3>
-              <span className="chat-head-sub">
-                CrewAI Master Supervisor · Cross-platform agent with direct dispatch to Slack, Teams &amp; WhatsApp
-              </span>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+                {onBack && (
+                  <button
+                    type="button"
+                    className="btn ghost icon-btn"
+                    onClick={onBack}
+                    title="Back to Projects & Profiles"
+                    aria-label="Back to projects"
+                    style={{
+                      padding: '3px 6px',
+                      fontSize: '12px',
+                      color: '#94a3b8',
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      borderRadius: '5px',
+                      marginTop: '1px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                )}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <h3 className="chat-head-title" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                    <span style={{ fontSize: '15px', flexShrink: 0 }}>🤖</span>
+                    <span style={{ fontWeight: 700, color: '#f8fafc', flexShrink: 0 }}>Xomni</span>
+                    <span style={{ color: '#64748b', fontWeight: 400, flexShrink: 0 }}>—</span>
+                    <span
+                      style={{
+                        color: '#c084fc',
+                        fontWeight: 600,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        maxWidth: 'min(380px, 45vw)'
+                      }}
+                      title={projectName}
+                    >
+                      {projectName}
+                    </span>
+                  </h3>
+                  <span className="chat-head-sub" style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.3 }}>
+                    Chat with {projectName} · CrewAI Master Supervisor · Cross-platform agent
+                  </span>
+                </div>
+              </div>
               {sources && sources.length > 0 && (() => {
                 const seenChips = new Set<string>()
                 return (
@@ -1544,6 +1598,52 @@ export default function AgentChatPanel({
               </button>
             </span>
           ) : null}
+          {onOpenFull && (
+            <button
+              type="button"
+              className="chat-action-btn"
+              style={{
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: 6,
+                padding: '4px 7px',
+                color: '#cbd5e1',
+                fontSize: 11,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center'
+              }}
+              onClick={onOpenFull}
+              title="Open full page chat"
+              aria-label="Open full page chat"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
+              </svg>
+            </button>
+          )}
+          {onToggleSidebar && (
+            <button
+              type="button"
+              className="chat-action-btn"
+              style={{
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: 6,
+                padding: '4px 7px',
+                color: '#cbd5e1',
+                fontSize: 11,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center'
+              }}
+              onClick={onToggleSidebar}
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+            >
+              <SidebarPanelIcon collapsed={false} />
+            </button>
+          )}
         </div>
       </header>
 
