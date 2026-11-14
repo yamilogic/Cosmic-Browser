@@ -1032,7 +1032,7 @@ export function UnifiedSettingsModal({
                     🎛️ Advance Control
                   </h3>
                   <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#94a3b8' }}>
-                    Fine-grained appearance look and profile default app preset configurations.
+                    Fine-grained appearance look and Freelancer Project Card preset configurations.
                   </p>
                 </header>
 
@@ -1188,7 +1188,7 @@ export function UnifiedSettingsModal({
                     </label>
                   </div>
 
-                  {/* Card 2: Default App Presets */}
+                  {/* Card 2: Freelancer Project Card Presets */}
                   <div
                     style={{
                       background: 'rgba(15, 23, 42, 0.4)',
@@ -1203,10 +1203,10 @@ export function UnifiedSettingsModal({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div>
                         <h4 style={{ margin: 0, fontSize: '14px', color: '#e2e8f0', fontWeight: 600 }}>
-                          🧩 Default App Presets
+                          📁 Freelancer Project Card Presets
                         </h4>
                         <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '2px' }}>
-                          Initial apps and web platforms preloaded into new profiles
+                          Baseline apps and web platforms preloaded into Freelancer Project Cards (My Accounts, Sidebar &amp; Top Navbar)
                         </span>
                       </div>
                       <span
@@ -1220,15 +1220,15 @@ export function UnifiedSettingsModal({
                           border: '1px solid rgba(20, 184, 166, 0.3)'
                         }}
                       >
-                        Profile Presets
+                        Freelancer Card Presets
                       </span>
                     </div>
 
                     <div className="settings-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div>
-                        <span>Base Default Apps Layout</span>
+                        <span>Freelancer Card Base Apps &amp; Websites Layout</span>
                         <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
-                          Choose the default messaging apps and tools shown when creating accounts
+                          Choose the baseline apps and web tools automatically preloaded on Freelancer Project Cards
                         </span>
                       </div>
                       <select
@@ -1248,7 +1248,7 @@ export function UnifiedSettingsModal({
                           cursor: 'pointer'
                         }}
                       >
-                        <option value="none">Option 0: Minimal (No default apps — show only added websites)</option>
+                        <option value="none">Option 0: Minimal (No base apps — show only added websites)</option>
                         <option value="standard">Option 1 (Default): Standard 3 apps (Slack, Teams, WhatsApp)</option>
                         <option value="extended">Option 2: Extended (Slack, Teams, WhatsApp + Claude, ChatGPT)</option>
                         <option value="full">Option 3: All-in-One (Slack, Teams, WhatsApp + 6 top tools)</option>

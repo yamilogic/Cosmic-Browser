@@ -156,7 +156,7 @@ describe('UnifiedSettingsModal Advance Control and Modal Dimensions', () => {
     expect(main?.textContent).toContain('Dashboard Preferences')
   })
 
-  it('renders Appearance Look & Header and Default App Presets inside Advance Control tab', () => {
+  it('renders Appearance Look & Header and Freelancer Project Card Presets inside Advance Control tab', () => {
     const { container } = render(<UnifiedSettingsModal {...dummyProps} />)
     const buttons = Array.from(container.querySelectorAll('aside button'))
     const advanceBtn = buttons.find((b) => b.textContent?.includes('Advance Control')) as HTMLButtonElement
@@ -167,11 +167,12 @@ describe('UnifiedSettingsModal Advance Control and Modal Dimensions', () => {
     expect(main?.textContent).toContain('Appearance Look & Header')
     expect(main?.textContent).toContain('Default Appearance Look')
     expect(main?.textContent).toContain('Show Look Switcher in Sidebar Header')
-    expect(main?.textContent).toContain('Default App Presets')
-    expect(main?.textContent).toContain('Base Default Apps Layout')
+    expect(main?.textContent).toContain('Freelancer Project Card Presets')
+    expect(main?.textContent).toContain('Freelancer Card Presets')
+    expect(main?.textContent).toContain('Freelancer Card Base Apps & Websites Layout')
   })
 
-  it('does NOT render Appearance Look & Header or Default App Presets in Sidebar & Navigation tab', () => {
+  it('does NOT render Appearance Look & Header or Freelancer Project Card Presets in Sidebar & Navigation tab', () => {
     const { container } = render(<UnifiedSettingsModal {...dummyProps} />)
     const advanceToggle = container.querySelector('aside input[type="checkbox"]') as HTMLInputElement
     fireEvent.click(advanceToggle)
@@ -187,7 +188,7 @@ describe('UnifiedSettingsModal Advance Control and Modal Dimensions', () => {
     expect(main?.textContent).toContain('Sidebar Bottom Action Buttons')
 
     expect(main?.textContent).not.toContain('Default Appearance Look')
-    expect(main?.textContent).not.toContain('Base Default Apps Layout')
+    expect(main?.textContent).not.toContain('Freelancer Card Base Apps & Websites Layout')
   })
 
   it('resets to Preferences & Appearance if Advanced Settings is turned off while in an advanced tab', () => {
