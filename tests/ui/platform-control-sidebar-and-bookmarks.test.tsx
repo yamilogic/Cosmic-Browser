@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OmniboxBar } from '../../src/renderer/src/components/browser/OmniboxBar'
 import { PlatformControlSidebar } from '../../src/renderer/src/platforms/components/PlatformControlSidebar'
 import { RightTabActionSidebar } from '../../src/renderer/src/platforms/components/RightTabActionSidebar'
+import { CosmicSidebarNav } from '../../src/renderer/src/components/dashboard/CosmicSidebarNav'
+import { useDashboardStore } from '../../src/renderer/src/hooks/useDashboard'
 import type { DashboardProject, ProjectSource } from '../../src/shared/dashboard-contract'
 
 describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
@@ -191,5 +193,142 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     expect(reauthBtn).toBeDefined()
     fireEvent.click(reauthBtn)
     expect(handleReauth).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders pinned project cards in bookmarks bar and replaces hardcoded websites', () => {
+    const handleSelectPinned = vi.fn()
+    const pinnedProject1: DashboardProject = {
+      ...mockProject,
+      id: 'proj-pinned-1',
+      name: 'Ashutosh-testing'
+    }
+    const pinnedProject2: DashboardProject = {
+      ...mockProject,
+      id: 'proj-pinned-2',
+      name: 'Acme-Analytics'
+    }
+
+    render(
+      <OmniboxBar
+        currentUrl="https://app.slack.com/client/T12345"
+        activeCompany={null}
+        companies={[]}
+        activeProfile={null}
+        profiles={[]}
+        pinnedProjects={[pinnedProject1, pinnedProject2]}
+        activeProjectId="proj-pinned-1"
+        onSelectPinnedProject={handleSelectPinned}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+        rightSidebarOpen={false}
+        onToggleRightSidebar={vi.fn()}
+      />
+    )
+
+    // Hardcoded websites MUST NOT exist
+    expect(screen.queryByText('Claude')).toBeNull()
+    expect(screen.queryByText('ChatGPT')).toBeNull()
+    expect(screen.queryByText('GitHub')).toBeNull()
+    expect(screen.queryByText('WhatsApp')).toBeNull()
+    expect(screen.queryByText('DeepSeek')).toBeNull()
+    expect(screen.queryByText('YouTube')).toBeNull()
+
+    // Pinned projects are rendered as buttons with folder icon and name
+    expect(screen.getByText('Ashutosh-testing')).toBeDefined()
+    expect(screen.getByText('Acme-Analytics')).toBeDefined()
+
+    // Active project has 'is-active' class
+    const activeBtn = screen.getByRole('button', { name: /Ashutosh-testing/i })
+    expect(activeBtn.className).toContain('is-active')
+
+    // Clicking pinned project calls onSelectPinnedProject
+    const secondBtn = screen.getByRole('button', { name: /Acme-Analytics/i })
+    expect(secondBtn.className).not.toContain('is-active')
+    fireEvent.click(secondBtn)
+    expect(handleSelectPinned).toHaveBeenCalledWith('proj-pinned-2')
+  })
+
+  it('shows empty hint in bookmarks bar when no projects are pinned', () => {
+    render(
+      <OmniboxBar
+        currentUrl="https://app.slack.com/client/T12345"
+        activeCompany={null}
+        companies={[]}
+        activeProfile={null}
+        profiles={[]}
+        pinnedProjects={[]}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+        rightSidebarOpen={false}
+        onToggleRightSidebar={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByText('Pin project cards from the sidebar to bookmark them here')
+    ).toBeDefined()
+  })
+
+  it('renders pin button in CosmicSidebarNav and clicking pin updates pinnedOrder in store', () => {
+    const projA: DashboardProject = {
+      ...mockProject,
+      id: 'proj-cosmic-a',
+      name: 'Project Alpha'
+    }
+    const projB: DashboardProject = {
+      ...mockProject,
+      id: 'proj-cosmic-b',
+      name: 'Project Beta'
+    }
+
+    const setPinnedOrderMock = vi.fn()
+    useDashboardStore.setState({
+      cosmicLevel1: 'all',
+      cosmicSelectedCardId: 'proj-cosmic-a',
+      snapshot: {
+        projects: [
+          { project: projA, stats: {} as any },
+          { project: projB, stats: {} as any }
+        ],
+        pinnedOrder: ['proj-cosmic-b'],
+        updatedAt: new Date().toISOString()
+      } as any,
+      setPinnedOrder: setPinnedOrderMock
+    })
+
+    render(<CosmicSidebarNav />)
+
+    // Verify Project Beta (pinned) floats before Project Alpha
+    const pinBetaBtn = screen.getByRole('button', { name: /Unpin Project Beta/i })
+    expect(pinBetaBtn).toBeDefined()
+    expect(pinBetaBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(pinBetaBtn.className).toContain('is-pinned')
+
+    const pinAlphaBtn = screen.getByRole('button', { name: /Pin Project Alpha/i })
+    expect(pinAlphaBtn).toBeDefined()
+    expect(pinAlphaBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(pinAlphaBtn.className).not.toContain('is-pinned')
+
+    // Clicking pin on Alpha pins it
+    fireEvent.click(pinAlphaBtn)
+    expect(setPinnedOrderMock).toHaveBeenCalledWith(['proj-cosmic-a', 'proj-cosmic-b'])
+
+    // Clicking unpin on Beta unpins it
+    fireEvent.click(pinBetaBtn)
+    expect(setPinnedOrderMock).toHaveBeenCalledWith([])
   })
 })

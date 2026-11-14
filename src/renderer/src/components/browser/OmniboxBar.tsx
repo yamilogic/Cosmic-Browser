@@ -4,6 +4,7 @@ import { ChromiumColonMenu } from './ChromiumColonMenu'
 import { SidebarPanelIcon } from '../SidebarPanelIcon'
 import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
+import type { DashboardProject } from '../../../../shared/dashboard-contract'
 
 export interface BrowserTab {
   id: string
@@ -62,20 +63,14 @@ interface OmniboxBarProps {
     observer?: boolean
     profilesHub?: boolean
   }
+  pinnedProjects?: DashboardProject[]
+  activeProjectId?: string | null
+  onSelectPinnedProject?: (projectId: string) => void
   onAddPlatform?: () => void
   onNewProject?: () => void
   onObserver?: () => void
   onOpenProfilesHub?: () => void
 }
-
-const DEFAULT_BOOKMARKS = [
-  { name: 'Claude', url: 'https://claude.ai', icon: '🤖' },
-  { name: 'ChatGPT', url: 'https://chatgpt.com', icon: '💬' },
-  { name: 'GitHub', url: 'https://github.com', icon: '🐙' },
-  { name: 'WhatsApp', url: 'https://web.whatsapp.com', icon: '🟢' },
-  { name: 'DeepSeek', url: 'https://chat.deepseek.com', icon: '🧠' },
-  { name: 'YouTube', url: 'https://youtube.com', icon: '▶️' }
-]
 
 export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   currentUrl,
@@ -112,6 +107,9 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   sidebarLook = 'basic',
   showLookSwitcher = false,
   onSelectLook,
+  pinnedProjects = [],
+  activeProjectId,
+  onSelectPinnedProject,
   sidebarButtons,
   onAddPlatform,
   onNewProject,
@@ -535,18 +533,40 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
         )}
         <div className="cosmic-bookmarks-divider" />
         <div className="cosmic-bookmarks-scroll">
-          {DEFAULT_BOOKMARKS.map((bm) => (
-            <button
-              key={bm.name}
-              type="button"
-              onClick={() => onNavigate(bm.url)}
-              className="cosmic-bookmark-item"
-              title={`Open ${bm.name} (${bm.url})`}
+          {pinnedProjects && pinnedProjects.length > 0 ? (
+            pinnedProjects.map((proj) => {
+              const isActive = activeProjectId === proj.id
+              const name = proj.name || proj.teamName || 'Project'
+              return (
+                <button
+                  key={proj.id}
+                  type="button"
+                  onClick={() => onSelectPinnedProject?.(proj.id)}
+                  className={`cosmic-bookmark-item cosmic-bookmark-project-card ${isActive ? 'is-active' : ''}`}
+                  title={`Open ${name} workspace`}
+                >
+                  <span className="cosmic-bookmark-proj-icon">📁</span>
+                  <span className="cosmic-bookmark-proj-name">{name}</span>
+                </button>
+              )
+            })
+          ) : (
+            <span
+              className="cosmic-bookmarks-empty-hint"
+              style={{
+                fontSize: '11px',
+                color: '#64748b',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '0 4px',
+                userSelect: 'none'
+              }}
             >
-              <span>{bm.icon}</span>
-              <span>{bm.name}</span>
-            </button>
-          ))}
+              <span>📌</span>
+              <span>Pin project cards from the sidebar to bookmark them here</span>
+            </span>
+          )}
         </div>
 
         {/* Right side of Bookmarks Bar: Right Sidebar Collapse Toggle */}

@@ -727,6 +727,14 @@ function App(): React.JSX.Element {
     })
   }, [snapshot, activeCompany, companies])
 
+  const pinnedProjects = useMemo(() => {
+    const order = snapshot?.pinnedOrder ?? []
+    if (!order.length || !snapshot?.projects) return []
+    return order
+      .map((id) => snapshot.projects.find((p) => p.project.id === id)?.project)
+      .filter((p): p is DashboardProject => Boolean(p))
+  }, [snapshot?.pinnedOrder, snapshot?.projects])
+
   const activePartitionKey = useMemo(() => {
     if (cosmicSelectedCardId) return `persist:card-${cosmicSelectedCardId}`
     if (activeProfileId) return `persist:profile-${activeProfileId}`
@@ -759,6 +767,17 @@ function App(): React.JSX.Element {
     setActiveHub(null)
     void window.api?.profiles?.setEmbedVisible?.(false)
     void window.api?.profiles?.clearCardSlackEmbed?.()
+  }, [])
+
+  const handleSelectPinnedProject = useCallback((projectId: string) => {
+    setTopbarMode('card')
+    setIsNewTab(false)
+    setShowCompanyObservability(false)
+    setActiveHub(null)
+    void window.api?.profiles?.setEmbedVisible?.(false)
+    void window.api?.profiles?.clearCardSlackEmbed?.()
+    useDashboardStore.getState().setCosmicNavigation('all', projectId)
+    useDashboardStore.getState().setBasicNavigation(projectId, 'slack')
   }, [])
 
   const handleCloseTab = useCallback((id: string) => {
@@ -1579,6 +1598,9 @@ function App(): React.JSX.Element {
           onSelectLook={(lk) => {
             void window.api.app.setSettings({ sidebarLook: lk }).then(setSettings)
           }}
+          pinnedProjects={pinnedProjects}
+          activeProjectId={activeCardProject?.id}
+          onSelectPinnedProject={handleSelectPinnedProject}
           sidebarButtons={settings.sidebarButtons}
           onAddPlatform={() => setAddPlatformOpen(true)}
           onNewProject={() => {

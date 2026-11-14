@@ -27,10 +27,13 @@ export function CosmicSidebarContent({
   const cosmicLevel1 = useDashboardStore((s) => s.cosmicLevel1)
   const cosmicSelectedCardId = useDashboardStore((s) => s.cosmicSelectedCardId)
   const setCosmicNavigation = useDashboardStore((s) => s.setCosmicNavigation)
+  const setPinnedOrder = useDashboardStore((s) => s.setPinnedOrder)
   const snapshot = useDashboardStore((s) => s.snapshot)
   const loadSnapshot = useDashboardStore((s) => s.loadSnapshot)
   const storeProfiles = useProfileStore((s) => s.profiles)
   const profiles = propProfiles && propProfiles.length > 0 ? propProfiles : storeProfiles
+
+  const pinnedOrder = snapshot?.pinnedOrder ?? []
 
   const showProfileBtn =
     propShowProfileNavButton ??
@@ -61,22 +64,48 @@ export function CosmicSidebarContent({
   // Active projects to display:
   // For 'all' (or minimal/basic or global): all active projects across all profiles
   // For a specific profile: all active projects for that profile
+  // Pinned projects float to the top
   const displayedProjects = useMemo(() => {
     if (!snapshot) return []
-    if (isFlatNav || cosmicLevel1 === 'all' || cosmicLevel1 === 'global') {
-      return snapshot.projects.filter(
-        (p) =>
-          p.project.workflowStatus !== 'completed' &&
-          p.project.workflowStatus !== 'removed'
-      )
-    }
-    return snapshot.projects.filter(
-      (p) =>
-        p.project.profileId === cosmicLevel1 &&
-        p.project.workflowStatus !== 'completed' &&
-        p.project.workflowStatus !== 'removed'
-    )
-  }, [snapshot, cosmicLevel1, isFlatNav])
+    const uncompleted = (isFlatNav || cosmicLevel1 === 'all' || cosmicLevel1 === 'global')
+      ? snapshot.projects.filter(
+          (p) =>
+            p.project.workflowStatus !== 'completed' &&
+            p.project.workflowStatus !== 'removed'
+        )
+      : snapshot.projects.filter(
+          (p) =>
+            p.project.profileId === cosmicLevel1 &&
+            p.project.workflowStatus !== 'completed' &&
+            p.project.workflowStatus !== 'removed'
+        )
+
+    return [...uncompleted].sort((a, b) => {
+      const aPinnedIndex = pinnedOrder.indexOf(a.project.id)
+      const bPinnedIndex = pinnedOrder.indexOf(b.project.id)
+      const aIsPinned = aPinnedIndex !== -1
+      const bIsPinned = bPinnedIndex !== -1
+
+      if (aIsPinned && bIsPinned) {
+        return aPinnedIndex - bPinnedIndex
+      }
+      if (aIsPinned) return -1
+      if (bIsPinned) return 1
+      return 0
+    })
+  }, [snapshot, cosmicLevel1, isFlatNav, pinnedOrder])
+
+  const handleTogglePin = useCallback(
+    (projectId: string, e: React.MouseEvent) => {
+      e.stopPropagation()
+      const isPinned = pinnedOrder.includes(projectId)
+      const nextOrder = isPinned
+        ? pinnedOrder.filter((id) => id !== projectId)
+        : [projectId, ...pinnedOrder.filter((id) => id !== projectId)]
+      void setPinnedOrder(nextOrder)
+    },
+    [pinnedOrder, setPinnedOrder]
+  )
 
   const [cardSearch, setCardSearch] = useState('')
 
@@ -396,6 +425,7 @@ export function CosmicSidebarContent({
             ) : (
               filteredProjects.map((entry) => {
                 const isSelected = cosmicSelectedCardId === entry.project.id
+                const isPinned = pinnedOrder.includes(entry.project.id)
                 const projName = entry.project.name || entry.project.teamName || 'Project'
                 const clientName = entry.project.clientName
                 const profileObj = isAllProjects
@@ -407,85 +437,106 @@ export function CosmicSidebarContent({
                   : (clientName ? `Client: ${clientName}` : null)
 
                 return (
-                  <button
+                  <div
                     key={entry.project.id}
-                    type="button"
-                    onClick={() => {
-                      setCosmicNavigation(cosmicLevel1, entry.project.id)
-                      useProfileStore.getState().clearActiveApp()
-                      void window.api?.profiles?.setEmbedVisible?.(false)
-                      void window.api?.profiles?.clearCardSlackEmbed?.()
-                    }}
+                    className={`cosmic-project-card-row ${isSelected ? 'is-selected' : ''}`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '9px',
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      background: isSelected
-                        ? 'color-mix(in srgb, var(--accent, #6366f1) 22%, transparent)'
-                        : 'rgba(255, 255, 255, 0.03)',
-                      border: isSelected
-                        ? '1px solid var(--accent, #6366f1)'
-                        : '1px solid rgba(255, 255, 255, 0.06)',
-                      color: isSelected ? '#fff' : 'var(--text, #e2e8f0)',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'all 0.15s ease',
+                      gap: '4px',
                       width: '100%'
                     }}
                   >
-                    <span
-                      style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '50%',
-                        background:
-                          entry.project.workflowStatus === 'active' ||
-                          !entry.project.workflowStatus
-                            ? '#22c55e'
-                            : '#f59e0b',
-                        flexShrink: 0
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCosmicNavigation(cosmicLevel1, entry.project.id)
+                        useProfileStore.getState().clearActiveApp()
+                        void window.api?.profiles?.setEmbedVisible?.(false)
+                        void window.api?.profiles?.clearCardSlackEmbed?.()
                       }}
-                    />
-                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '9px',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: isSelected
+                          ? 'color-mix(in srgb, var(--accent, #6366f1) 22%, transparent)'
+                          : 'rgba(255, 255, 255, 0.03)',
+                        border: isSelected
+                          ? '1px solid var(--accent, #6366f1)'
+                          : '1px solid rgba(255, 255, 255, 0.06)',
+                        color: isSelected ? '#fff' : 'var(--text, #e2e8f0)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        transition: 'all 0.15s ease',
+                        flex: 1,
+                        minWidth: 0
+                      }}
+                    >
                       <span
                         style={{
-                          fontSize: '12px',
-                          fontWeight: 650,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
+                          width: '7px',
+                          height: '7px',
+                          borderRadius: '50%',
+                          background:
+                            entry.project.workflowStatus === 'active' ||
+                            !entry.project.workflowStatus
+                              ? '#22c55e'
+                              : '#f59e0b',
+                          flexShrink: 0
                         }}
-                      >
-                        {projName}
-                      </span>
-                      {subtitle && (
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
                         <span
                           style={{
-                            fontSize: '10.5px',
-                            color: 'var(--text-faint, #64748b)',
+                            fontSize: '12px',
+                            fontWeight: 650,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap'
                           }}
                         >
-                          {subtitle}
+                          {projName}
+                        </span>
+                        {subtitle && (
+                          <span
+                            style={{
+                              fontSize: '10.5px',
+                              color: 'var(--text-faint, #64748b)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {subtitle}
+                          </span>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            color: 'var(--accent, #6366f1)',
+                            fontWeight: 700
+                          }}
+                        >
+                          ●
                         </span>
                       )}
-                    </div>
-                    {isSelected && (
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          color: 'var(--accent, #6366f1)',
-                          fontWeight: 700
-                        }}
-                      >
-                        ●
-                      </span>
-                    )}
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      className={`cosmic-card-pin-btn ${isPinned ? 'is-pinned' : ''}`}
+                      onClick={(e) => handleTogglePin(entry.project.id, e)}
+                      title={isPinned ? 'Unpin project' : 'Pin project to top & bookmarks bar'}
+                      aria-label={isPinned ? `Unpin ${projName}` : `Pin ${projName}`}
+                      aria-pressed={isPinned}
+                    >
+                      📌
+                    </button>
+                  </div>
                 )
               })
             )}
