@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react'
+import React, { useMemo, useEffect, useCallback, useState } from 'react'
 import { useDashboardStore } from '../../hooks/useDashboard'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { profileDisplayLabel, Profile } from '../../../../shared/types'
@@ -77,6 +77,18 @@ export function CosmicSidebarContent({
         p.project.workflowStatus !== 'removed'
     )
   }, [snapshot, cosmicLevel1, isFlatNav])
+
+  const [cardSearch, setCardSearch] = useState('')
+
+  const filteredProjects = useMemo(() => {
+    const q = cardSearch.trim().toLowerCase()
+    if (!q) return displayedProjects
+    return displayedProjects.filter((entry) => {
+      const name = (entry.project.name || entry.project.teamName || '').toLowerCase()
+      const client = (entry.project.clientName || '').toLowerCase()
+      return name.includes(q) || client.includes(q)
+    })
+  }, [displayedProjects, cardSearch])
 
   // In Minimal/Basic look, always enforce 'all' navigation if currently set to something else,
   // and auto-select the first available project card if none is selected.
@@ -279,6 +291,54 @@ export function CosmicSidebarContent({
               overflowY: 'auto'
             }}
           >
+            {/* Live Search Input */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '4px 8px',
+                marginBottom: '2px',
+                background: 'rgba(0, 0, 0, 0.25)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '6px'
+              }}
+            >
+              <span style={{ fontSize: '11px', color: '#64748b', marginRight: '6px' }}>🔍</span>
+              <input
+                type="text"
+                placeholder="Search cards..."
+                value={cardSearch}
+                onChange={(e) => setCardSearch(e.target.value)}
+                style={{
+                  flex: 1,
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: '#fff',
+                  fontSize: '11.5px',
+                  fontFamily: 'inherit'
+                }}
+                aria-label="Search cards"
+              />
+              {cardSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCardSearch('')}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    padding: 0
+                  }}
+                  title="Clear search"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
             <div
               style={{
                 display: 'flex',
@@ -296,7 +356,7 @@ export function CosmicSidebarContent({
                   color: 'var(--text-faint, #64748b)'
                 }}
               >
-                Projects ({displayedProjects.length})
+                Projects ({filteredProjects.length})
               </span>
               {onNewProject && (
                 <button
@@ -318,7 +378,7 @@ export function CosmicSidebarContent({
               )}
             </div>
 
-            {displayedProjects.length === 0 ? (
+            {filteredProjects.length === 0 ? (
               <div
                 style={{
                   padding: '16px 8px',
@@ -328,13 +388,13 @@ export function CosmicSidebarContent({
                   lineHeight: 1.5
                 }}
               >
-                <p>No active project cards found.</p>
+                <p>{cardSearch ? `No cards match "${cardSearch}"` : 'No active project cards found.'}</p>
                 <p style={{ marginTop: '4px', fontSize: '11.5px' }}>
                   Click <b>+ Project</b> below to create one.
                 </p>
               </div>
             ) : (
-              displayedProjects.map((entry) => {
+              filteredProjects.map((entry) => {
                 const isSelected = cosmicSelectedCardId === entry.project.id
                 const projName = entry.project.name || entry.project.teamName || 'Project'
                 const clientName = entry.project.clientName
