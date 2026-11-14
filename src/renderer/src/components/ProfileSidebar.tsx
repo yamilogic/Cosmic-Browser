@@ -1,7 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { useProfileStore } from '../hooks/useProfiles'
 import { useDashboardStore } from '../hooks/useDashboard'
-import { APP_DISPLAY_NAME } from '../../../shared/brand'
 import type { AppId, AppSession, AppSessionStatus, CustomLink, Profile } from '../../../shared/types'
 import {
   APP_IDS,
@@ -449,7 +448,6 @@ export const ProfileSidebar = memo(function ProfileSidebar({
                 display: 'block'
               }}
             />
-            <h1 className="brand" style={{ margin: 0 }}>{APP_DISPLAY_NAME}</h1>
           </div>
           <div className="sidebar-brand-actions">
             <button

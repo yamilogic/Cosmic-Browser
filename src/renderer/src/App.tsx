@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { APP_DISPLAY_NAME } from '../../shared/brand'
 import type { AppSettings } from '../../shared/ipc-contract'
 import { DEFAULT_APP_SETTINGS } from '../../shared/ipc-contract'
 import type { AppId, Profile, ViewportBounds } from '../../shared/types'
@@ -15,7 +14,6 @@ import DashboardRail from './components/dashboard/DashboardRail'
 import { CosmicWorkspaceView } from './components/dashboard/CosmicWorkspaceView'
 import { useDashboardStore } from './hooks/useDashboard'
 import ObserverView from './components/dashboard/ObserverView'
-import { SidebarPanelIcon } from './components/SidebarPanelIcon'
 import { SlackViewport } from './components/SlackViewport'
 import { PlatformSettingsPanel } from './components/dashboard/PlatformSettingsPanel'
 import { AddPlatformPage } from './components/dashboard/AddPlatformPage'
@@ -34,6 +32,7 @@ import { CreateCardModal } from './components/cards/CreateCardModal'
 import { UniversalApiMonitorDrawer } from './components/network/UniversalApiMonitorDrawer'
 import { CompanyObservabilityView } from './components/observability/CompanyObservabilityView'
 import { ProfileHubView } from './components/hubs/ProfileHubView'
+import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { sidebarToastFor } from './lib/sidebar-toast'
 import { modKey } from './lib/shortcut-label'
 import { useProfileStore } from './hooks/useProfiles'
@@ -133,6 +132,7 @@ function App(): React.JSX.Element {
   const [companies, setCompanies] = useState<Company[]>([])
   const [activeCompany, setActiveCompany] = useState<Company | null>(null)
   const [topbarMode, setTopbarMode] = useState<'card' | 'browser'>('card')
+  const [sidebarPanelMode, setSidebarPanelMode] = useState<'projects' | 'xomni'>('projects')
   const [isNewTab, setIsNewTab] = useState(false)
   const [browserUrl, setBrowserUrl] = useState('')
   const [tabs, setTabs] = useState<Array<{ id: string; title: string; url: string }>>([
@@ -1179,6 +1179,8 @@ function App(): React.JSX.Element {
           cardSettingsTab={cardSettingsTab}
           showAddWebsiteToCard={settings.showTopbarAddWebsite ?? false}
           activeMode={topbarMode}
+          sidebarCollapsed={settings.sidebarCollapsed}
+          onToggleSidebar={() => setSidebarCollapsed(!settings.sidebarCollapsed)}
           onAddWebsiteToCard={() => {
             if (activeCardProject) {
               setCardAddProject(activeCardProject)
@@ -1245,111 +1247,130 @@ function App(): React.JSX.Element {
             }}
           >
             <div className="sidebar-rail-expanded" aria-hidden={settings.sidebarCollapsed}>
-              <ProfileSidebar
-                dashboardSlot={<DashboardRail />}
-                profiles={profiles}
-                activeProfileId={activeProfileId}
-                activeAppId={activeAppId}
-                selectedTeamId={selectedTeamId}
-                email={email}
-                onEmailChange={setEmail}
-                googleBusy={browserAuthBusy || localAuthPhase === 'google'}
-                statusLine={error ?? statusLine}
-                unreadCounts={unreadCounts}
-                recentWorkspaces={settings.recentWorkspaces}
-                onAddGoogle={() => void handleAddGoogle()}
-                onCancelGoogle={handleCancelChrome}
-                onToggleSidebar={() => setSidebarCollapsed(true)}
-                onSelect={(id) => void handleSelectProfile(id)}
-                onSelectApp={handleSidebarSelectApp}
-                onDelete={(id) => {
-                  const p = profiles.find((x) => x.id === id)
-                  if (!p) return
-                  const linked = (snapshot?.projects ?? [])
-                    .filter((proj) => proj.project.profileId === id)
-                    .map((proj) => ({
-                      id: proj.project.id,
-                      name: proj.project.name || proj.project.teamName || 'Card'
-                    }))
-                  setSidebarDeleteTarget({
-                    id,
-                    name: p.customName || p.displayName,
-                    email: p.displayName,
-                    cards: linked
-                  })
-                }}
-                onRename={(id, name) => {
-                  void window.api.profiles.setCustomName(id, name).then(applyProfileUpdate)
-                }}
-                onToggleMute={(id, muted) => {
-                  void window.api.profiles.setMuted(id, muted).then(applyProfileUpdate)
-                }}
-                onReorder={(ids) => {
-                  void window.api.profiles.reorder(ids).then((list) => {
-                    useProfileStore.setState({ profiles: list })
-                  })
-                }}
-                onOpenInSplit={(profileId, appId) => {
-                  if (!settings.splitViewEnabled) {
-                    setToast('Enable Split view in Settings first.')
-                    return
-                  }
-                  setSplitSecondary({ profileId, appId })
-                }}
-                onOpenWorkspace={handleOpenWorkspace}
-                syncingProfileId={null}
-                onSyncWorkspaces={() => undefined}
-                onPinFromAvailable={(profileId, appId, teamId) => {
-                  void pinFromAvailable(profileId, appId, teamId)
-                }}
-                onUnpin={(profileId, appId, teamId) => {
-                  void unpinWorkspace(profileId, appId, teamId)
-                }}
-                onDismissError={clearError}
-                onPlatformSettings={(profileId, appId) => {
-                  setPlatformSettings({ profileId, appId })
-                }}
-                onAddPlatform={() => {
-                  setAddPlatformOpen(true)
-                }}
-                onNewProject={() => {
-                  useDashboardStore.getState().openDashboard()
-                  setNewProjectModalOpen(true)
-                }}
-                onNewProfile={() => setNewProfileModalOpen(true)}
-                onObserver={() => {
-                  setShowObserverView(true)
-                }}
-                onOpenAccountsSettings={() => {
-                  setUnifiedSettingsTab('general')
-                  setUnifiedSettingsOpen(true)
-                }}
-                onOpenProfilesHub={() => {
-                  setAccountsModalOpen(true)
-                }}
-                activeCustomLinkId={activeCustomLinkId}
-                onSelectCustomLink={handleSelectCustomLink}
-                sidebarLook={settings.sidebarLook ?? 'new-cosmic'}
-                showLookSwitcher={settings.showLookSwitcher ?? false}
-                showRecentSection={settings.showRecentSection ?? true}
-                showGoogleEmailInputInSidebar={settings.showGoogleEmailInputInSidebar ?? true}
-                showObserverViewHeader={settings.showObserverViewHeader ?? false}
-                baseAppLayout={settings.baseAppLayout ?? 'standard'}
-                showSidebarItemActions={settings.showSidebarItemActions ?? true}
-                showSidebarProfileHideButton={settings.showSidebarProfileHideButton ?? false}
-                showSidebarProfileNavButton={settings.showSidebarProfileNavButton ?? settings.showCosmicProfileNavButtons ?? true}
-                showSidebarDashboardNavButton={settings.showSidebarDashboardNavButton ?? settings.showCosmicProfileNavButtons ?? true}
-                showCosmicProfileNavButtons={settings.showCosmicProfileNavButtons ?? true}
-                sidebarButtons={settings.sidebarButtons}
-                onLookChange={(look) => {
-                  void window.api?.profiles?.setEmbedVisible?.(false)
-                  void window.api?.profiles?.clearCardSlackEmbed?.()
-                  void window.api.app.setSettings({ sidebarLook: look }).then((next) => {
-                    setSettings(next)
-                  })
-                }}
-                onToast={setToast}
-              />
+              {sidebarPanelMode === 'projects' ? (
+                <ProfileSidebar
+                  dashboardSlot={<DashboardRail />}
+                  profiles={profiles}
+                  activeProfileId={activeProfileId}
+                  activeAppId={activeAppId}
+                  selectedTeamId={selectedTeamId}
+                  email={email}
+                  onEmailChange={setEmail}
+                  googleBusy={browserAuthBusy || localAuthPhase === 'google'}
+                  statusLine={error ?? statusLine}
+                  unreadCounts={unreadCounts}
+                  recentWorkspaces={settings.recentWorkspaces}
+                  onAddGoogle={() => void handleAddGoogle()}
+                  onCancelGoogle={handleCancelChrome}
+                  onToggleSidebar={() => setSidebarCollapsed(true)}
+                  onSelect={(id) => void handleSelectProfile(id)}
+                  onSelectApp={handleSidebarSelectApp}
+                  onDelete={(id) => {
+                    const p = profiles.find((x) => x.id === id)
+                    if (!p) return
+                    const linked = (snapshot?.projects ?? [])
+                      .filter((proj) => proj.project.profileId === id)
+                      .map((proj) => ({
+                        id: proj.project.id,
+                        name: proj.project.name || proj.project.teamName || 'Card'
+                      }))
+                    setSidebarDeleteTarget({
+                      id,
+                      name: p.customName || p.displayName,
+                      email: p.displayName,
+                      cards: linked
+                    })
+                  }}
+                  onRename={(id, name) => {
+                    void window.api.profiles.setCustomName(id, name).then(applyProfileUpdate)
+                  }}
+                  onToggleMute={(id, muted) => {
+                    void window.api.profiles.setMuted(id, muted).then(applyProfileUpdate)
+                  }}
+                  onReorder={(ids) => {
+                    void window.api.profiles.reorder(ids).then((list) => {
+                      useProfileStore.setState({ profiles: list })
+                    })
+                  }}
+                  onOpenInSplit={(profileId, appId) => {
+                    if (!settings.splitViewEnabled) {
+                      setToast('Enable Split view in Settings first.')
+                      return
+                    }
+                    setSplitSecondary({ profileId, appId })
+                  }}
+                  onOpenWorkspace={handleOpenWorkspace}
+                  syncingProfileId={null}
+                  onSyncWorkspaces={() => undefined}
+                  onPinFromAvailable={(profileId, appId, teamId) => {
+                    void pinFromAvailable(profileId, appId, teamId)
+                  }}
+                  onUnpin={(profileId, appId, teamId) => {
+                    void unpinWorkspace(profileId, appId, teamId)
+                  }}
+                  onDismissError={clearError}
+                  onPlatformSettings={(profileId, appId) => {
+                    setPlatformSettings({ profileId, appId })
+                  }}
+                  onAddPlatform={() => {
+                    setAddPlatformOpen(true)
+                  }}
+                  onNewProject={() => {
+                    useDashboardStore.getState().openDashboard()
+                    setNewProjectModalOpen(true)
+                  }}
+                  onNewProfile={() => setNewProfileModalOpen(true)}
+                  onObserver={() => {
+                    setShowObserverView(true)
+                  }}
+                  onOpenAccountsSettings={() => {
+                    setUnifiedSettingsTab('general')
+                    setUnifiedSettingsOpen(true)
+                  }}
+                  onOpenProfilesHub={() => {
+                    setAccountsModalOpen(true)
+                  }}
+                  activeCustomLinkId={activeCustomLinkId}
+                  onSelectCustomLink={handleSelectCustomLink}
+                  sidebarLook={settings.sidebarLook ?? 'new-cosmic'}
+                  showLookSwitcher={settings.showLookSwitcher ?? false}
+                  showRecentSection={settings.showRecentSection ?? true}
+                  showGoogleEmailInputInSidebar={settings.showGoogleEmailInputInSidebar ?? true}
+                  showObserverViewHeader={settings.showObserverViewHeader ?? false}
+                  baseAppLayout={settings.baseAppLayout ?? 'standard'}
+                  showSidebarItemActions={settings.showSidebarItemActions ?? true}
+                  showSidebarProfileHideButton={settings.showSidebarProfileHideButton ?? false}
+                  showSidebarProfileNavButton={settings.showSidebarProfileNavButton ?? settings.showCosmicProfileNavButtons ?? true}
+                  showSidebarDashboardNavButton={settings.showSidebarDashboardNavButton ?? settings.showCosmicProfileNavButtons ?? true}
+                  showCosmicProfileNavButtons={settings.showCosmicProfileNavButtons ?? true}
+                  sidebarButtons={settings.sidebarButtons}
+                  onLookChange={(look) => {
+                    void window.api?.profiles?.setEmbedVisible?.(false)
+                    void window.api?.profiles?.clearCardSlackEmbed?.()
+                    void window.api.app.setSettings({ sidebarLook: look }).then((next) => {
+                      setSettings(next)
+                    })
+                  }}
+                  onToast={setToast}
+                />
+              ) : (
+                <XomniSidebarPanel
+                  project={activeCardProject}
+                  onClose={() => setSidebarPanelMode('projects')}
+                  onToggleSidebar={() => setSidebarCollapsed(true)}
+                  onOpenFull={() => {
+                    if (activeCardProject) {
+                      setTopbarMode('card')
+                      setIsNewTab(false)
+                      setShowCompanyObservability(false)
+                      setActiveHub(null)
+                      void window.api?.profiles?.setEmbedVisible?.(false)
+                      void window.api?.profiles?.clearCardSlackEmbed?.()
+                      useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
+                    }
+                  }}
+                />
+              )}
               <div
                 className="sidebar-resizer"
                 role="separator"
@@ -1379,16 +1400,77 @@ function App(): React.JSX.Element {
               aria-label="Sidebar hidden"
               aria-hidden={!settings.sidebarCollapsed}
             >
-              <button
-                type="button"
-                className="sidebar-reopen"
-                onClick={() => setSidebarCollapsed(false)}
-                title={`Show sidebar (${modKey()}B) · ${APP_DISPLAY_NAME}`}
-                aria-label="Show sidebar"
-                tabIndex={settings.sidebarCollapsed ? 0 : -1}
-              >
-                <SidebarPanelIcon collapsed />
-              </button>
+              <div className="sidebar-rail-top flex flex-col items-center gap-2 w-full pt-1">
+                <button
+                  type="button"
+                  className={`sidebar-rail-btn ${sidebarPanelMode === 'projects' && !settings.sidebarCollapsed ? 'active' : ''}`}
+                  onClick={() => {
+                    if (settings.sidebarCollapsed || sidebarPanelMode !== 'projects') {
+                      setSidebarPanelMode('projects')
+                      setSidebarCollapsed(false)
+                    } else {
+                      setSidebarCollapsed(true)
+                    }
+                  }}
+                  title={`Projects & Profiles (${modKey()}B)`}
+                  aria-label="Projects & Profiles (Main Sidebar)"
+                  tabIndex={settings.sidebarCollapsed ? 0 : -1}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  className={`sidebar-rail-btn ${sidebarPanelMode === 'xomni' && !settings.sidebarCollapsed ? 'active' : ''}`}
+                  onClick={() => {
+                    if (!activeCardProject && (snapshot?.projects?.length ?? 0) > 0) {
+                      const firstP = snapshot!.projects[0].project
+                      useDashboardStore.getState().setCosmicNavigation(firstP.profileId, firstP.id)
+                    }
+                    if (settings.sidebarCollapsed || sidebarPanelMode !== 'xomni') {
+                      setSidebarPanelMode('xomni')
+                      setSidebarCollapsed(false)
+                    } else {
+                      setSidebarCollapsed(true)
+                    }
+                  }}
+                  title={`Talk to Project Agent (Xomni)${activeCardProject ? ` · ${activeCardProject.name || activeCardProject.teamName}` : ''}`}
+                  aria-label="Talk to Project Agent (Xomni)"
+                  tabIndex={settings.sidebarCollapsed ? 0 : -1}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="11" width="18" height="10" rx="2" />
+                    <circle cx="12" cy="5" r="2" />
+                    <path d="M12 7v4" />
+                    <line x1="8" y1="16" x2="8" y2="16" />
+                    <line x1="16" y1="16" x2="16" y2="16" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="sidebar-rail-bottom flex flex-col items-center mt-auto pb-1 w-full">
+                <button
+                  type="button"
+                  className="sidebar-rail-btn"
+                  onClick={() => {
+                    setUnifiedSettingsTab('general')
+                    setUnifiedSettingsOpen(true)
+                  }}
+                  title="Settings"
+                  aria-label="Settings"
+                  tabIndex={settings.sidebarCollapsed ? 0 : -1}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              </div>
             </aside>
           </div>
 

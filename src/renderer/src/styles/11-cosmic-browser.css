@@ -230,6 +230,47 @@ svg {
   transform: scale(0.96);
 }
 
+.cosmic-bookmark-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: #9AA2B5;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.cosmic-bookmark-toggle-btn:hover {
+  background: #1C202C;
+  color: #FFFFFF;
+}
+
+.cosmic-bookmark-toggle-btn.is-expanded {
+  color: #A78BFA;
+}
+
+.cosmic-bookmark-toggle-btn.is-collapsed {
+  color: #71717A;
+}
+
+.cosmic-bookmark-toggle-btn:active {
+  transform: scale(0.95);
+}
+
+.cosmic-bookmarks-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
 .cosmic-omnibox-wrapper {
   flex: 1;
   position: relative;

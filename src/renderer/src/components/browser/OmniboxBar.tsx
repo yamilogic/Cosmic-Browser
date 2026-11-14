@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { ScopeAvatarMenu } from './ScopeAvatarMenu'
+import { SidebarPanelIcon } from '../SidebarPanelIcon'
 import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
 
@@ -30,6 +31,8 @@ interface OmniboxBarProps {
   cardSettingsTab?: ProjectCardTabItem | null
   showAddWebsiteToCard?: boolean
   activeMode?: 'card' | 'browser'
+  sidebarCollapsed?: boolean
+  onToggleSidebar?: () => void
   onAddWebsiteToCard?: () => void
   onSelectTab?: (id: string) => void
   onCloseTab?: (id: string) => void
@@ -71,6 +74,8 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   cardSettingsTab,
   showAddWebsiteToCard = false,
   activeMode = 'card',
+  sidebarCollapsed = false,
+  onToggleSidebar,
   onAddWebsiteToCard,
   onSelectTab,
   onCloseTab,
@@ -380,6 +385,18 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
 
       {/* Row 3: Bookmarks Bar */}
       <div className="cosmic-bookmarks-bar" aria-label="Bookmarks bar">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            className={`cosmic-bookmark-toggle-btn ${sidebarCollapsed ? 'is-collapsed' : 'is-expanded'}`}
+            title={sidebarCollapsed ? 'Show sidebar (Ctrl+B)' : 'Hide sidebar (Ctrl+B)'}
+            aria-label={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+          >
+            <SidebarPanelIcon collapsed={sidebarCollapsed} />
+          </button>
+        )}
+        <div className="cosmic-bookmarks-divider" />
         {DEFAULT_BOOKMARKS.map((bm) => (
           <button
             key={bm.name}
