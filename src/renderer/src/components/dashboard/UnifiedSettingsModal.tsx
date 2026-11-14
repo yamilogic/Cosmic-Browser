@@ -1336,6 +1336,22 @@ export function UnifiedSettingsModal({
 
                     <label className="settings-row">
                       <span>
+                        Show &quot;+ Add Website&quot; in Top Navbar
+                        <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
+                          Display the &quot;+ Add Website&quot; button in the top Chrome tab strip (default: hidden)
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={settings.showTopbarAddWebsite ?? false}
+                        onChange={(e) =>
+                          onChangeSettings({ showTopbarAddWebsite: e.target.checked })
+                        }
+                      />
+                    </label>
+
+                    <label className="settings-row">
+                      <span>
                         Show Google Email Sign-In in Sidebar
                         <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
                           Display Google email input and Continue with Google button in the left sidebar

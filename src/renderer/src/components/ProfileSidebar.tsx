@@ -1239,18 +1239,6 @@ export const ProfileSidebar = memo(function ProfileSidebar({
             </button>
           ) : null}
 
-          {/* Permanent Action: ⚙️ Settings */}
-          <button
-            type="button"
-            className="nav-action-compact-btn nav-settings-btn"
-            onClick={onOpenAccountsSettings}
-            title="Global Settings Hub"
-            aria-label="Settings"
-          >
-            <span className="nav-btn-icon">⚙️</span>
-            <span className="nav-btn-text">Settings</span>
-          </button>
-
           {/* Configurable Action: 🔭 Observer */}
           {Boolean(sidebarButtons.observer) && onObserver ? (
             <button
@@ -1278,6 +1266,18 @@ export const ProfileSidebar = memo(function ProfileSidebar({
               <span className="nav-btn-text">Profiles</span>
             </button>
           ) : null}
+
+          {/* Permanent Action: ⚙️ Settings (Always at the very end) */}
+          <button
+            type="button"
+            className="nav-action-compact-btn nav-settings-btn"
+            onClick={onOpenAccountsSettings}
+            title="Global Settings Hub"
+            aria-label="Settings"
+          >
+            <span className="nav-btn-icon">⚙️</span>
+            <span className="nav-btn-text">Settings</span>
+          </button>
         </div>
       </div>
     </aside>

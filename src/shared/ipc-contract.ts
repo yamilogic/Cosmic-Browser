@@ -277,6 +277,7 @@ export interface AppSettings {
   sidebarLook: 'minimal' | 'ancient' | 'new-cosmic' | 'basic'
   showLookSwitcher: boolean
   showRecentSection: boolean
+  showTopbarAddWebsite?: boolean
   sidebarButtons: {
     addWebsite: boolean
     newProject: boolean
@@ -349,6 +350,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   sidebarLook: 'basic',
   showLookSwitcher: false,
   showRecentSection: true,
+  showTopbarAddWebsite: false,
   showScrapeProgressLine: true,
   scrapePersonalDms: false,
   showGoogleEmailInputInSidebar: true,

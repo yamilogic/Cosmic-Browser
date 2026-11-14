@@ -132,6 +132,7 @@ function App(): React.JSX.Element {
   // Cosmic Browser Top Omnibox, Scope, and Drawer States
   const [companies, setCompanies] = useState<Company[]>([])
   const [activeCompany, setActiveCompany] = useState<Company | null>(null)
+  const [topbarMode, setTopbarMode] = useState<'card' | 'browser'>('card')
   const [isNewTab, setIsNewTab] = useState(false)
   const [browserUrl, setBrowserUrl] = useState('')
   const [tabs, setTabs] = useState<Array<{ id: string; title: string; url: string }>>([
@@ -410,6 +411,12 @@ function App(): React.JSX.Element {
   const browserAuthBusy = authPhase === 'google' || authPhase === 'slack'
   const cosmicLevel1 = useDashboardStore((s) => s.cosmicLevel1)
   const cosmicSelectedCardId = useDashboardStore((s) => s.cosmicSelectedCardId)
+
+  useEffect(() => {
+    if (cosmicSelectedCardId) {
+      setTopbarMode('card')
+    }
+  }, [cosmicSelectedCardId])
   const snapshot = useDashboardStore((s) => s.snapshot)
   const commandPaletteProjects = useMemo(() => {
     if (!snapshot?.projects) return []
@@ -464,30 +471,32 @@ function App(): React.JSX.Element {
       id: 'dashboard',
       title: 'Dashboard',
       icon: '▦',
-      isActive: !basicActiveTab || basicActiveTab === 'dashboard',
+      isActive: topbarMode === 'card' && (!basicActiveTab || basicActiveTab === 'dashboard'),
       onClick: () => {
+        setTopbarMode('card')
         setIsNewTab(false)
         setShowCompanyObservability(false)
         setActiveHub(null)
-        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'dashboard')
         void window.api?.profiles?.setEmbedVisible?.(false)
         void window.api?.profiles?.clearCardSlackEmbed?.()
+        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'dashboard')
       }
     })
 
-    // 2. Agent AI Tab
+    // 2. Talk to Project AI Tab
     tabsList.push({
       id: 'ai',
-      title: 'Agent AI',
+      title: 'Talk to Project AI',
       icon: '🤖',
-      isActive: basicActiveTab === 'ai' || basicActiveTab === 'xomni',
+      isActive: topbarMode === 'card' && (basicActiveTab === 'ai' || basicActiveTab === 'xomni'),
       onClick: () => {
+        setTopbarMode('card')
         setIsNewTab(false)
         setShowCompanyObservability(false)
         setActiveHub(null)
-        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
         void window.api?.profiles?.setEmbedVisible?.(false)
         void window.api?.profiles?.clearCardSlackEmbed?.()
+        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
       }
     })
 
@@ -496,8 +505,9 @@ function App(): React.JSX.Element {
       id: 'slack',
       title: 'Slack',
       icon: '💬',
-      isActive: basicActiveTab === 'slack',
+      isActive: topbarMode === 'card' && basicActiveTab === 'slack',
       onClick: () => {
+        setTopbarMode('card')
         setIsNewTab(false)
         setShowCompanyObservability(false)
         setActiveHub(null)
@@ -512,8 +522,9 @@ function App(): React.JSX.Element {
         id: 'teams',
         title: 'Teams',
         icon: '👥',
-        isActive: basicActiveTab === 'teams' || basicActiveTab === 'c:teams',
+        isActive: topbarMode === 'card' && (basicActiveTab === 'teams' || basicActiveTab === 'c:teams'),
         onClick: () => {
+          setTopbarMode('card')
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
@@ -529,8 +540,9 @@ function App(): React.JSX.Element {
         id: 'whatsapp',
         title: 'WhatsApp',
         icon: '🟢',
-        isActive: basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp',
+        isActive: topbarMode === 'card' && (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp'),
         onClick: () => {
+          setTopbarMode('card')
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
@@ -548,8 +560,9 @@ function App(): React.JSX.Element {
         id: tabKey,
         title: link.name,
         icon: '🌐',
-        isActive: basicActiveTab === tabKey,
+        isActive: topbarMode === 'card' && basicActiveTab === tabKey,
         onClick: () => {
+          setTopbarMode('card')
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
@@ -558,22 +571,27 @@ function App(): React.JSX.Element {
       })
     })
 
-    // 7. Settings Tab
-    tabsList.push({
+    return tabsList
+  }, [activeCardProject, topbarMode, basicActiveTab, profiles])
+
+  const cardSettingsTab = useMemo<ProjectCardTabItem | null>(() => {
+    if (!activeCardProject) return null
+    return {
       id: 'settings',
       title: 'Settings',
       icon: '⚙️',
-      isActive: basicActiveTab === 'settings',
+      isActive: topbarMode === 'card' && basicActiveTab === 'settings',
       onClick: () => {
+        setTopbarMode('card')
         setIsNewTab(false)
         setShowCompanyObservability(false)
         setActiveHub(null)
+        void window.api?.profiles?.setEmbedVisible?.(false)
+        void window.api?.profiles?.clearCardSlackEmbed?.()
         useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'settings')
       }
-    })
-
-    return tabsList
-  }, [activeCardProject, basicActiveTab, profiles])
+    }
+  }, [activeCardProject, topbarMode, basicActiveTab])
   const wizardOpen = useDashboardStore((s) => s.wizardOpenFor) != null
   const splitOn =
     settings.splitViewEnabled && Boolean(splitSecondary) && !browserAuthBusy && !locked
@@ -609,9 +627,13 @@ function App(): React.JSX.Element {
     const newId = `tab_${Date.now()}`
     setTabs((prev) => [...prev, { id: newId, title: 'New Tab', url: '' }])
     setActiveTabId(newId)
+    setTopbarMode('browser')
     setIsNewTab(true)
     setBrowserUrl('')
+    setShowCompanyObservability(false)
+    setActiveHub(null)
     void window.api?.profiles?.setEmbedVisible?.(false)
+    void window.api?.profiles?.clearCardSlackEmbed?.()
   }, [])
 
   const handleCloseTab = useCallback((id: string) => {
@@ -620,8 +642,11 @@ function App(): React.JSX.Element {
       if (filtered.length === 0) {
         const fallbackId = `tab_${Date.now()}`
         setActiveTabId(fallbackId)
+        setTopbarMode('browser')
         setIsNewTab(true)
         setBrowserUrl('')
+        void window.api?.profiles?.setEmbedVisible?.(false)
+        void window.api?.profiles?.clearCardSlackEmbed?.()
         return [{ id: fallbackId, title: 'New Tab', url: '' }]
       }
       return filtered
@@ -636,12 +661,16 @@ function App(): React.JSX.Element {
 
   const handleSelectTab = useCallback((id: string) => {
     setActiveTabId(id)
+    setTopbarMode('browser')
+    setShowCompanyObservability(false)
+    setActiveHub(null)
     const tab = tabs.find((t) => t.id === id)
     if (tab) {
       if (!tab.url) {
         setIsNewTab(true)
         setBrowserUrl('')
         void window.api?.profiles?.setEmbedVisible?.(false)
+        void window.api?.profiles?.clearCardSlackEmbed?.()
       } else {
         setIsNewTab(false)
         setBrowserUrl(tab.url)
@@ -649,6 +678,8 @@ function App(): React.JSX.Element {
         const linkId = 'omnibox-active'
         const bounds = viewportBounds()
         void window.api.profiles.activateCustomLink(targetProfileId, linkId, tab.url, bounds)
+        setActiveCustomLinkId(linkId)
+        useProfileStore.setState({ activeProfileId: targetProfileId, activeAppId: null })
       }
     }
   }, [tabs, activeProfileId, profiles])
@@ -656,6 +687,7 @@ function App(): React.JSX.Element {
   const handleOmniboxNavigate = useCallback(
     (url: string) => {
       setBrowserUrl(url)
+      setTopbarMode('browser')
       setShowCompanyObservability(false)
       setActiveHub(null)
 
@@ -665,6 +697,7 @@ function App(): React.JSX.Element {
           prev.map((t) => (t.id === activeTabId ? { ...t, url: '', title: 'New Tab' } : t))
         )
         void window.api?.profiles?.setEmbedVisible?.(false)
+        void window.api?.profiles?.clearCardSlackEmbed?.()
         return
       }
 
@@ -1143,6 +1176,9 @@ function App(): React.JSX.Element {
           activeTabId={activeTabId}
           activeProjectName={activeCardProject?.name || activeCardProject?.teamName || null}
           cardTabs={projectCardTabs}
+          cardSettingsTab={cardSettingsTab}
+          showAddWebsiteToCard={settings.showTopbarAddWebsite ?? false}
+          activeMode={topbarMode}
           onAddWebsiteToCard={() => {
             if (activeCardProject) {
               setCardAddProject(activeCardProject)
@@ -1379,6 +1415,7 @@ function App(): React.JSX.Element {
                 onClose={() => setShowCompanyObservability(false)}
                 onSelectProject={(pId) => {
                   setShowCompanyObservability(false)
+                  setTopbarMode('card')
                   useDashboardStore.getState().setCosmicNavigation('all', pId)
                   useDashboardStore.getState().openDashboard()
                 }}
@@ -1391,15 +1428,27 @@ function App(): React.JSX.Element {
                 onClose={() => setActiveHub(null)}
                 onSelectProject={(pId) => {
                   setActiveHub(null)
+                  setTopbarMode('card')
                   useDashboardStore.getState().setCosmicNavigation('all', pId)
                   useDashboardStore.getState().openDashboard()
                 }}
               />
-            ) : isNewTab ? (
-              <StartPage
-                onNavigate={handleOmniboxNavigate}
-                onOpenCreateCard={() => setCreateCardModalOpen(true)}
-              />
+            ) : topbarMode === 'browser' ? (
+              isNewTab ? (
+                <StartPage
+                  onNavigate={handleOmniboxNavigate}
+                  onOpenCreateCard={() => setCreateCardModalOpen(true)}
+                />
+              ) : (
+                <div className={`main-embed${splitOn ? ' is-split' : ''} flex-1 flex flex-col w-full h-full relative`}>
+                  <SlackViewport hasActiveProfile={true} onBoundsChange={handleBoundsChange} />
+                  {splitOn ? (
+                    <div className="split-pane-label" aria-hidden>
+                      Split
+                    </div>
+                  ) : null}
+                </div>
+              )
             ) : showObserverView ? (
               <ObserverView onBack={() => setShowObserverView(false)} />
             ) : showCosmicCard ? (

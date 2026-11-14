@@ -82,6 +82,10 @@ export function normalizeAppSettings(parsed: Partial<AppSettings>): AppSettings 
       typeof parsed.showRecentSection === 'boolean'
         ? parsed.showRecentSection
         : DEFAULT_APP_SETTINGS.showRecentSection,
+    showTopbarAddWebsite:
+      typeof parsed.showTopbarAddWebsite === 'boolean'
+        ? parsed.showTopbarAddWebsite
+        : DEFAULT_APP_SETTINGS.showTopbarAddWebsite ?? false,
     showScrapeProgressLine:
       typeof parsed.showScrapeProgressLine === 'boolean'
         ? parsed.showScrapeProgressLine

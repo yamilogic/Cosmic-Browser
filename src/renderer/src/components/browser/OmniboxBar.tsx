@@ -27,6 +27,9 @@ interface OmniboxBarProps {
   activeTabId?: string
   activeProjectName?: string | null
   cardTabs?: ProjectCardTabItem[]
+  cardSettingsTab?: ProjectCardTabItem | null
+  showAddWebsiteToCard?: boolean
+  activeMode?: 'card' | 'browser'
   onAddWebsiteToCard?: () => void
   onSelectTab?: (id: string) => void
   onCloseTab?: (id: string) => void
@@ -65,6 +68,9 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   activeTabId = 'tab_home',
   activeProjectName,
   cardTabs,
+  cardSettingsTab,
+  showAddWebsiteToCard = false,
+  activeMode = 'card',
   onAddWebsiteToCard,
   onSelectTab,
   onCloseTab,
@@ -113,7 +119,7 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
 
   return (
     <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
-      {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs) */}
+      {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs + Card Settings + New Tab) */}
       <div className="cosmic-tab-strip" role="tablist">
         {/* If an active project is selected, project its inner workspace sections as tabs */}
         {cardTabs && cardTabs.length > 0 && (
@@ -146,31 +152,22 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
               </div>
             )}
 
-            {cardTabs.map((ct) => (
-              <div
-                key={ct.id}
-                role="tab"
-                aria-selected={ct.isActive}
-                className={`cosmic-tab is-card-tab ${ct.isActive ? 'is-active' : ''}`}
-                onClick={ct.onClick}
-                title={ct.title}
-              >
-                <span className="cosmic-tab-favicon">{ct.icon}</span>
-                <span className="cosmic-tab-title">{ct.title}</span>
-              </div>
-            ))}
-
-            {onAddWebsiteToCard && (
-              <button
-                type="button"
-                className="cosmic-tab-add-website"
-                onClick={onAddWebsiteToCard}
-                title="Attach website / web tool to this project card"
-              >
-                <span>+</span>
-                <span>Add Website</span>
-              </button>
-            )}
+            {cardTabs.map((ct) => {
+              const isCtActive = activeMode === 'card' && Boolean(ct.isActive)
+              return (
+                <div
+                  key={ct.id}
+                  role="tab"
+                  aria-selected={isCtActive}
+                  className={`cosmic-tab is-card-tab ${isCtActive ? 'is-active' : ''}`}
+                  onClick={ct.onClick}
+                  title={ct.title}
+                >
+                  <span className="cosmic-tab-favicon">{ct.icon}</span>
+                  <span className="cosmic-tab-title">{ct.title}</span>
+                </div>
+              )
+            })}
 
             <div className="cosmic-tab-divider" aria-hidden />
           </>
@@ -178,8 +175,7 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
 
         {/* Standard Browser Tabs */}
         {tabs.map((tab) => {
-          const isCardTabActive = Boolean(cardTabs && cardTabs.some((ct) => ct.isActive))
-          const isActive = tab.id === activeTabId && !isCardTabActive
+          const isActive = activeMode === 'browser' && tab.id === activeTabId
           return (
             <div
               key={tab.id}
@@ -208,6 +204,36 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
             </div>
           )
         })}
+
+        {/* Card Settings Tab (Placed at the end of tabs, right before the + button) */}
+        {cardSettingsTab && (
+          <div
+            role="tab"
+            aria-selected={activeMode === 'card' && Boolean(cardSettingsTab.isActive)}
+            className={`cosmic-tab is-card-tab ${activeMode === 'card' && Boolean(cardSettingsTab.isActive) ? 'is-active' : ''}`}
+            onClick={cardSettingsTab.onClick}
+            title={cardSettingsTab.title}
+            style={{ marginLeft: '4px', marginRight: '2px' }}
+          >
+            <span className="cosmic-tab-favicon">{cardSettingsTab.icon}</span>
+            <span className="cosmic-tab-title">{cardSettingsTab.title}</span>
+          </div>
+        )}
+
+        {/* Optional Add Website button (Default Hidden, shown only if explicitly enabled) */}
+        {showAddWebsiteToCard && onAddWebsiteToCard && (
+          <button
+            type="button"
+            className="cosmic-tab-add-website"
+            onClick={onAddWebsiteToCard}
+            title="Attach website / web tool to this project card"
+          >
+            <span>+</span>
+            <span>Add Website</span>
+          </button>
+        )}
+
+        {/* New Tab Button */}
         <button
           type="button"
           className="cosmic-tab-new"
