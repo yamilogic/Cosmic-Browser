@@ -343,6 +343,17 @@ export interface TopicDeltaAlert {
   severity: 'info' | 'important' | 'urgent'
 }
 
+export interface ProfileHub {
+  id: string
+  companyId: string
+  profileId: string
+  name: string
+  cardIds: string[]
+  allowCrossCardSharing: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export interface KnowledgeScraperConfig {
   crawlTargets: Array<{
     id: string

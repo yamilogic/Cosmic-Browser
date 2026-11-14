@@ -57,7 +57,15 @@ const api: IpcApi = {
     getTokens: (partitionKey) =>
       ipcRenderer.invoke(IpcChannels.NetworkGetTokens, { partitionKey }),
     clear: (partitionKey) =>
-      ipcRenderer.invoke(IpcChannels.NetworkClear, { partitionKey })
+      ipcRenderer.invoke(IpcChannels.NetworkClear, { partitionKey }),
+    onOpenDrawer: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: { partitionKey: string; tab: 'apis' | 'logs' | 'auth' }
+      ) => callback(payload)
+      ipcRenderer.on('open-live-api-drawer', listener)
+      return () => ipcRenderer.removeListener('open-live-api-drawer', listener)
+    }
   },
   profiles: {
     list: () => ipcRenderer.invoke(IpcChannels.ProfileList),

@@ -1,22 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { APP_DISPLAY_NAME } from '../../shared/brand'
 import type { AppSettings } from '../../shared/ipc-contract'
 import { DEFAULT_APP_SETTINGS } from '../../shared/ipc-contract'
 import type { AppId, Profile, ViewportBounds } from '../../shared/types'
 import { APP_IDS } from '../../shared/types'
-import appIcon from './assets/app-icon.png'
 import { AuthChromePane, type AuthChromePhase } from './components/AuthChromePane'
 import { AdminLoginOverlay } from './components/AdminLoginOverlay'
 import { CommandPalette } from './components/CommandPalette'
 import { LockOverlay } from './components/LockOverlay'
-import { ProfileSidebar } from './components/ProfileSidebar'
 import DashboardView from './components/dashboard/DashboardView'
 import DashboardRail from './components/dashboard/DashboardRail'
 import { CosmicWorkspaceView } from './components/dashboard/CosmicWorkspaceView'
 import { useDashboardStore } from './hooks/useDashboard'
 import ObserverView from './components/dashboard/ObserverView'
-import { SidebarPanelIcon } from './components/SidebarPanelIcon'
 import { SlackViewport } from './components/SlackViewport'
 import { PlatformSettingsPanel } from './components/dashboard/PlatformSettingsPanel'
 import { AddPlatformPage } from './components/dashboard/AddPlatformPage'
@@ -27,9 +23,16 @@ import { NewProfileModal } from './components/dashboard/NewProfileModal'
 import { NewProjectModal } from './components/dashboard/NewProjectModal'
 import { CardPickerModal } from './components/dashboard/CardPickerModal'
 import { CardAddModal } from './components/dashboard/CardAddModal'
-import type { DashboardProject } from '../../shared/dashboard-contract'
+import type { DashboardProject, ProfileHub } from '../../shared/dashboard-contract'
+import type { Company } from '../../shared/company-contract'
+import { DualSidebarLayout } from './components/layout/DualSidebarLayout'
+import { OmniboxBar } from './components/browser/OmniboxBar'
+import { StartPage } from './components/browser/StartPage'
+import { CreateCardModal } from './components/cards/CreateCardModal'
+import { UniversalApiMonitorDrawer } from './components/network/UniversalApiMonitorDrawer'
+import { CompanyObservabilityView } from './components/observability/CompanyObservabilityView'
+import { ProfileHubView } from './components/hubs/ProfileHubView'
 import { sidebarToastFor } from './lib/sidebar-toast'
-import { modKey, modShift } from './lib/shortcut-label'
 import { useProfileStore } from './hooks/useProfiles'
 import {
   applyAppBrandTheme,
@@ -79,9 +82,8 @@ function nextPaint(): Promise<void> {
 }
 
 function App(): React.JSX.Element {
-  const [email, setEmail] = useState('')
   const [localAuthPhase, setLocalAuthPhase] = useState<'google' | 'slack' | null>(null)
-  const [statusLine, setStatusLine] = useState(
+  const [_statusLine, setStatusLine] = useState(
     'Enter Google email → Continue. Slack / Teams / WhatsApp open from the sidebar.'
   )
   const [cmdkOpen, setCmdkOpen] = useState(false)
@@ -110,7 +112,7 @@ function App(): React.JSX.Element {
   const [adminEnvPathHint, setAdminEnvPathHint] = useState(
     '~/Library/Application Support/slack-dashboard/.env'
   )
-  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
+  const [_unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [toast, setToastState] = useState<string | null>(null)
   const [showOnboarding, setShowOnboarding] = useState(
     () => localStorage.getItem('onboardingDone') !== '1'
@@ -123,12 +125,24 @@ function App(): React.JSX.Element {
   const sidebarCollapsedRef = useRef(settings.sidebarCollapsed)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Cosmic Browser Top Omnibox, Scope, and Drawer States
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [activeCompany, setActiveCompany] = useState<Company | null>(null)
+  const [isNewTab, setIsNewTab] = useState(false)
+  const [browserUrl, setBrowserUrl] = useState('')
+  const [showCompanyObservability, setShowCompanyObservability] = useState(false)
+  const [activeHub, setActiveHub] = useState<ProfileHub | null>(null)
+  const [createCardModalOpen, setCreateCardModalOpen] = useState(false)
+  const [apiDrawerState, setApiDrawerState] = useState<{
+    isOpen: boolean
+    tab: 'apis' | 'logs' | 'auth'
+    partitionKey?: string
+  }>({ isOpen: false, tab: 'apis' })
+
   const {
     profiles,
     activeProfileId,
     activeAppId,
-    selectedTeamId,
-    error,
     loadProfiles,
     createProfile,
     deleteProfile,
@@ -138,18 +152,13 @@ function App(): React.JSX.Element {
     startAppLogin,
     startGoogleAuth,
     openWorkspace,
-    pinFromAvailable,
-    unpinWorkspace,
     applyProfileUpdate,
-    applySessionStatus,
-    clearError
+    applySessionStatus
   } = useProfileStore(
     useShallow((s) => ({
       profiles: s.profiles,
       activeProfileId: s.activeProfileId,
       activeAppId: s.activeAppId,
-      selectedTeamId: s.selectedTeamId,
-      error: s.error,
       loadProfiles: s.loadProfiles,
       createProfile: s.createProfile,
       deleteProfile: s.deleteProfile,
@@ -159,11 +168,8 @@ function App(): React.JSX.Element {
       startAppLogin: s.startAppLogin,
       startGoogleAuth: s.startGoogleAuth,
       openWorkspace: s.openWorkspace,
-      pinFromAvailable: s.pinFromAvailable,
-      unpinWorkspace: s.unpinWorkspace,
       applyProfileUpdate: s.applyProfileUpdate,
-      applySessionStatus: s.applySessionStatus,
-      clearError: s.clearError
+      applySessionStatus: s.applySessionStatus
     }))
   )
 
@@ -198,6 +204,21 @@ function App(): React.JSX.Element {
       await refreshSettings()
     })()
   }, [adminAuthenticated, loadProfiles, clearStuckAuth, refreshSettings])
+
+  useEffect(() => {
+    void window.api?.company?.list?.().then((list) => {
+      if (list && list.length > 0) {
+        setCompanies(list)
+        setActiveCompany(list[0])
+      }
+    }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    return window.api?.network?.onOpenDrawer?.(({ partitionKey, tab }) => {
+      setApiDrawerState({ isOpen: true, tab, partitionKey })
+    })
+  }, [])
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: light)')
@@ -415,10 +436,56 @@ function App(): React.JSX.Element {
   // Keep embed mounted for WhatsApp QR even while status is signing-in / not yet linked.
   // Hide native WebContentsViews while HTML overlays (settings / cmdk / onboarding / modals) are open
   // — otherwise they paint above the renderer and block the modal.
+  const projectsList: DashboardProject[] = useMemo(() => {
+    if (!snapshot?.projects) return []
+    return snapshot.projects.map((p) => ((p as any).project ?? p) as DashboardProject)
+  }, [snapshot])
+
+  const activePartitionKey = useMemo(() => {
+    if (cosmicSelectedCardId) return `persist:card-${cosmicSelectedCardId}`
+    if (activeProfileId) return `persist:profile-${activeProfileId}`
+    return 'persist:default'
+  }, [cosmicSelectedCardId, activeProfileId])
+
+  const handleCreateCompany = useCallback(
+    async (name: string): Promise<void> => {
+      try {
+        const created = await window.api.company.create(name)
+        setCompanies((prev) => [...prev, created])
+        setActiveCompany(created)
+        setToast(`Company "${name}" created.`)
+      } catch (err: any) {
+        setToast(`Failed to create company: ${err.message || String(err)}`)
+      }
+    },
+    [setToast]
+  )
+
+  const handleOmniboxNavigate = useCallback(
+    (url: string) => {
+      setBrowserUrl(url)
+      setIsNewTab(false)
+      setShowCompanyObservability(false)
+      setActiveHub(null)
+      const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
+      const linkId = 'omnibox-active'
+      const bounds = viewportBounds()
+      void window.api.profiles.activateCustomLink(targetProfileId, linkId, url, bounds)
+      setActiveCustomLinkId(linkId)
+      useProfileStore.setState({ activeProfileId: targetProfileId, activeAppId: null })
+      setStatusLine(`Browsing ${url}`)
+    },
+    [activeProfileId, profiles]
+  )
+
   const showEmbed = Boolean(
     adminAuthenticated &&
     activeProfile &&
     (activeAppId || activeCustomLinkId) &&
+    !isNewTab &&
+    !showCompanyObservability &&
+    !activeHub &&
+    !apiDrawerState.isOpen &&
     !showDashboard &&
     !showCosmicCard &&
     !showObserverView &&
@@ -435,7 +502,8 @@ function App(): React.JSX.Element {
     !newProfileModalOpen &&
     !cardPickerOpen &&
     !cardAddProject &&
-    !sidebarDeleteTarget
+    !sidebarDeleteTarget &&
+    !createCardModalOpen
   )
 
   useEffect(() => {
@@ -464,52 +532,6 @@ function App(): React.JSX.Element {
       }
     )
   }, [splitOn, activeProfileId, activeAppId, splitSecondary])
-
-  const handleSidebarResizeStart = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      e.preventDefault()
-      const startX = e.clientX
-      const startW = settings.sidebarWidth
-      const target = e.currentTarget
-      target.classList.add('is-dragging')
-      document.body.classList.add('is-resizing-sidebar')
-      target.setPointerCapture(e.pointerId)
-
-      const onMove = (ev: PointerEvent): void => {
-        const next = Math.min(520, Math.max(220, Math.round(startW + (ev.clientX - startX))))
-        applySidebarWidth(next)
-        setSettings((s) => (s.sidebarWidth === next ? s : { ...s, sidebarWidth: next }))
-      }
-
-      const onUp = (ev: PointerEvent): void => {
-        target.releasePointerCapture(ev.pointerId)
-        target.classList.remove('is-dragging')
-        document.body.classList.remove('is-resizing-sidebar')
-        window.removeEventListener('pointermove', onMove)
-        window.removeEventListener('pointerup', onUp)
-        window.removeEventListener('pointercancel', onUp)
-        const raw = getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width')
-        const width = Number.parseInt(raw, 10)
-        const finalW = Number.isFinite(width) ? width : startW
-        void window.api.app.setSettings({ sidebarWidth: finalW }).then((s) => {
-          setSettings(s)
-          applySidebarWidth(s.sidebarWidth)
-        })
-        // Embed bounds update after layout settles.
-        window.requestAnimationFrame(() => {
-          const bounds = viewportBounds()
-          if (useProfileStore.getState().activeAppId) {
-            void window.api.profiles.updateBounds(bounds)
-          }
-        })
-      }
-
-      window.addEventListener('pointermove', onMove)
-      window.addEventListener('pointerup', onUp)
-      window.addEventListener('pointercancel', onUp)
-    },
-    [settings.sidebarWidth]
-  )
 
   const setSidebarCollapsed = useCallback(
     (collapsed: boolean) => {
@@ -639,13 +661,6 @@ function App(): React.JSX.Element {
     [closeDashboard, selectApp, startAppLogin]
   )
 
-  const handleAddGoogle = useCallback(async () => {
-    const hint = email.trim()
-    setInitialNewProfileEmail(hint || null)
-    setEmail('')
-    setNewProfileModalOpen(true)
-  }, [email])
-
   const handleCreateAndAuthProfile = useCallback(
     async (
       displayName: string,
@@ -749,31 +764,6 @@ function App(): React.JSX.Element {
     [closeDashboard, openWorkspace]
   )
 
-  const emptyCopy = useMemo(() => {
-    if (profiles.length === 0) {
-      return {
-        title: 'Add a Google account',
-        body: 'Enter an email in the sidebar and continue with Google to create your first profile.'
-      }
-    }
-    if (!activeProfileId) {
-      return {
-        title: 'Select a profile',
-        body: 'Pick a profile in the sidebar, then open Slack, Teams, or WhatsApp.'
-      }
-    }
-    if (activeProfile && activeProfile.googleAuthStatus !== 'signed-in') {
-      return {
-        title: 'Finish Google sign-in',
-        body: 'Use Continue with Google for this email, then open an app under the profile.'
-      }
-    }
-    return {
-      title: 'Pick an app',
-      body: 'Open Slack, Teams, or WhatsApp under the selected profile. The embed appears here.'
-    }
-  }, [profiles.length, activeProfileId, activeProfile])
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!adminAuthenticated) return
@@ -874,214 +864,210 @@ function App(): React.JSX.Element {
   }
 
   return (
-    <div className={`app-shell${settings.sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
-      <div className="app-body">
-        <div
-          className={`sidebar-rail${settings.sidebarCollapsed ? ' is-collapsed' : ''}`}
-          style={{
-            width: settings.sidebarCollapsed ? 44 : settings.sidebarWidth
-          }}
-          onTransitionEnd={(e) => {
-            if (e.propertyName !== 'width') return
-            const bounds = viewportBounds()
-            if (useProfileStore.getState().activeAppId) {
-              void window.api.profiles.updateBounds(bounds)
-            }
-          }}
-        >
-          <div className="sidebar-rail-expanded" aria-hidden={settings.sidebarCollapsed}>
-            <ProfileSidebar
-              dashboardSlot={<DashboardRail />}
-              profiles={profiles}
-              activeProfileId={activeProfileId}
-              activeAppId={activeAppId}
-              selectedTeamId={selectedTeamId}
-              email={email}
-              onEmailChange={setEmail}
-              googleBusy={browserAuthBusy || localAuthPhase === 'google'}
-              statusLine={error ?? statusLine}
-              unreadCounts={unreadCounts}
-              recentWorkspaces={settings.recentWorkspaces}
-              onAddGoogle={() => void handleAddGoogle()}
-              onCancelGoogle={handleCancelChrome}
-              onToggleSidebar={() => setSidebarCollapsed(true)}
-              onSelect={(id) => void handleSelectProfile(id)}
-              onSelectApp={handleSidebarSelectApp}
-              onDelete={(id) => {
-                const p = profiles.find((x) => x.id === id)
-                if (!p) return
-                const linked = (snapshot?.projects ?? [])
-                  .filter((proj) => proj.project.profileId === id)
-                  .map((proj) => ({
-                    id: proj.project.id,
-                    name: proj.project.name || proj.project.teamName || 'Card'
-                  }))
-                setSidebarDeleteTarget({
-                  id,
-                  name: p.customName || p.displayName,
-                  email: p.displayName,
-                  cards: linked
-                })
-              }}
-              onRename={(id, name) => {
-                void window.api.profiles.setCustomName(id, name).then(applyProfileUpdate)
-              }}
-              onToggleMute={(id, muted) => {
-                void window.api.profiles.setMuted(id, muted).then(applyProfileUpdate)
-              }}
-              onReorder={(ids) => {
-                void window.api.profiles.reorder(ids).then((list) => {
-                  useProfileStore.setState({ profiles: list })
-                })
-              }}
-              onOpenInSplit={(profileId, appId) => {
-                if (!settings.splitViewEnabled) {
-                  setToast('Enable Split view in Settings first.')
-                  return
-                }
-                setSplitSecondary({ profileId, appId })
-              }}
-              onOpenWorkspace={handleOpenWorkspace}
-              syncingProfileId={null}
-              onSyncWorkspaces={() => undefined}
-              onPinFromAvailable={(profileId, appId, teamId) => {
-                void pinFromAvailable(profileId, appId, teamId)
-              }}
-              onUnpin={(profileId, appId, teamId) => {
-                void unpinWorkspace(profileId, appId, teamId)
-              }}
-              onDismissError={clearError}
-              onPlatformSettings={(profileId, appId) => {
-                setPlatformSettings({ profileId, appId })
-              }}
-              onAddPlatform={() => {
-                setAddPlatformOpen(true)
-              }}
-              onNewProject={() => {
-                useDashboardStore.getState().openDashboard()
-                setNewProjectModalOpen(true)
-              }}
-              onNewProfile={() => setNewProfileModalOpen(true)}
-              onObserver={() => {
-                setShowObserverView(true)
-              }}
-              onOpenAccountsSettings={() => {
-                setUnifiedSettingsTab('general')
-                setUnifiedSettingsOpen(true)
-              }}
-              onOpenProfilesHub={() => {
-                setAccountsModalOpen(true)
-              }}
-              activeCustomLinkId={activeCustomLinkId}
-              onSelectCustomLink={handleSelectCustomLink}
-              sidebarLook={settings.sidebarLook ?? 'basic'}
-              showLookSwitcher={settings.showLookSwitcher ?? false}
-              showRecentSection={settings.showRecentSection ?? true}
-              showGoogleEmailInputInSidebar={settings.showGoogleEmailInputInSidebar ?? true}
-              showObserverViewHeader={settings.showObserverViewHeader ?? false}
-              baseAppLayout={settings.baseAppLayout ?? 'standard'}
-              showSidebarItemActions={settings.showSidebarItemActions ?? true}
-              showSidebarProfileHideButton={settings.showSidebarProfileHideButton ?? false}
-              showSidebarProfileNavButton={settings.showSidebarProfileNavButton ?? settings.showCosmicProfileNavButtons ?? true}
-              showSidebarDashboardNavButton={settings.showSidebarDashboardNavButton ?? settings.showCosmicProfileNavButtons ?? true}
-              showCosmicProfileNavButtons={settings.showCosmicProfileNavButtons ?? true}
-              sidebarButtons={settings.sidebarButtons}
-              onLookChange={(look) => {
-                void window.api?.profiles?.setEmbedVisible?.(false)
-                void window.api?.profiles?.clearCardSlackEmbed?.()
-                void window.api.app.setSettings({ sidebarLook: look }).then((next) => {
-                  setSettings(next)
-                })
-              }}
-              onToast={setToast}
-            />
-            <div
-              className="sidebar-resizer"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize sidebar"
-              aria-valuemin={220}
-              aria-valuemax={520}
-              aria-valuenow={settings.sidebarWidth}
-              tabIndex={settings.sidebarCollapsed ? -1 : 0}
-              onPointerDown={handleSidebarResizeStart}
-              onKeyDown={(e) => {
-                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-                e.preventDefault()
-                const delta = e.key === 'ArrowRight' ? 16 : -16
-                const next = Math.min(520, Math.max(220, settings.sidebarWidth + delta))
-                applySidebarWidth(next)
-                void window.api.app.setSettings({ sidebarWidth: next }).then((s) => {
-                  setSettings(s)
-                  applySidebarWidth(s.sidebarWidth)
-                })
-              }}
-            />
+    <div className="flex flex-col w-screen h-screen overflow-hidden bg-[#0A0B0E] text-slate-100">
+      <DualSidebarLayout
+        activeCompany={activeCompany}
+        companies={companies}
+        activeProfile={activeProfile}
+        profiles={profiles}
+        projects={projectsList}
+        activeProjectId={cosmicSelectedCardId}
+        isNewTab={isNewTab}
+        dashboardSlot={<DashboardRail />}
+        recentWorkspaces={settings.recentWorkspaces}
+        onOpenWorkspace={handleOpenWorkspace}
+        onSelectCompany={(c) => {
+          setActiveCompany(c)
+          setToast(`Switched company to ${c.name}`)
+        }}
+        onCreateCompany={handleCreateCompany}
+        onSelectProfile={(p) => {
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          void handleSelectProfile(p.id)
+        }}
+        onSelectProject={(projectId) => {
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          useDashboardStore.getState().setCosmicNavigation('all', projectId)
+          useDashboardStore.getState().openDashboard()
+        }}
+        onOpenNewTab={() => {
+          setIsNewTab(true)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(false)
+        }}
+        onOpenCreateCard={() => {
+          setCreateCardModalOpen(true)
+        }}
+        onOpenObservability={() => {
+          setShowCompanyObservability(true)
+          setIsNewTab(false)
+          setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(false)
+        }}
+        onOpenHub={() => {
+          setActiveHub({
+            id: 'hub_default',
+            companyId: activeCompany?.id || 'company_default',
+            profileId: activeProfileId || profiles[0]?.id || 'profile_default',
+            name: `${activeProfile?.customName || activeProfile?.displayName || 'Active'} Merged Hub`,
+            cardIds: projectsList.map((p) => p.id),
+            allowCrossCardSharing: false,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          })
+          setShowCompanyObservability(false)
+          setIsNewTab(false)
+          void window.api?.profiles?.setEmbedVisible?.(false)
+        }}
+        onOpenApiDrawer={(tab) => {
+          setApiDrawerState({
+            isOpen: true,
+            tab: tab || 'apis',
+            partitionKey: activePartitionKey
+          })
+        }}
+        topBar={
+          <OmniboxBar
+            currentUrl={browserUrl}
+            activeCompany={activeCompany}
+            companies={companies}
+            activeProfile={activeProfile}
+            profiles={profiles}
+            onNavigate={handleOmniboxNavigate}
+            onGoBack={() => {
+              // History Back
+            }}
+            onGoForward={() => {
+              // History Forward
+            }}
+            onReload={() => {
+              if (activeProfileId && activeCustomLinkId) {
+                const bounds = viewportBounds()
+                void window.api.profiles.activateCustomLink(
+                  activeProfileId,
+                  activeCustomLinkId,
+                  browserUrl || 'https://google.com',
+                  bounds
+                )
+              }
+            }}
+            onSelectCompany={(c) => {
+              setActiveCompany(c)
+              setToast(`Switched company to ${c.name}`)
+            }}
+            onCreateCompany={handleCreateCompany}
+            onSelectProfile={(p) => {
+              void handleSelectProfile(p.id)
+            }}
+            onToggleRightSidebar={() => {
+              setApiDrawerState((prev) => ({ ...prev, isOpen: !prev.isOpen }))
+            }}
+            onToggleFullScreen={() => {
+              const e = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
+              window.dispatchEvent(e)
+            }}
+            onOpenObservability={() => {
+              setShowCompanyObservability(true)
+              setIsNewTab(false)
+              setActiveHub(null)
+              void window.api?.profiles?.setEmbedVisible?.(false)
+            }}
+          />
+        }
+        centerContent={
+          <div className="flex-1 flex flex-col w-full h-full relative overflow-hidden bg-[#0A0B0E]">
+            {browserAuthBusy && authPhase ? (
+              <AuthChromePane
+                phase={authPhase}
+                onBoundsChange={handleAuthDockBounds}
+                onCancel={handleCancelChrome}
+              />
+            ) : null}
+
+            {whatsappSigningIn ? (
+              <div className="auth-pane-banner" role="status">
+                Scan the WhatsApp QR code in the right pane to sign in.
+              </div>
+            ) : null}
+
+            {showCompanyObservability ? (
+              <CompanyObservabilityView
+                company={activeCompany}
+                profiles={profiles}
+                projects={projectsList}
+                onClose={() => setShowCompanyObservability(false)}
+                onSelectProject={(pId) => {
+                  setShowCompanyObservability(false)
+                  useDashboardStore.getState().setCosmicNavigation('all', pId)
+                  useDashboardStore.getState().openDashboard()
+                }}
+              />
+            ) : activeHub ? (
+              <ProfileHubView
+                hub={activeHub}
+                profile={activeProfile}
+                projects={projectsList}
+                onClose={() => setActiveHub(null)}
+                onSelectProject={(pId) => {
+                  setActiveHub(null)
+                  useDashboardStore.getState().setCosmicNavigation('all', pId)
+                  useDashboardStore.getState().openDashboard()
+                }}
+              />
+            ) : isNewTab ? (
+              <StartPage
+                onNavigate={handleOmniboxNavigate}
+                onOpenCreateCard={() => setCreateCardModalOpen(true)}
+              />
+            ) : showObserverView ? (
+              <ObserverView onBack={() => setShowObserverView(false)} />
+            ) : showCosmicCard ? (
+              <CosmicWorkspaceView sidebarLook={settings.sidebarLook ?? 'ancient'} />
+            ) : showDashboard ? (
+              <DashboardView />
+            ) : showEmbed ? (
+              <div className={`main-embed${splitOn ? ' is-split' : ''} flex-1 flex flex-col w-full h-full relative`}>
+                <SlackViewport hasActiveProfile={true} onBoundsChange={handleBoundsChange} />
+                {splitOn ? (
+                  <div className="split-pane-label" aria-hidden>
+                    Split
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <StartPage
+                onNavigate={handleOmniboxNavigate}
+                onOpenCreateCard={() => setCreateCardModalOpen(true)}
+              />
+            )}
           </div>
+        }
+      />
 
-          <aside
-            className="sidebar-collapsed-rail"
-            aria-label="Sidebar hidden"
-            aria-hidden={!settings.sidebarCollapsed}
-          >
-            <button
-              type="button"
-              className="sidebar-reopen"
-              onClick={() => setSidebarCollapsed(false)}
-              title={`Show sidebar (${modKey()}B) · ${APP_DISPLAY_NAME}`}
-              aria-label="Show sidebar"
-              tabIndex={settings.sidebarCollapsed ? 0 : -1}
-            >
-              <SidebarPanelIcon collapsed />
-            </button>
-          </aside>
-        </div>
+      {/* Universal Passive API & Network Monitor Drawer (Ticket 06 & 07) */}
+      <UniversalApiMonitorDrawer
+        isOpen={apiDrawerState.isOpen}
+        partitionKey={apiDrawerState.partitionKey || activePartitionKey}
+        initialTab={apiDrawerState.tab}
+        onClose={() => setApiDrawerState((prev) => ({ ...prev, isOpen: false }))}
+      />
 
-        <main className={`main-column${splitOn ? ' is-split' : ''}`} style={{ display: 'flex', flexDirection: 'column' }}>
-          {browserAuthBusy && authPhase ? (
-            <AuthChromePane
-              phase={authPhase}
-              onBoundsChange={handleAuthDockBounds}
-              onCancel={handleCancelChrome}
-            />
-          ) : null}
-
-          {whatsappSigningIn ? (
-            <div className="auth-pane-banner" role="status">
-              Scan the WhatsApp QR code in the right pane to sign in.
-            </div>
-          ) : null}
-
-          {showObserverView ? (
-            <ObserverView onBack={() => setShowObserverView(false)} />
-          ) : showCosmicCard ? (
-            <CosmicWorkspaceView sidebarLook={settings.sidebarLook ?? 'ancient'} />
-          ) : showDashboard ? (
-            <DashboardView />
-          ) : showEmbed ? (
-            <div className={`main-embed${splitOn ? ' is-split' : ''}`}>
-              <SlackViewport hasActiveProfile={true} onBoundsChange={handleBoundsChange} />
-              {splitOn ? (
-                <div className="split-pane-label" aria-hidden>
-                  Split
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {!browserAuthBusy && !showEmbed && !showDashboard && !showCosmicCard && !showObserverView && !locked ? (
-            <div className="empty-main">
-              <img className="empty-main-icon" src={appIcon} alt="" aria-hidden />
-              <h1>{emptyCopy.title}</h1>
-              <p>{emptyCopy.body}</p>
-              <p className="empty-main-hint">
-                Shortcuts: {modKey()}K jump · {modKey()}B sidebar · {modKey()}, settings ·{' '}
-                {modKey()}1–9 profiles · {modShift()}S/T/W apps · {modKey()}L lock
-              </p>
-            </div>
-          ) : null}
-        </main>
-      </div>
+      {/* 2-Field Instant Card Creation Modal (Ticket 02) */}
+      <CreateCardModal
+        isOpen={createCardModalOpen}
+        profileId={activeProfileId || profiles[0]?.id || 'default'}
+        onClose={() => setCreateCardModalOpen(false)}
+        onCardCreated={async () => {
+          setCreateCardModalOpen(false)
+          await useDashboardStore.getState().loadSnapshot()
+          setToast('New Project Card created.')
+        }}
+      />
 
       <CommandPalette
         open={cmdkOpen && !locked}

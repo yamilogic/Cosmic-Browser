@@ -11,7 +11,7 @@ describe('MonitorStore Multi-Card Types', () => {
   beforeEach(async () => {
     tempDir = join(tmpdir(), `cosmic-multicard-test-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     await fs.mkdir(tempDir, { recursive: true })
-    store = new MonitorStore({ rootDir: tempDir })
+    store = new MonitorStore({ rootDir: tempDir, encryptionAvailable: false })
   })
 
   afterEach(async () => {

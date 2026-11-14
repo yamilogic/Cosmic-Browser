@@ -388,6 +388,9 @@ export interface IpcApi {
       partitionKey: string
     ) => Promise<import('./network-contract').ExtractedAuthTokens>
     clear: (partitionKey: string) => Promise<void>
+    onOpenDrawer: (
+      callback: (payload: { partitionKey: string; tab: 'apis' | 'logs' | 'auth' }) => void
+    ) => () => void
   }
   profiles: {
     list: () => Promise<Profile[]>
