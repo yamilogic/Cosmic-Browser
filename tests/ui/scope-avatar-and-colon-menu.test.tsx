@@ -55,7 +55,7 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
     }
   ]
 
-  it('ScopeAvatarMenu: renders profile header, PROJECT CARDS (Freelancer Cards), quick actions with 6 buttons, rename, and add card', async () => {
+  it('ScopeAvatarMenu: renders profile header, quick actions with 6 buttons, directly listed companies, and no project cards row or duplicate manage profiles', async () => {
     const handleSelectProject = vi.fn()
     const handleOpenObservability = vi.fn()
     const handleOpenSettings = vi.fn()
@@ -65,6 +65,7 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
     const handleAddProfile = vi.fn()
     const handleProfilesHub = vi.fn()
     const handleRenameProject = vi.fn().mockResolvedValue(undefined)
+    const handleSelectCompany = vi.fn()
 
     render(
       <ScopeAvatarMenu
@@ -74,7 +75,7 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
         profiles={[mockActiveProfile]}
         allProjects={mockProjects}
         onSelectProject={handleSelectProject}
-        onSelectCompany={vi.fn()}
+        onSelectCompany={handleSelectCompany}
         onCreateCompany={vi.fn().mockResolvedValue(undefined)}
         onSelectProfile={vi.fn()}
         onOpenObservability={handleOpenObservability}
@@ -102,67 +103,77 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
 
     // 1. Profile and Company header
     expect(screen.getByText('Ashutosh-profile')).toBeTruthy()
-    expect(screen.getByText('ASHUTOSH2.0')).toBeTruthy()
+    expect(screen.getAllByText('ASHUTOSH2.0').length).toBeGreaterThanOrEqual(1)
 
-    // 2. PROJECT CARDS (Freelancer Cards)
-    expect(screen.getByText('PROJECT CARDS')).toBeTruthy()
-    expect(screen.getByText('Freelancer Cards')).toBeTruthy()
-    expect(screen.getByText('Ashutosh-testing')).toBeTruthy()
-    expect(screen.getByText('Freelancer')).toBeTruthy()
-    // Other profile's card is not listed under active profile
-    expect(screen.queryByText('Other-Project')).toBeNull()
+    // 2. Project card row/section removed from avatar menu
+    expect(screen.queryByText('PROJECT CARDS')).toBeNull()
+    expect(screen.queryByText('Ashutosh-testing')).toBeNull()
 
-    // 3. Rename action (✏️) on project card
-    const renameBtn = screen.getByRole('button', { name: 'Rename Ashutosh-testing' })
-    expect(renameBtn).toBeTruthy()
-    fireEvent.click(renameBtn)
-    const renameInput = screen.getByDisplayValue('Ashutosh-testing')
-    expect(renameInput).toBeTruthy()
-    fireEvent.change(renameInput, { target: { value: 'Ashutosh-renamed' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(handleRenameProject).toHaveBeenCalledWith('card-1', 'Ashutosh-renamed')
+    // 3. Quick Actions with all 6 buttons
+    expect(screen.getByText('Quick Actions')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Settings/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /\+ Website/i })).toBeTruthy()
+    const addCardBtn = screen.getByRole('button', { name: /\+ Freelancer Project Card/i })
+    expect(addCardBtn).toBeTruthy()
+    expect(screen.getByRole('button', { name: /\+ Profile/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Observer/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Profiles Hub/i })).toBeTruthy()
 
-    // 4. '+ Freelancer Project Card' button inside cards section and quick actions
-    const addCardBtns = screen.getAllByRole('button', { name: /\+ Freelancer Project Card/i })
-    expect(addCardBtns.length).toBe(2)
-    fireEvent.click(addCardBtns[0]!)
+    // Click '+ Freelancer Project Card' in Quick Actions
+    fireEvent.click(addCardBtn)
     expect(handleNewProject).toHaveBeenCalled()
 
     // Reopen menu
     fireEvent.click(avatarBtn)
 
-    // 5. Quick Actions with all 6 buttons
-    expect(screen.getByText('Quick Actions')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Settings/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /\+ Website/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /\+ Profile/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Observer/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Profiles Hub/i })).toBeTruthy()
-
-    // 6. Company Observability
+    // 4. Profile tools & Company Observability
     const compObsBtn = screen.getByRole('button', { name: /Company Observability/i })
     expect(compObsBtn).toBeTruthy()
     fireEvent.click(compObsBtn)
     expect(handleOpenObservability).toHaveBeenCalled()
+
+    // Reopen menu
+    fireEvent.click(avatarBtn)
+
+    // 5. Companies directly listed with active checkmark and + New Company
+    expect(screen.getByText('Companies')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /\+ New Company/i })).toBeTruthy()
+    const compItem = screen.getByRole('button', { name: /ASHUTOSH2.0/i })
+    expect(compItem).toBeTruthy()
+    expect(screen.getByText('✓')).toBeTruthy()
+
+    // 6. Verify duplicate bottom buttons are removed
+    expect(screen.queryByRole('button', { name: 'Manage profiles' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add Cosmic profile' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Switch company/i })).toBeNull()
   })
 
-  it('ScopeAvatarMenu: hides PROJECT CARDS section when showProjectCards is false', () => {
+  it('ScopeAvatarMenu: switches company when clicking an inactive company', () => {
+    const handleSelectCompany = vi.fn()
+    const mockCompany2: Company = {
+      id: 'comp-2',
+      name: 'Second Company',
+      createdAt: '',
+      updatedAt: ''
+    }
+
     render(
       <ScopeAvatarMenu
         activeCompany={mockCompany}
-        companies={[mockCompany]}
+        companies={[mockCompany, mockCompany2]}
         activeProfile={mockActiveProfile}
         profiles={[mockActiveProfile]}
-        allProjects={mockProjects}
-        showProjectCards={false}
-        onSelectCompany={vi.fn()}
+        onSelectCompany={handleSelectCompany}
         onCreateCompany={vi.fn().mockResolvedValue(undefined)}
         onSelectProfile={vi.fn()}
       />
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Profile and account menu' }))
-    expect(screen.queryByText('PROJECT CARDS')).toBeNull()
+    const comp2Btn = screen.getByRole('button', { name: /Second Company/i })
+    expect(comp2Btn).toBeTruthy()
+    fireEvent.click(comp2Btn)
+    expect(handleSelectCompany).toHaveBeenCalledWith(mockCompany2)
   })
 
   it('ChromiumColonMenu: renders Application Observability and Zoom controls only', () => {
