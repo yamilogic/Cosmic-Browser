@@ -299,8 +299,68 @@ export interface DashboardSourceScheduleState {
   running: boolean
 }
 
+export type ProjectCardType = 'freelance' | 'content_creation' | 'knowledge_scraper'
+
+export interface ContentPostDraft {
+  id: string
+  title: string
+  content: string
+  platform: 'youtube' | 'x' | 'linkedin' | 'substack' | 'custom'
+  status: 'idea' | 'draft' | 'review' | 'scheduled' | 'published'
+  scheduledFor?: string
+  mediaUrls?: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ContentCreationConfig {
+  channels: Array<{
+    platform: 'youtube' | 'x' | 'linkedin' | 'substack' | 'custom'
+    handle: string
+    connected: boolean
+  }>
+  drafts: ContentPostDraft[]
+  defaultTone?: string
+}
+
+export interface ScrapedDocument {
+  id: string
+  url: string
+  title: string
+  textSnippet: string
+  extractedAt: string
+  wordCount: number
+  tags?: string[]
+  contentHash: string
+}
+
+export interface TopicDeltaAlert {
+  id: string
+  topic: string
+  summary: string
+  sourceUrl: string
+  detectedAt: string
+  severity: 'info' | 'important' | 'urgent'
+}
+
+export interface KnowledgeScraperConfig {
+  crawlTargets: Array<{
+    id: string
+    url: string
+    label: string
+    crawlIntervalMinutes: number
+    enabled: boolean
+    lastCrawlAt?: string
+  }>
+  documents: ScrapedDocument[]
+  topicDeltas: TopicDeltaAlert[]
+  vectorIndexed?: boolean
+}
+
 export interface DashboardProject {
   id: string
+  /** Specialized card discriminator: freelance (default), content_creation, or knowledge_scraper */
+  cardType?: ProjectCardType
   /** Display name, e.g. "Acme redesign". */
   name: string
   /** Client person/company shown on the card. */
@@ -317,6 +377,8 @@ export interface DashboardProject {
   /** Slack user id of the token owner (= the freelancer, not the client). */
   selfUserId?: string
   monitors: DashboardMonitor[]
+  contentCreationConfig?: ContentCreationConfig
+  knowledgeScraperConfig?: KnowledgeScraperConfig
   /** Project lifecycle/workflow status (Active, Stopped, Removed/Cancelled, Completed) */
   workflowStatus?: ProjectWorkflowStatus
   /** When true, desktop notifications are silenced for this project card */
