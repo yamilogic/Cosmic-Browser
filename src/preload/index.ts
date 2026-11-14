@@ -43,6 +43,14 @@ import type {
 } from '../shared/dashboard-contract'
 
 const api: IpcApi = {
+  company: {
+    list: () => ipcRenderer.invoke(IpcChannels.CompanyList),
+    get: (id: string) => ipcRenderer.invoke(IpcChannels.CompanyGet, { id }),
+    create: (name: string) => ipcRenderer.invoke(IpcChannels.CompanyCreate, { name }),
+    update: (id: string, updates: import('../shared/company-contract').UpdateCompanyPayload) =>
+      ipcRenderer.invoke(IpcChannels.CompanyUpdate, { id, updates }),
+    delete: (id: string) => ipcRenderer.invoke(IpcChannels.CompanyDelete, { id })
+  },
   profiles: {
     list: () => ipcRenderer.invoke(IpcChannels.ProfileList),
     create: (displayName: string) => ipcRenderer.invoke(IpcChannels.ProfileCreate, { displayName }),

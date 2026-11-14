@@ -1,3 +1,4 @@
+import type { Company, UpdateCompanyPayload } from './company-contract'
 import type {
   DashboardAiModelsQueryPayload,
   DashboardAiModelsResult,
@@ -238,7 +239,12 @@ export const IpcChannels = {
   DashboardScrapeEvent: 'dashboard:scrape-event',
 
   StorageGetSummary: 'storage:get-summary',
-  StorageClean: 'storage:clean'
+  StorageClean: 'storage:clean',
+  CompanyList: 'company:list',
+  CompanyGet: 'company:get',
+  CompanyCreate: 'company:create',
+  CompanyUpdate: 'company:update',
+  CompanyDelete: 'company:delete'
 } as const
 
 export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels]
@@ -363,6 +369,13 @@ export type AdminStatus = {
 export type AdminLoginResult = { ok: true } | { ok: false; message: string }
 
 export interface IpcApi {
+  company: {
+    list: () => Promise<Company[]>
+    get: (id: string) => Promise<Company | null>
+    create: (name: string) => Promise<Company>
+    update: (id: string, updates: UpdateCompanyPayload) => Promise<Company>
+    delete: (id: string) => Promise<boolean>
+  }
   profiles: {
     list: () => Promise<Profile[]>
     create: (displayName: string) => Promise<Profile>

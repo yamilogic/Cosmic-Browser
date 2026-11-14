@@ -16,6 +16,8 @@ import { AdminAuthController, defaultAdminSessionPath } from './admin-auth'
 import { AppLockController, notifyUnreadIncrease } from './app-lock'
 import { AppSettingsStore, defaultAppSettingsPath } from './app-settings'
 import { registerAppIpc } from './ipc/app.ipc'
+import { registerCompanyIpc } from './ipc/company.ipc'
+import { CompanyStore } from './company/company-store'
 import { registerOauthIpc } from './ipc/oauth.ipc'
 import { registerProfileIpc } from './ipc/profiles.ipc'
 import { registerSlackDataIpc } from './ipc/slack-data.ipc'
@@ -258,6 +260,7 @@ if (!gotSingleInstanceLock) {
     })
 
     const userData = app.getPath('userData')
+    const companyStore = new CompanyStore({ baseDir: userData })
     const profileStore = new ProfileStore({ filePath: defaultProfileStorePath(userData) })
     const tokenStore = new TokenStore({ filePath: defaultTokenStorePath(userData) })
     const settingsStore = new AppSettingsStore(defaultAppSettingsPath(userData))
@@ -662,6 +665,7 @@ if (!gotSingleInstanceLock) {
       }
     )
 
+    registerCompanyIpc({ companyStore })
     registerProfileIpc({
       profileStore,
       browserViewManager,
