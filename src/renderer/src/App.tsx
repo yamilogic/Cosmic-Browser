@@ -750,7 +750,7 @@ function App(): React.JSX.Element {
   )
 
   const handleNewTab = useCallback(() => {
-    const newId = `tab_${Date.now()}`
+    const newId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     setTabs((prev) => [...prev, { id: newId, title: 'New Tab', url: '' }])
     setActiveTabId(newId)
     setActiveCustomLinkId(null)
@@ -769,8 +769,9 @@ function App(): React.JSX.Element {
     setTabs((prev) => {
       const filtered = prev.filter((t) => t.id !== id)
       if (filtered.length === 0) {
-        const fallbackId = `tab_${Date.now()}`
+        const fallbackId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
         setActiveTabId(fallbackId)
+        setActiveCustomLinkId(null)
         setTopbarMode('browser')
         setIsNewTab(true)
         setBrowserUrl('')
@@ -782,7 +783,26 @@ function App(): React.JSX.Element {
     })
     setActiveTabId((currentActive) => {
       if (currentActive === id) {
-        return tabs[0]?.id || 'tab_start'
+        const remaining = tabs.filter((t) => t.id !== id)
+        const nextTab = remaining[remaining.length - 1]
+        if (nextTab) {
+          if (!nextTab.url) {
+            setIsNewTab(true)
+            setBrowserUrl('')
+            setActiveCustomLinkId(null)
+            void window.api?.profiles?.setEmbedVisible?.(false)
+            void window.api?.profiles?.clearCardSlackEmbed?.()
+          } else {
+            setIsNewTab(false)
+            setBrowserUrl(nextTab.url)
+            const bounds = viewportBounds()
+            void window.api?.profiles?.setEmbedVisible?.(true)
+            void window.api.profiles.activateCustomLink(targetProfileId, nextTab.id, nextTab.url, bounds)
+            setActiveCustomLinkId(nextTab.id)
+          }
+          return nextTab.id
+        }
+        return 'tab_start'
       }
       return currentActive
     })
@@ -807,6 +827,7 @@ function App(): React.JSX.Element {
         const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
         const linkId = tab.id
         const bounds = viewportBounds()
+        void window.api?.profiles?.setEmbedVisible?.(true)
         void window.api.profiles.activateCustomLink(targetProfileId, linkId, tab.url, bounds)
         setActiveCustomLinkId(linkId)
         useProfileStore.setState({ activeProfileId: targetProfileId, activeAppId: null })
@@ -976,15 +997,6 @@ function App(): React.JSX.Element {
     activeProfile,
     browserUrl
   ])
-
-  useEffect(() => {
-    if (basicActiveTab && topbarMode !== 'card') {
-      setTopbarMode('card')
-      setIsNewTab(false)
-      setShowCompanyObservability(false)
-      setActiveHub(null)
-    }
-  }, [basicActiveTab, topbarMode])
 
   const showEmbed = Boolean(
     adminAuthenticated &&
