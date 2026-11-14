@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import type { CardView, CardSummary } from './card-view'
 import type {
   DashboardProject,
@@ -20,7 +20,7 @@ import SchedulesPage from './SchedulesPage'
 import { SourceChannelPicker } from './SourceChannelPicker'
 import { PlatformControlModal } from '../../platforms/components/PlatformControlModal'
 import { useProfileStore } from '../../hooks/useProfiles'
-import { useDashboardStore } from '../../hooks/useDashboard'
+import { useDashboardStore, type SplitViewMode } from '../../hooks/useDashboard'
 import { BASE_APP_PRESETS } from '../../../../shared/base-app-presets'
 import {
   channelIdOf,
@@ -100,6 +100,327 @@ function panelMeta(
   return GROUP_META[nav.openGroup]
 }
 
+interface PlatformSplitContainerProps {
+  appId: 'slack' | 'teams' | 'whatsapp'
+  embedNode: React.ReactNode
+  splitMode: SplitViewMode
+  splitRatio: number
+  onSplitRatioChange: (ratio: number) => void
+  project: DashboardProject
+  summary: CardSummary
+  identity: CardView['identity']
+  chatDraft?: string | null
+  onConsumeChatDraft?: () => void
+  onOpenSettings: () => void
+  onOpenControl?: (sourceId?: string) => void
+  onSelect: (selection: SelectionId) => void
+  primarySource: ProjectSource | null
+  effectiveSlackTeamId?: string
+  backgroundColor?: string
+  targetSocialSource?: ProjectSource | null
+}
+
+function PlatformSplitContainer({
+  appId,
+  embedNode,
+  splitMode,
+  splitRatio,
+  onSplitRatioChange,
+  project,
+  summary,
+  identity,
+  chatDraft,
+  onConsumeChatDraft,
+  onOpenSettings,
+  onOpenControl,
+  onSelect,
+  primarySource,
+  effectiveSlackTeamId,
+  backgroundColor,
+  targetSocialSource
+}: PlatformSplitContainerProps): React.JSX.Element {
+  const [isDragging, setIsDragging] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const cleanupDragRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (cleanupDragRef.current) {
+        cleanupDragRef.current()
+      }
+    }
+  }, [])
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault()
+      setIsDragging(true)
+
+      const handlePointerMove = (ev: PointerEvent) => {
+        const container = containerRef.current
+        if (!container) return
+        const rect = container.getBoundingClientRect()
+        if (rect.width <= 0) return
+        const offsetX = ev.clientX - rect.left
+        const percent = (offsetX / rect.width) * 100
+        const clamped = Math.max(20, Math.min(80, Math.round(percent)))
+        onSplitRatioChange(clamped)
+      }
+
+      const handlePointerUp = () => {
+        setIsDragging(false)
+        window.removeEventListener('pointermove', handlePointerMove)
+        window.removeEventListener('pointerup', handlePointerUp)
+        window.removeEventListener('pointercancel', handlePointerUp)
+        cleanupDragRef.current = null
+      }
+
+      window.addEventListener('pointermove', handlePointerMove)
+      window.addEventListener('pointerup', handlePointerUp)
+      window.addEventListener('pointercancel', handlePointerUp)
+      cleanupDragRef.current = handlePointerUp
+    },
+    [onSplitRatioChange]
+  )
+
+  const resolvedSocialSource = useMemo(() => {
+    if (targetSocialSource) return targetSocialSource
+    const found = (project.sources ?? []).find(
+      (s) =>
+        (s.platform || 'slack').toLowerCase() === appId &&
+        s.enabled !== false &&
+        !(s.role === 'ours' && (s.id === 'src-agentwork' || s.workspaceId === 'T_AGENTWORK'))
+    )
+    if (found) return found
+
+    return {
+      id: `src-synth-${appId}-${project.id}`,
+      kind: 'browser' as const,
+      platform: appId,
+      profileId: project.profileId,
+      workspaceId: appId === 'slack' ? (effectiveSlackTeamId || project.teamId || 'team') : `${appId}-main`,
+      workspaceName:
+        appId === 'teams'
+          ? 'Microsoft Teams'
+          : appId === 'whatsapp'
+            ? 'WhatsApp'
+            : (project.teamName || identity.teamName || 'Slack Workspace'),
+      channels: [],
+      role: 'ours' as const,
+      enabled: true,
+      status: 'connected' as const,
+      backfillDays: 7 as const,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+  }, [targetSocialSource, project.sources, project.id, project.profileId, project.teamId, project.teamName, identity.teamName, appId, effectiveSlackTeamId])
+
+  if (splitMode === 'normal') {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          width: '100%',
+          height: '100%',
+          flex: '1 1 0%',
+          minHeight: 0,
+          background: backgroundColor ?? 'var(--bg-page)',
+          position: 'relative',
+          overflow: 'hidden'
+        }}
+      >
+        {embedNode}
+      </div>
+    )
+  }
+
+  if (splitMode === 'agent') {
+    return (
+      <div
+        className="cosmic-split-container is-agent-only"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          width: '100%',
+          height: '100%',
+          flex: '1 1 0%',
+          minHeight: 0,
+          position: 'relative',
+          overflow: 'hidden'
+        }}
+      >
+        <div style={{ display: 'none' }}>{embedNode}</div>
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            flex: '1 1 0%',
+            minHeight: 0,
+            position: 'relative',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            background: 'var(--bg-page)'
+          }}
+        >
+          <AgentChatPanel
+            key={`agent-only:${summary.projectId}:${resolvedSocialSource?.id || appId}`}
+            projectName={identity.name}
+            projectId={summary.projectId}
+            mode="social"
+            socialSource={resolvedSocialSource}
+            sources={project.sources}
+            initialQuestion={chatDraft}
+            onConsumeInitial={onConsumeChatDraft}
+            onOpenSettings={onOpenSettings}
+            onOpenControl={() => {
+              if (resolvedSocialSource) onOpenControl?.(resolvedSocialSource.id)
+              else if (primarySource) onOpenControl?.(primarySource.id)
+            }}
+            onOpenLiveEmbed={() => {
+              if (resolvedSocialSource?.platform === 'teams') {
+                onSelect('c:teams:main')
+              } else if (resolvedSocialSource?.platform === 'whatsapp') {
+                onSelect('c:whatsapp:main')
+              } else if (resolvedSocialSource?.profileId && resolvedSocialSource?.workspaceId) {
+                onSelect(`w:${resolvedSocialSource.profileId}:${resolvedSocialSource.workspaceId}` as SelectionId)
+              } else {
+                onSelect('s:client')
+              }
+            }}
+            onOpenSource={(ref) => {
+              requestMessageJump({
+                projectId: summary.projectId,
+                source: ref.source,
+                channelId: ref.channelId,
+                ts: ref.ts
+              })
+              onSelect(
+                `c:${ref.source === 'ours' ? 'team' : 'client'}:${ref.channelId}` as SelectionId
+              )
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  // splitMode === 'split'
+  return (
+    <div
+      ref={containerRef}
+      className="cosmic-split-container"
+      style={{
+        display: 'flex',
+        flexDirection: 'row',
+        width: '100%',
+        height: '100%',
+        flex: '1 1 0%',
+        minHeight: 0,
+        position: 'relative',
+        overflow: 'hidden'
+      }}
+    >
+      {/* Left Column: Platform Embed */}
+      <div
+        className="cosmic-split-pane-left"
+        style={{
+          width: `${splitRatio}%`,
+          height: '100%',
+          minWidth: '20%',
+          maxWidth: '80%',
+          position: 'relative',
+          overflow: 'hidden',
+          background: backgroundColor ?? 'var(--bg-page)'
+        }}
+      >
+        {embedNode}
+      </div>
+
+      {/* Center Draggable Divider */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-valuenow={splitRatio}
+        aria-valuemin={20}
+        aria-valuemax={80}
+        tabIndex={0}
+        aria-label="Split resize divider"
+        className={`cosmic-split-divider ${isDragging ? 'is-dragging' : ''}`}
+        onPointerDown={handlePointerDown}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            onSplitRatioChange(Math.max(20, splitRatio - 5))
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault()
+            onSplitRatioChange(Math.min(80, splitRatio + 5))
+          }
+        }}
+        title="Drag or use arrow keys to resize split panes"
+      />
+
+      {/* Right Column: Autonomous Social Agent */}
+      <div
+        className="cosmic-split-pane-right"
+        style={{
+          width: `${100 - splitRatio}%`,
+          height: '100%',
+          minWidth: '20%',
+          maxWidth: '80%',
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          background: 'var(--bg-page)'
+        }}
+      >
+        <AgentChatPanel
+          key={`split-agent:${summary.projectId}:${resolvedSocialSource?.id || appId}`}
+          projectName={identity.name}
+          projectId={summary.projectId}
+          mode="social"
+          socialSource={resolvedSocialSource}
+          sources={project.sources}
+          initialQuestion={chatDraft}
+          onConsumeInitial={onConsumeChatDraft}
+          onOpenSettings={onOpenSettings}
+          onOpenControl={() => {
+            if (resolvedSocialSource) onOpenControl?.(resolvedSocialSource.id)
+            else if (primarySource) onOpenControl?.(primarySource.id)
+          }}
+          onOpenLiveEmbed={() => {
+            if (resolvedSocialSource?.platform === 'teams') {
+              onSelect('c:teams:main')
+            } else if (resolvedSocialSource?.platform === 'whatsapp') {
+              onSelect('c:whatsapp:main')
+            } else if (resolvedSocialSource?.profileId && resolvedSocialSource?.workspaceId) {
+              onSelect(`w:${resolvedSocialSource.profileId}:${resolvedSocialSource.workspaceId}` as SelectionId)
+            } else {
+              onSelect('s:client')
+            }
+          }}
+          onOpenSource={(ref) => {
+            requestMessageJump({
+              projectId: summary.projectId,
+              source: ref.source,
+              channelId: ref.channelId,
+              ts: ref.ts
+            })
+            onSelect(
+              `c:${ref.source === 'ours' ? 'team' : 'client'}:${ref.channelId}` as SelectionId
+            )
+          }}
+        />
+      </div>
+
+      {/* Transparent overlay during dragging to prevent WebContentsView from swallowing pointer events */}
+      {isDragging && <div className="cosmic-split-drag-overlay" />}
+    </div>
+  )
+}
+
 export default function WorkspaceContent({
   view,
   summary,
@@ -136,6 +457,10 @@ export default function WorkspaceContent({
   })
   const [channelPickerSourceId, setChannelPickerSourceId] = useState<string | null>(null)
   const [controlSource, setControlSource] = useState<ProjectSource | null>(null)
+
+  const splitMode = useDashboardStore((s) => s.splitMode)
+  const splitRatio = useDashboardStore((s) => s.splitRatio)
+  const setSplitRatio = useDashboardStore((s) => s.setSplitRatio)
 
   useEffect(() => {
     let cancelled = false
@@ -217,6 +542,9 @@ export default function WorkspaceContent({
   }, [project?.id, project?.teamId, effectiveSlackTeamId, targetProfile])
 
   const isEmbedActive = useMemo(() => {
+    if (nav.openGroup === 'xomni' && sel && isSocialChatId(sel) && splitMode !== 'agent') {
+      return true
+    }
     if (nav.openGroup !== 'slack') return false
     if (channelPickerSourceId || controlSource) return false
     if (!sel) {
@@ -236,6 +564,7 @@ export default function WorkspaceContent({
   }, [
     nav.openGroup,
     sel,
+    splitMode,
     channelPickerSourceId,
     controlSource,
     slackViewMode,
@@ -246,13 +575,15 @@ export default function WorkspaceContent({
   ])
 
   useEffect(() => {
-    if (nav.openGroup === 'dash' || !isEmbedActive) {
+    if (nav.openGroup === 'dash' || !isEmbedActive || splitMode === 'agent') {
       void window.api?.profiles?.setEmbedVisible?.(false)
-      void window.api?.profiles?.clearCardSlackEmbed?.()
+      if (splitMode !== 'agent') {
+        void window.api?.profiles?.clearCardSlackEmbed?.()
+      }
     } else {
       void window.api?.profiles?.setEmbedVisible?.(true)
     }
-  }, [nav.openGroup, sel, channelPickerSourceId, controlSource, isEmbedActive])
+  }, [nav.openGroup, sel, channelPickerSourceId, controlSource, isEmbedActive, splitMode])
 
   const handleStartCardAppLogin = async (
     projectId?: string,
@@ -375,40 +706,79 @@ export default function WorkspaceContent({
       body = <SchedulesPage />
     } else if (nav.selection && isSocialChatId(nav.selection)) {
       const sourceId = socialSourceIdOf(nav.selection)
-      const targetSource = (project.sources ?? []).find((s) => s.id === sourceId) ?? null
+      let targetSource = (project.sources ?? []).find((s) => s.id === sourceId) ?? null
+      if (!targetSource && sourceId.startsWith('src-synth-')) {
+        const platform = sourceId.includes('teams') ? 'teams' : sourceId.includes('whatsapp') ? 'whatsapp' : 'slack'
+        targetSource = {
+          id: sourceId,
+          kind: 'browser',
+          platform,
+          profileId: project.profileId,
+          workspaceId: platform === 'slack' ? (effectiveSlackTeamId || project.teamId || 'team') : `${platform}-main`,
+          workspaceName:
+            platform === 'teams'
+              ? 'Microsoft Teams'
+              : platform === 'whatsapp'
+                ? 'WhatsApp'
+                : (project.teamName || 'Slack Workspace'),
+          channels: [],
+          role: 'ours',
+          enabled: true,
+          status: 'connected',
+          backfillDays: 7,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }
+      }
+      const socialAppId: 'slack' | 'teams' | 'whatsapp' =
+        (targetSource?.platform as any) === 'teams'
+          ? 'teams'
+          : (targetSource?.platform as any) === 'whatsapp'
+            ? 'whatsapp'
+            : 'slack'
+
+      const embedNode = (
+        <CardLiveSlackEmbed
+          key={`xomni-split-embed-${socialAppId}-${project.id}`}
+          appId={socialAppId}
+          projectId={project.id}
+          profileId={targetProfile?.id}
+          teamId={
+            socialAppId === 'slack'
+              ? (effectiveSlackTeamId ||
+                (project.teamId &&
+                !project.teamId.startsWith('team-') &&
+                !project.teamId.startsWith('pending-') &&
+                project.teamId !== 'team'
+                  ? project.teamId
+                  : undefined))
+              : undefined
+          }
+          hidden={Boolean(channelPickerSourceId) || Boolean(controlSource) || splitMode === 'agent'}
+        />
+      )
       body = (
-        <AgentChatPanel
-          key={`${summary.projectId}:${sourceId}`}
-          projectName={identity.name}
-          projectId={summary.projectId}
-          mode="social"
-          socialSource={targetSource}
-          sources={project.sources}
-          initialQuestion={chatDraft}
-          onConsumeInitial={onConsumeChatDraft}
+        <PlatformSplitContainer
+          appId={socialAppId}
+          embedNode={embedNode}
+          splitMode={splitMode}
+          splitRatio={splitRatio}
+          onSplitRatioChange={setSplitRatio}
+          project={project}
+          summary={summary}
+          identity={identity}
+          chatDraft={chatDraft}
+          onConsumeChatDraft={onConsumeChatDraft}
           onOpenSettings={onOpenSettings}
-          onOpenControl={() => {
+          onOpenControl={(_sid) => {
             if (targetSource) setControlSource(targetSource)
             else if (primarySource) setControlSource(primarySource)
           }}
-          onOpenLiveEmbed={() => {
-            if (targetSource?.profileId && targetSource?.workspaceId) {
-              onSelect(`w:${targetSource.profileId}:${targetSource.workspaceId}` as SelectionId)
-            } else {
-              onSelect('s:client')
-            }
-          }}
-          onOpenSource={(ref) => {
-            requestMessageJump({
-              projectId: summary.projectId,
-              source: ref.source,
-              channelId: ref.channelId,
-              ts: ref.ts
-            })
-            onSelect(
-              `c:${ref.source === 'ours' ? 'team' : 'client'}:${ref.channelId}` as SelectionId
-            )
-          }}
+          onSelect={onSelect}
+          primarySource={primarySource}
+          effectiveSlackTeamId={effectiveSlackTeamId}
+          targetSocialSource={targetSource}
+          backgroundColor={socialAppId === 'whatsapp' ? '#111b21' : undefined}
         />
       )
       bare = true
@@ -448,16 +818,36 @@ export default function WorkspaceContent({
       // Global workspace selected: mount real live Slack WebContentsView inside this card
       const [, pId, tId] = sel.split(':')
 
+      const embedNode = (
+        <CardLiveSlackEmbed
+          key={`global-embed:${pId}:${tId}`}
+          profileId={pId}
+          teamId={tId}
+          appId="slack"
+          hidden={Boolean(channelPickerSourceId) || splitMode === 'agent'}
+        />
+      )
       body = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
-          <CardLiveSlackEmbed
-            key={`global-embed:${pId}:${tId}`}
-            profileId={pId}
-            teamId={tId}
-            appId="slack"
-            hidden={Boolean(channelPickerSourceId)}
-          />
-        </div>
+        <PlatformSplitContainer
+          appId="slack"
+          embedNode={embedNode}
+          splitMode={splitMode}
+          splitRatio={splitRatio}
+          onSplitRatioChange={setSplitRatio}
+          project={project}
+          summary={summary}
+          identity={identity}
+          chatDraft={chatDraft}
+          onConsumeChatDraft={onConsumeChatDraft}
+          onOpenSettings={onOpenSettings}
+          onOpenControl={(_sid) => {
+            if (primarySource) setControlSource(primarySource)
+            else onOpenSettings()
+          }}
+          onSelect={onSelect}
+          primarySource={primarySource}
+          effectiveSlackTeamId={effectiveSlackTeamId}
+        />
       )
     } else if (sel && (sel.startsWith('c:preset:') || sel.startsWith('c:link:') || sel.startsWith('c:custom:'))) {
       let url = 'https://google.com'
@@ -565,28 +955,69 @@ export default function WorkspaceContent({
         </div>
       )
     } else if (sel && sel.startsWith('c:teams')) {
+      const embedNode = (
+        <CardLiveSlackEmbed
+          key={`live-embed-teams-${project.id}`}
+          appId="teams"
+          projectId={project.id}
+          profileId={targetProfile?.id}
+          hidden={Boolean(channelPickerSourceId) || Boolean(controlSource) || splitMode === 'agent'}
+        />
+      )
       body = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
-          <CardLiveSlackEmbed
-            key={`live-embed-teams-${project.id}`}
-            appId="teams"
-            projectId={project.id}
-            profileId={targetProfile?.id}
-            hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
-          />
-        </div>
+        <PlatformSplitContainer
+          appId="teams"
+          embedNode={embedNode}
+          splitMode={splitMode}
+          splitRatio={splitRatio}
+          onSplitRatioChange={setSplitRatio}
+          project={project}
+          summary={summary}
+          identity={identity}
+          chatDraft={chatDraft}
+          onConsumeChatDraft={onConsumeChatDraft}
+          onOpenSettings={onOpenSettings}
+          onOpenControl={(_sid) => {
+            const teamsSrc = (project.sources ?? []).find((s) => (s.platform || '').toLowerCase() === 'teams')
+            if (teamsSrc) setControlSource(teamsSrc)
+            else if (primarySource) setControlSource(primarySource)
+          }}
+          onSelect={onSelect}
+          primarySource={primarySource}
+        />
       )
     } else if (sel && sel.startsWith('c:whatsapp')) {
+      const embedNode = (
+        <CardLiveSlackEmbed
+          key={`live-embed-whatsapp-${project.id}`}
+          appId="whatsapp"
+          projectId={project.id}
+          profileId={targetProfile?.id}
+          hidden={Boolean(channelPickerSourceId) || Boolean(controlSource) || splitMode === 'agent'}
+        />
+      )
       body = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: '#111b21', position: 'relative', overflow: 'hidden' }}>
-          <CardLiveSlackEmbed
-            key={`live-embed-whatsapp-${project.id}`}
-            appId="whatsapp"
-            projectId={project.id}
-            profileId={targetProfile?.id}
-            hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
-          />
-        </div>
+        <PlatformSplitContainer
+          appId="whatsapp"
+          embedNode={embedNode}
+          splitMode={splitMode}
+          splitRatio={splitRatio}
+          onSplitRatioChange={setSplitRatio}
+          project={project}
+          summary={summary}
+          identity={identity}
+          chatDraft={chatDraft}
+          onConsumeChatDraft={onConsumeChatDraft}
+          onOpenSettings={onOpenSettings}
+          onOpenControl={(_sid) => {
+            const waSrc = (project.sources ?? []).find((s) => (s.platform || '').toLowerCase() === 'whatsapp')
+            if (waSrc) setControlSource(waSrc)
+            else if (primarySource) setControlSource(primarySource)
+          }}
+          onSelect={onSelect}
+          primarySource={primarySource}
+          backgroundColor="#111b21"
+        />
       )
     } else if (
       cardAuthenticated === false ||
@@ -650,24 +1081,44 @@ export default function WorkspaceContent({
       const isWholeWorkspace = sel === 's:team' || sel === 's:client' || !isChannelId(sel)
 
       if (isWholeWorkspace && slackViewMode === 'live' && (cardAuthenticated === true || effectiveSlackTeamId || project.teamId || channels.teamConnected)) {
+        const embedNode = (
+          <CardLiveSlackEmbed
+            projectId={project.id}
+            appId="slack"
+            profileId={targetProfile?.id}
+            hidden={Boolean(channelPickerSourceId) || splitMode === 'agent'}
+            teamId={
+              effectiveSlackTeamId ||
+              (project.teamId &&
+              !project.teamId.startsWith('team-') &&
+              !project.teamId.startsWith('pending-') &&
+              project.teamId !== 'team'
+                ? project.teamId
+                : undefined)
+            }
+          />
+        )
         body = (
-          <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', flex: '1 1 0%', minHeight: 0, background: 'var(--bg-page)', position: 'relative', overflow: 'hidden' }}>
-            <CardLiveSlackEmbed
-              projectId={project.id}
-              appId="slack"
-              profileId={targetProfile?.id}
-              hidden={Boolean(channelPickerSourceId)}
-              teamId={
-                effectiveSlackTeamId ||
-                (project.teamId &&
-                !project.teamId.startsWith('team-') &&
-                !project.teamId.startsWith('pending-') &&
-                project.teamId !== 'team'
-                  ? project.teamId
-                  : undefined)
-              }
-            />
-          </div>
+          <PlatformSplitContainer
+            appId="slack"
+            embedNode={embedNode}
+            splitMode={splitMode}
+            splitRatio={splitRatio}
+            onSplitRatioChange={setSplitRatio}
+            project={project}
+            summary={summary}
+            identity={identity}
+            chatDraft={chatDraft}
+            onConsumeChatDraft={onConsumeChatDraft}
+            onOpenSettings={onOpenSettings}
+            onOpenControl={(_sid) => {
+              if (primarySource) setControlSource(primarySource)
+              else onOpenSettings()
+            }}
+            onSelect={onSelect}
+            primarySource={primarySource}
+            effectiveSlackTeamId={effectiveSlackTeamId}
+          />
         )
       } else {
         body = (

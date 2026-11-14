@@ -13,6 +13,27 @@ import type {
   ValidateTokenResultPayload
 } from '../../../shared/dashboard-contract'
 
+export type SplitViewMode = 'normal' | 'split' | 'agent'
+
+const SPLIT_RATIO_STORAGE_KEY = 'cosmic:split-ratio'
+
+function loadSavedSplitRatio(): number {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(SPLIT_RATIO_STORAGE_KEY)
+      if (raw) {
+        const parsed = Number(raw)
+        if (!Number.isNaN(parsed) && parsed >= 20 && parsed <= 80) {
+          return Math.round(parsed)
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return 50
+}
+
 interface DashboardState {
   /** whether the dashboard page (instead of the native embed) is open */
   dashboardOpen: boolean
@@ -39,6 +60,12 @@ interface DashboardState {
   /** Vertical Right Control Sidebar state */
   rightControlSidebarOpen: boolean
   setRightControlSidebarOpen: (open: boolean | ((prev: boolean) => boolean)) => void
+  /** 3-Mode Split View state: 'normal' (100% platform) | 'split' (platform + agent) | 'agent' (100% agent) */
+  splitMode: SplitViewMode
+  splitRatio: number
+  setSplitMode: (mode: SplitViewMode) => void
+  cycleSplitMode: () => void
+  setSplitRatio: (ratio: number) => void
 
   openDashboard: (appId?: 'slack') => void
   closeDashboard: () => void
@@ -100,6 +127,26 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       rightControlSidebarOpen:
         typeof open === 'function' ? open(s.rightControlSidebarOpen) : open
     })),
+  splitMode: 'normal',
+  splitRatio: loadSavedSplitRatio(),
+  setSplitMode: (mode) => set({ splitMode: mode }),
+  cycleSplitMode: () =>
+    set((s) => {
+      const next: SplitViewMode =
+        s.splitMode === 'normal' ? 'split' : s.splitMode === 'split' ? 'agent' : 'normal'
+      return { splitMode: next }
+    }),
+  setSplitRatio: (ratio) => {
+    const clamped = Math.max(20, Math.min(80, Math.round(ratio)))
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(SPLIT_RATIO_STORAGE_KEY, String(clamped))
+      }
+    } catch {
+      // ignore
+    }
+    set({ splitRatio: clamped })
+  },
   loading: false,
   syncingProjectIds: [],
   progress: null,

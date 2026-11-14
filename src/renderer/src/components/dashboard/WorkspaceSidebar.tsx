@@ -1,6 +1,6 @@
 import type React from 'react'
 import { Fragment, useRef, useMemo, useState, useEffect } from 'react'
-import type { DashboardProject } from '../../../../shared/dashboard-contract'
+import type { DashboardProject, ProjectSource } from '../../../../shared/dashboard-contract'
 import type { AppSettings } from '../../../../shared/ipc-contract'
 import type { CardView } from './card-view'
 import NavIcon from './nav-icons'
@@ -184,6 +184,15 @@ export default function WorkspaceSidebar({
   const [appLook, setAppLook] = useState<'minimal' | 'ancient' | 'new-cosmic' | 'basic'>('ancient')
   const [baseAppLayout, setBaseAppLayout] = useState<BaseAppLayoutKey>(propBaseAppLayout ?? 'standard')
   const [cardSlackAuth, setCardSlackAuth] = useState<boolean>(false)
+  const [cardAuth, setCardAuth] = useState<{
+    slack: boolean
+    teams: boolean
+    whatsapp: boolean
+  }>({
+    slack: false,
+    teams: false,
+    whatsapp: false
+  })
   const [scrapingWorkspaceId, setScrapingWorkspaceId] = useState<string | null>(null)
   const snapshot = useDashboardStore((s) => s.snapshot)
   const syncSource = useDashboardStore((s) => s.syncSource)
@@ -249,17 +258,39 @@ export default function WorkspaceSidebar({
   useEffect(() => {
     let cancelled = false
     if (!projectId) return
-    window.api?.dashboard?.checkCardAuth?.({ projectId, appId: 'slack' })
-      .then((isAuth) => {
-        if (!cancelled) setCardSlackAuth(Boolean(isAuth))
-      })
-      .catch(() => {
-        if (!cancelled) setCardSlackAuth(false)
-      })
+
+    const checkAll = () => {
+      if (typeof window === 'undefined' || !window.api) return
+      Promise.all([
+        window.api?.dashboard?.checkCardAuth?.({ projectId, appId: 'slack' }).catch(() => false),
+        window.api?.dashboard?.checkCardAuth?.({ projectId, appId: 'teams' }).catch(() => false),
+        window.api?.dashboard?.checkCardAuth?.({ projectId, appId: 'whatsapp' }).catch(() => false)
+      ])
+        .then(([slackAuth, teamsAuth, whatsappAuth]) => {
+          if (!cancelled && typeof window !== 'undefined') {
+            setCardSlackAuth(Boolean(slackAuth))
+            setCardAuth({
+              slack: Boolean(slackAuth),
+              teams: Boolean(teamsAuth),
+              whatsapp: Boolean(whatsappAuth)
+            })
+          }
+        })
+        .catch(() => {
+          if (!cancelled && typeof window !== 'undefined') {
+            setCardSlackAuth(false)
+            setCardAuth({ slack: false, teams: false, whatsapp: false })
+          }
+        })
+    }
+
+    checkAll()
+    const timer = setInterval(checkAll, 5000)
     return () => {
       cancelled = true
+      clearInterval(timer)
     }
-  }, [projectId])
+  }, [projectId, sources])
 
   useEffect(() => {
     if (propBaseAppLayout) {
@@ -301,13 +332,15 @@ export default function WorkspaceSidebar({
   const [socialsDropdownOpen, setSocialsDropdownOpen] = useState(false)
 
   // Filter connected social media accounts with active session tokens or authenticated cookies.
-  // Note: Internal team workspaces (role === 'ours' or matching AgentWork) belong to "Talk to AgentWork" above and are excluded.
+  // Note: Only the internal stub AgentWork source is excluded; team and client social accounts are included.
   const connectedSocialSources = useMemo(() => {
     const seen = new Set<string>()
     return (sources ?? []).filter((s) => {
       if (s.enabled === false) return false
-      // Only internal team workspace is excluded from Socials; client accounts always belong here.
-      if (s.role === 'ours') return false
+      // Only internal mock AgentWork stub is excluded from Socials; client and team accounts belong here.
+      if (s.role === 'ours' && (s.id === 'src-agentwork' || s.workspaceId === 'T_AGENTWORK')) {
+        return false
+      }
 
       const p = (s.platform || '').toLowerCase()
       const isSocial =
@@ -332,20 +365,99 @@ export default function WorkspaceSidebar({
     })
   }, [sources])
 
-  // Prevent temporary flicker of "No active social sessions" during project load
-  const lastSocialSourcesRef = useRef<typeof connectedSocialSources>([])
-  useEffect(() => {
-    if (connectedSocialSources.length > 0) {
-      lastSocialSourcesRef.current = connectedSocialSources
+  const activeProject = useMemo(() => {
+    return snapshot?.projects?.find((p) => p.project.id === projectId)?.project ?? null
+  }, [snapshot, projectId])
+
+  // Synthesize active social sources when card cookies exist but sources are not yet populated in project
+  const synthesizedSources = useMemo<ProjectSource[]>(() => {
+    const synth: ProjectSource[] = []
+    const hasSlack = connectedSocialSources.some((s) => (s.platform || 'slack').toLowerCase() === 'slack')
+    const slackAuthed =
+      cardSlackAuth ||
+      cardAuth.slack ||
+      Boolean(
+        activeProject?.teamId &&
+          !activeProject.teamId.startsWith('pending-') &&
+          activeProject.teamId !== 'team'
+      )
+    if (!hasSlack && slackAuthed) {
+      synth.push({
+        id: `src-synth-slack-${projectId}`,
+        kind: 'browser',
+        platform: 'slack',
+        profileId: activeProject?.profileId ?? 'default',
+        workspaceId: activeProject?.teamId || 'team',
+        workspaceName: activeProject?.teamName || view.identity?.teamName || 'Slack Workspace',
+        channels: [],
+        role: 'ours',
+        enabled: true,
+        status: 'connected',
+        backfillDays: 7,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      })
     }
-  }, [connectedSocialSources])
+
+    const hasTeams = connectedSocialSources.some((s) => (s.platform || '').toLowerCase() === 'teams')
+    if (!hasTeams && cardAuth.teams) {
+      synth.push({
+        id: `src-synth-teams-${projectId}`,
+        kind: 'browser',
+        platform: 'teams',
+        profileId: activeProject?.profileId ?? 'default',
+        workspaceId: 'teams-main',
+        workspaceName: 'Microsoft Teams',
+        channels: [],
+        role: 'ours',
+        enabled: true,
+        status: 'connected',
+        backfillDays: 7,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      })
+    }
+
+    const hasWhatsApp = connectedSocialSources.some((s) => (s.platform || '').toLowerCase() === 'whatsapp')
+    if (!hasWhatsApp && cardAuth.whatsapp) {
+      synth.push({
+        id: `src-synth-whatsapp-${projectId}`,
+        kind: 'browser',
+        platform: 'whatsapp',
+        profileId: activeProject?.profileId ?? 'default',
+        workspaceId: 'whatsapp-main',
+        workspaceName: 'WhatsApp',
+        channels: [],
+        role: 'ours',
+        enabled: true,
+        status: 'connected',
+        backfillDays: 7,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      })
+    }
+
+    return synth
+  }, [connectedSocialSources, cardSlackAuth, cardAuth, projectId, activeProject, view.identity?.teamName])
+
+  const allSocialSources = useMemo(() => {
+    return [...connectedSocialSources, ...synthesizedSources]
+  }, [connectedSocialSources, synthesizedSources])
+
+  // Prevent temporary flicker of "No active social sessions" during project load
+  const lastSocialSourcesRef = useRef<typeof allSocialSources>([])
+  useEffect(() => {
+    if (allSocialSources.length > 0) {
+      lastSocialSourcesRef.current = allSocialSources
+    }
+  }, [allSocialSources])
 
   const effectiveSocialSources =
-    connectedSocialSources.length > 0
-      ? connectedSocialSources
+    allSocialSources.length > 0
+      ? allSocialSources
       : sources === undefined && lastSocialSourcesRef.current.length > 0
         ? lastSocialSourcesRef.current
-        : connectedSocialSources
+        : allSocialSources
 
   useEffect(() => {
     if (nav.selection?.startsWith('m:social:')) {
@@ -834,9 +946,9 @@ export default function WorkspaceSidebar({
                                         {item.id === 'slack' && entries.length > 0
                                           ? `${entries.length} ch`
                                           : item.id === 'slack'
-                                            ? (cardSlackAuth ? 'Active' : 'Ready')
-                                            : item.type === 'app'
-                                              ? 'Active'
+                                            ? (cardSlackAuth || cardAuth.slack ? 'Active' : 'Ready')
+                                            : item.type === 'app' && item.appId
+                                              ? (cardAuth[item.appId as 'slack' | 'teams' | 'whatsapp'] ? 'Active' : 'Ready')
                                               : 'Web'}
                                       </span>
                                     </button>

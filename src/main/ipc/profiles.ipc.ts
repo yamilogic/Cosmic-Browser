@@ -495,7 +495,7 @@ export function registerProfileIpc(deps: ProfileIpcDeps): void {
         const newSource: import('../../shared/dashboard-contract').ProjectSource = {
           id: `src-card-${Date.now().toString(36)}`,
           kind: 'browser',
-          platform: 'slack',
+          platform: appId,
           profileId: project.profileId,
           workspaceId: workspace.teamId,
           workspaceName: workspace.teamName,
@@ -514,8 +514,12 @@ export function registerProfileIpc(deps: ProfileIpcDeps): void {
       const updatedProject = {
         ...project,
         sources: updatedSources,
-        teamId: workspace.teamId,
-        teamName: workspace.teamName || project.teamName || 'Slack Workspace'
+        ...(appId === 'slack'
+          ? {
+              teamId: workspace.teamId,
+              teamName: workspace.teamName || project.teamName || 'Slack Workspace'
+            }
+          : {})
       }
 
       await deps.monitorStore.upsertProject({ project: updatedProject })

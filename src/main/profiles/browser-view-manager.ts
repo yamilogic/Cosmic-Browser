@@ -1127,6 +1127,15 @@ export class BrowserViewManager {
       return
     }
     if (appId === 'whatsapp') {
+      const isAuth = await this.isCardSessionAuthenticated(projectId, 'whatsapp')
+      if (!isAuth) {
+        return
+      }
+      await this.cardWorkspaceSeenHandler(projectId, appId, {
+        teamId: 'whatsapp-main',
+        teamName: 'WhatsApp',
+        openUrl: WHATSAPP_WEB_URL
+      })
       return
     }
     const url = this.getCurrentCardUrl(projectId, appId)

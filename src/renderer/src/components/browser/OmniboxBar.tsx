@@ -5,6 +5,34 @@ import { SidebarPanelIcon } from '../SidebarPanelIcon'
 import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
 import type { DashboardProject } from '../../../../shared/dashboard-contract'
+import { useDashboardStore, type SplitViewMode } from '../../hooks/useDashboard'
+
+export function SplitModeIcon({ mode }: { mode: 'normal' | 'split' | 'agent' }): React.JSX.Element {
+  if (mode === 'split') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" style={{ flexShrink: 0 }}>
+        <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" />
+        <line x1="8" y1="2" x2="8" y2="14" stroke="currentColor" strokeDasharray="1 1" />
+        <circle cx="11" cy="8" r="1.5" fill="currentColor" stroke="none" />
+      </svg>
+    )
+  }
+  if (mode === 'agent') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" style={{ flexShrink: 0 }}>
+        <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" />
+        <rect x="8" y="3" width="5" height="10" rx="1" fill="currentColor" stroke="none" opacity="0.85" />
+      </svg>
+    )
+  }
+  // 'normal'
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" style={{ flexShrink: 0 }}>
+      <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" />
+      <rect x="3" y="3" width="5" height="10" rx="1" fill="currentColor" stroke="none" opacity="0.85" />
+    </svg>
+  )
+}
 
 export interface BrowserTab {
   id: string
@@ -74,6 +102,9 @@ interface OmniboxBarProps {
   onOpenProfilesHub?: () => void
   showProjectCards?: boolean
   onRenameProject?: (projectId: string, newName: string) => Promise<void>
+  splitMode?: SplitViewMode
+  onCycleSplitMode?: () => void
+  splitAvailable?: boolean
 }
 
 export const OmniboxBar: React.FC<OmniboxBarProps> = ({
@@ -122,8 +153,18 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onObserver,
   onOpenProfilesHub,
   showProjectCards = true,
-  onRenameProject
+  onRenameProject,
+  splitMode: propSplitMode,
+  onCycleSplitMode,
+  splitAvailable
 }) => {
+  const storeSplitMode = useDashboardStore((s) => s.splitMode)
+  const storeCycleSplitMode = useDashboardStore((s) => s.cycleSplitMode)
+  const effectiveSplitMode = propSplitMode ?? storeSplitMode
+  const effectiveCycleSplit = onCycleSplitMode ?? storeCycleSplitMode
+  const effectiveSplitAvailable =
+    splitAvailable ?? (activeMode === 'card' && Boolean(activeProjectId))
+
   const [inputValue, setInputValue] = useState(currentUrl || '')
   const [lookDropdownOpen, setLookDropdownOpen] = useState(false)
   const lookDropdownRef = useRef<HTMLDivElement>(null)
@@ -749,8 +790,25 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           )}
         </div>
 
-        {/* Right side of Bookmarks Bar: Right Sidebar Collapse Toggle */}
+        {/* Right side of Bookmarks Bar: Split Mode Toggle & Right Sidebar Collapse Toggle */}
         <div className="cosmic-bookmarks-right-actions">
+          <button
+            type="button"
+            onClick={effectiveCycleSplit}
+            disabled={!effectiveSplitAvailable}
+            className={`cosmic-bookmark-toggle-btn cosmic-bookmark-split-btn ${effectiveSplitMode !== 'normal' ? 'is-active' : ''}`}
+            title={
+              effectiveSplitMode === 'normal'
+                ? 'Mode 1: Normal (100% Platform) — Click for Split View'
+                : effectiveSplitMode === 'split'
+                  ? 'Mode 2: Split View (Platform + Agent) — Click for Agent Only'
+                  : 'Mode 3: Agent Only — Click for Normal View'
+            }
+            aria-label={`Split View: ${effectiveSplitMode}`}
+          >
+            <SplitModeIcon mode={effectiveSplitMode} />
+            <span className="cosmic-split-label">Split</span>
+          </button>
           {onToggleRightSidebar && (
             <button
               type="button"
