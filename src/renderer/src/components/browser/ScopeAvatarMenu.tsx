@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
+import type { DashboardProject } from '../../../../shared/dashboard-contract'
 
 interface ScopeAvatarMenuProps {
   activeCompany: Company | null
   companies: Company[]
   activeProfile: Profile | null
   profiles: Profile[]
+  allProjects?: DashboardProject[]
+  onSelectProject?: (projectId: string) => void
   onSelectCompany: (company: Company) => void
   onCreateCompany: (name: string) => Promise<void>
   onSelectProfile: (profile: Profile) => void
@@ -27,6 +30,8 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
   companies,
   activeProfile,
   profiles,
+  allProjects,
+  onSelectProject,
   onSelectCompany,
   onCreateCompany,
   onSelectProfile,
@@ -82,6 +87,13 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
   // Filter other profiles (Image 2)
   const otherProfiles = profiles.filter((p) => p.id !== activeProfile?.id)
 
+  // Filter project cards for the active profile
+  const profileProjects = useMemo(() => {
+    if (!allProjects || allProjects.length === 0) return []
+    if (!activeProfile) return allProjects
+    return allProjects.filter((p) => !p.profileId || p.profileId === activeProfile.id)
+  }, [allProjects, activeProfile])
+
   return (
     <div style={{ position: 'relative', display: 'inline-block' }} ref={dropdownRef}>
       {/* Chrome Image 4 Circular Profile Avatar Trigger Button */}
@@ -108,6 +120,72 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
               <span>🏢</span>
               <span>{activeCompany?.name || 'My Company'}</span>
             </div>
+          </div>
+
+          {/* Section Cards: Freelancer */}
+          <div className="cosmic-popover-section">
+            <div
+              className="cosmic-popover-section-title"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+            >
+              <span>Section Cards (Freelancer)</span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  background: 'rgba(99, 102, 241, 0.2)',
+                  color: '#818cf8',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  fontWeight: 600
+                }}
+              >
+                Freelancing
+              </span>
+            </div>
+            {profileProjects.length === 0 ? (
+              <div style={{ padding: '6px 10px', fontSize: '11px', color: '#727A8C' }}>
+                No project cards in this profile.
+              </div>
+            ) : (
+              profileProjects.map((p) => {
+                const pName = p.name || p.teamName || 'Project Card'
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="cosmic-popover-item"
+                    onClick={() => {
+                      onSelectProject?.(p.id)
+                      setIsOpen(false)
+                    }}
+                  >
+                    <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📁</span>
+                    <span
+                      style={{
+                        flex: 1,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontWeight: 600
+                      }}
+                    >
+                      {pName}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        color: '#94a3b8',
+                        background: 'rgba(255, 255, 255, 0.06)',
+                        padding: '2px 6px',
+                        borderRadius: '4px'
+                      }}
+                    >
+                      Freelancer
+                    </span>
+                  </button>
+                )
+              })
+            )}
           </div>
 
           {/* Quick Settings Section (Image 2 Parity) */}
@@ -145,6 +223,19 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
               >
                 <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📊</span>
                 <span>Company Observability</span>
+              </button>
+            )}
+            {onOpenSettings && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onOpenSettings()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>⚙️</span>
+                <span>Settings</span>
               </button>
             )}
           </div>

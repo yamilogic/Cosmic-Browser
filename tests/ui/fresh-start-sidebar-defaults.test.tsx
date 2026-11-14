@@ -204,11 +204,11 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
     expect(container.querySelector('.sidebar-brand')).toBeNull()
   })
 
-  it('shows permanent Settings in ChromiumColonMenu by default and hides quick actions when toggled off', () => {
-    const onOpenSettings = vi.fn()
+  it('shows streamlined Application Observability and Zoom controls in ChromiumColonMenu', () => {
+    const onObserver = vi.fn()
     render(
       <ChromiumColonMenu
-        onOpenSettings={onOpenSettings}
+        onObserver={onObserver}
         sidebarButtons={DEFAULT_APP_SETTINGS.sidebarButtons}
       />
     )
@@ -216,41 +216,41 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
     // Open colon menu
     fireEvent.click(screen.getByRole('button', { name: 'Browser menu' }))
 
-    // Permanent Settings button is present
-    const settingsBtn = screen.getByRole('button', { name: /Settings/i })
-    expect(settingsBtn).toBeTruthy()
-    fireEvent.click(settingsBtn)
-    expect(onOpenSettings).toHaveBeenCalled()
+    // Application Observability is present
+    const observerBtn = screen.getByRole('button', { name: /Application Observability/i })
+    expect(observerBtn).toBeTruthy()
 
-    // The other buttons are hidden by default
+    // Zoom controls are present
+    expect(screen.getByText('Zoom')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeTruthy()
+
+    // Clicking observer button calls callback
+    fireEvent.click(observerBtn)
+    expect(onObserver).toHaveBeenCalled()
+
+    // Other company/browser noise is strictly excluded
     expect(screen.queryByRole('button', { name: /Add Website/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /New Project Card/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Observer View/i })).toBeNull()
   })
 
-  it('shows quick actions in ChromiumColonMenu when explicitly configured in sidebarButtons', () => {
+  it('keeps ChromiumColonMenu free of company-level influence', () => {
     render(
       <ChromiumColonMenu
         onAddPlatform={vi.fn()}
         onNewProject={vi.fn()}
         onObserver={vi.fn()}
         onOpenSettings={vi.fn()}
-        sidebarButtons={{
-          addWebsite: true,
-          newProject: true,
-          newProfile: false,
-          observer: true,
-          profilesHub: true
-        }}
       />
     )
 
     // Open colon menu
     fireEvent.click(screen.getByRole('button', { name: 'Browser menu' }))
 
-    expect(screen.getByRole('button', { name: /Add Website/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /New Project Card/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Observer View/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Settings/i })).toBeTruthy()
+    // Confirms colon menu only contains application observability and zoom
+    expect(screen.getByRole('button', { name: /Application Observability/i })).toBeTruthy()
+    expect(screen.getByText('Zoom')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Add Website/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /New Project Card/i })).toBeNull()
   })
 })

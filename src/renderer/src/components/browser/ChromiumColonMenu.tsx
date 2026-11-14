@@ -17,18 +17,7 @@ interface ChromiumColonMenuProps {
 }
 
 export const ChromiumColonMenu: React.FC<ChromiumColonMenuProps> = ({
-  sidebarButtons = {
-    addWebsite: false,
-    newProject: false,
-    newProfile: false,
-    observer: false,
-    profilesHub: false
-  },
-  onAddPlatform,
-  onNewProject,
   onObserver,
-  onNewTab,
-  onOpenSettings,
   onToggleFullScreen
 }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -64,10 +53,7 @@ export const ChromiumColonMenu: React.FC<ChromiumColonMenuProps> = ({
     setZoomLevel((prev) => Math.max(prev - 10, 50))
   }
 
-  const hasQuickActions =
-    Boolean(sidebarButtons.addWebsite) ||
-    (Boolean(sidebarButtons.newProject) && Boolean(onNewProject)) ||
-    (Boolean(sidebarButtons.observer) && Boolean(onObserver))
+
 
   return (
     <div style={{ position: 'relative', display: 'inline-block' }} ref={menuRef}>
@@ -87,78 +73,31 @@ export const ChromiumColonMenu: React.FC<ChromiumColonMenuProps> = ({
         </svg>
       </button>
 
-      {/* Popover Dropdown Card (Chromium Aesthetic) */}
+      {/* Popover Dropdown Card (Clean Application Tools & Zoom Only) */}
       {isOpen && (
         <div className="cosmic-colon-popover" role="menu">
-          {/* Quick Actions (Controlled by Global Settings) */}
-          {hasQuickActions && (
+          {/* Whole-Application Observability */}
+          {onObserver && (
             <div className="cosmic-colon-section">
-              <div className="cosmic-colon-section-title">Quick Actions</div>
-              {Boolean(sidebarButtons.addWebsite) && onAddPlatform && (
-                <button
-                  type="button"
-                  className="cosmic-colon-item"
-                  onClick={() => {
-                    setIsOpen(false)
-                    onAddPlatform()
-                  }}
-                >
-                  <span className="cosmic-colon-icon">🌐</span>
-                  <span style={{ flex: 1 }}>Add Website</span>
-                  <span className="cosmic-colon-shortcut">+Web</span>
-                </button>
-              )}
-              {Boolean(sidebarButtons.newProject) && onNewProject && (
-                <button
-                  type="button"
-                  className="cosmic-colon-item"
-                  onClick={() => {
-                    setIsOpen(false)
-                    onNewProject()
-                  }}
-                >
-                  <span className="cosmic-colon-icon">📁</span>
-                  <span style={{ flex: 1 }}>New Project Card</span>
-                  <span className="cosmic-colon-shortcut">+Proj</span>
-                </button>
-              )}
-              {Boolean(sidebarButtons.observer) && onObserver && (
-                <button
-                  type="button"
-                  className="cosmic-colon-item"
-                  onClick={() => {
-                    setIsOpen(false)
-                    onObserver()
-                  }}
-                >
-                  <span className="cosmic-colon-icon">🔭</span>
-                  <span style={{ flex: 1 }}>Observer View</span>
-                  <span className="cosmic-colon-shortcut">Live</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {hasQuickActions && <div className="cosmic-colon-divider" />}
-
-          {/* Native Browser Tools */}
-          <div className="cosmic-colon-section">
-            {onNewTab && (
               <button
                 type="button"
                 className="cosmic-colon-item"
                 onClick={() => {
                   setIsOpen(false)
-                  onNewTab()
+                  onObserver()
                 }}
               >
-                <span className="cosmic-colon-icon">📑</span>
-                <span style={{ flex: 1 }}>New tab</span>
-                <span className="cosmic-colon-shortcut">Ctrl+T</span>
+                <span className="cosmic-colon-icon">🔭</span>
+                <span style={{ flex: 1, fontWeight: 550 }}>Application Observability</span>
+                <span className="cosmic-colon-shortcut">Whole App</span>
               </button>
-            )}
+            </div>
+          )}
 
-            {/* Zoom Control Row */}
+          {onObserver && <div className="cosmic-colon-divider" />}
+
+          {/* Zoom Control Row */}
+          <div className="cosmic-colon-section">
             <div className="cosmic-colon-item is-zoom-row">
               <span className="cosmic-colon-icon">🔍</span>
               <span style={{ flex: 1 }}>Zoom</span>
@@ -198,24 +137,6 @@ export const ChromiumColonMenu: React.FC<ChromiumColonMenuProps> = ({
                 )}
               </div>
             </div>
-          </div>
-
-          <div className="cosmic-colon-divider" />
-
-          {/* Permanent Settings Section — Never Hidden */}
-          <div className="cosmic-colon-section">
-            <button
-              type="button"
-              className="cosmic-colon-item is-primary-action"
-              onClick={() => {
-                setIsOpen(false)
-                onOpenSettings?.()
-              }}
-            >
-              <span className="cosmic-colon-icon">⚙️</span>
-              <span style={{ flex: 1, fontWeight: 600 }}>Settings</span>
-              <span className="cosmic-colon-shortcut">Ctrl+,</span>
-            </button>
           </div>
         </div>
       )}
