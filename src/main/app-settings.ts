@@ -47,7 +47,7 @@ export function normalizeAppSettings(parsed: Partial<AppSettings>): AppSettings 
     idleLockMinutes: clampInt(parsed.idleLockMinutes, DEFAULT_APP_SETTINGS.idleLockMinutes, 1, 240),
     theme,
     sidebarDensity,
-    sidebarWidth: clampInt(parsed.sidebarWidth, DEFAULT_APP_SETTINGS.sidebarWidth, 220, 520),
+    sidebarWidth: clampInt(parsed.sidebarWidth, DEFAULT_APP_SETTINGS.sidebarWidth, 220, 1400),
     sidebarCollapsed:
       typeof parsed.sidebarCollapsed === 'boolean'
         ? parsed.sidebarCollapsed

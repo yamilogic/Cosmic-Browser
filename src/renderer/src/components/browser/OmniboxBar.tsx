@@ -131,27 +131,11 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           <>
             {activeProjectName && (
               <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '0 8px',
-                  height: '28px',
-                  marginRight: '4px',
-                  marginBottom: '3px',
-                  background: 'rgba(255, 85, 0, 0.12)',
-                  border: '1px solid rgba(255, 85, 0, 0.25)',
-                  borderRadius: '6px',
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  color: '#FFA066',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0
-                }}
+                className="cosmic-card-badge"
                 title={`Active Project Card: ${activeProjectName}`}
               >
                 <span>📁</span>
-                <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span className="cosmic-card-badge-title">
                   {activeProjectName}
                 </span>
               </div>

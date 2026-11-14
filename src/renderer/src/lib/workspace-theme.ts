@@ -255,6 +255,6 @@ export function applySidebarDensity(density: 'comfortable' | 'compact'): void {
 }
 
 export function applySidebarWidth(widthPx: number): void {
-  const w = Math.min(520, Math.max(220, Math.round(widthPx)))
+  const w = Math.min(1400, Math.max(220, Math.round(widthPx)))
   document.documentElement.style.setProperty('--sidebar-width', `${w}px`)
 }

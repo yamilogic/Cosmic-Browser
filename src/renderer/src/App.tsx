@@ -832,7 +832,8 @@ function App(): React.JSX.Element {
       target.setPointerCapture(e.pointerId)
 
       const onMove = (ev: PointerEvent): void => {
-        const next = Math.min(520, Math.max(220, Math.round(startW + (ev.clientX - startX))))
+        const maxW = Math.max(900, Math.round(window.innerWidth * 0.6))
+        const next = Math.min(maxW, Math.max(220, Math.round(startW + (ev.clientX - startX))))
         applySidebarWidth(next)
         setSettings((s) => (s.sidebarWidth === next ? s : { ...s, sidebarWidth: next }))
       }
@@ -1377,7 +1378,7 @@ function App(): React.JSX.Element {
                 aria-orientation="vertical"
                 aria-label="Resize sidebar"
                 aria-valuemin={220}
-                aria-valuemax={520}
+                aria-valuemax={1400}
                 aria-valuenow={settings.sidebarWidth}
                 tabIndex={settings.sidebarCollapsed ? -1 : 0}
                 onPointerDown={handleSidebarResizeStart}
@@ -1385,7 +1386,8 @@ function App(): React.JSX.Element {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
                   e.preventDefault()
                   const delta = e.key === 'ArrowRight' ? 16 : -16
-                  const next = Math.min(520, Math.max(220, settings.sidebarWidth + delta))
+                  const maxW = Math.max(900, Math.round(window.innerWidth * 0.6))
+                  const next = Math.min(maxW, Math.max(220, settings.sidebarWidth + delta))
                   applySidebarWidth(next)
                   void window.api.app.setSettings({ sidebarWidth: next }).then((s) => {
                     setSettings(s)
