@@ -72,6 +72,8 @@ interface OmniboxBarProps {
   onNewProject?: () => void
   onObserver?: () => void
   onOpenProfilesHub?: () => void
+  showProjectCards?: boolean
+  onRenameProject?: (projectId: string, newName: string) => Promise<void>
 }
 
 export const OmniboxBar: React.FC<OmniboxBarProps> = ({
@@ -118,7 +120,9 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onAddPlatform,
   onNewProject,
   onObserver,
-  onOpenProfilesHub
+  onOpenProfilesHub,
+  showProjectCards = true,
+  onRenameProject
 }) => {
   const [inputValue, setInputValue] = useState(currentUrl || '')
   const [lookDropdownOpen, setLookDropdownOpen] = useState(false)
@@ -633,6 +637,11 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
             onOpenObservability={onOpenObservability}
             onOpenAddProfile={onOpenAddProfile}
             onOpenSettings={onOpenSettings}
+            onAddPlatform={onAddPlatform}
+            onNewProject={onNewProject}
+            onObserver={onObserver}
+            showProjectCards={showProjectCards}
+            onRenameProject={onRenameProject}
             sidebarButtons={sidebarButtons}
             onOpenProfilesHub={onOpenProfilesHub}
           />

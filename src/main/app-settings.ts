@@ -169,6 +169,10 @@ export function normalizeAppSettings(parsed: Partial<AppSettings>): AppSettings 
       typeof parsed.showDashboardDecisionVault === 'boolean'
         ? parsed.showDashboardDecisionVault
         : DEFAULT_APP_SETTINGS.showDashboardDecisionVault ?? true,
+    showProjectCardsInProfileMenu:
+      typeof parsed.showProjectCardsInProfileMenu === 'boolean'
+        ? parsed.showProjectCardsInProfileMenu
+        : DEFAULT_APP_SETTINGS.showProjectCardsInProfileMenu ?? true,
     sidebarButtons:
       parsed.sidebarButtons && typeof parsed.sidebarButtons === 'object'
         ? {

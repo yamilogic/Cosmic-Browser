@@ -1590,7 +1590,7 @@ export function UnifiedSettingsModal({
                       </label>
 
                       <label className="settings-row">
-                        <span>📁 + Project (Create Project / Workspace)</span>
+                        <span>📁 + Freelancer Project Card (Create Freelancing Project / Card)</span>
                         <input
                           type="checkbox"
                           checked={settings.sidebarButtons?.newProject ?? false}
@@ -1676,6 +1676,24 @@ export function UnifiedSettingsModal({
                           }
                         />
                       </label>
+
+                      <div className="settings-row" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '10px', marginTop: '4px' }}>
+                        <span>
+                          📁 Show Project Cards in Profile Menu
+                          <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
+                            Display the Freelancer Cards section inside the &apos;A&apos; Avatar Profile Menu
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={settings.showProjectCardsInProfileMenu ?? true}
+                          onChange={(e) =>
+                            onChangeSettings({
+                              showProjectCardsInProfileMenu: e.target.checked
+                            })
+                          }
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

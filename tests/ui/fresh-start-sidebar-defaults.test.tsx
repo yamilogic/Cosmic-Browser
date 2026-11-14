@@ -87,6 +87,7 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
     expect(DEFAULT_APP_SETTINGS.sidebarLook).toBe('basic')
     expect(DEFAULT_APP_SETTINGS.showLookSwitcher).toBe(false)
     expect(DEFAULT_APP_SETTINGS.showGoogleEmailInputInSidebar).toBe(true)
+    expect(DEFAULT_APP_SETTINGS.showProjectCardsInProfileMenu).toBe(true)
     expect(DEFAULT_APP_SETTINGS.sidebarButtons).toEqual({
       addWebsite: false,
       newProject: false,
@@ -193,15 +194,35 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
     expect(screen.queryByRole('button', { name: /Continue with Google/i })).toBeNull()
   })
 
-  it('confirms bottom action container is removed from ProfileSidebar for clean layout', () => {
-    const { container } = render(
+  it('renders bottom action container with Settings permanent anchor and toggles', () => {
+    const { container, rerender } = render(
       <ProfileSidebar
         {...defaultProps}
+        onOpenAccountsSettings={vi.fn()}
       />
     )
 
-    expect(container.querySelector('.nav-action-compact-container')).toBeNull()
-    expect(container.querySelector('.sidebar-brand')).toBeNull()
+    // Permanent Settings button is present in bottom container
+    expect(container.querySelector('.nav-action-compact-container')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
+
+    // When newProject is enabled, renders + Freelancer Card
+    rerender(
+      <ProfileSidebar
+        {...defaultProps}
+        onOpenAccountsSettings={vi.fn()}
+        onNewProject={vi.fn()}
+        sidebarButtons={{
+          addWebsite: false,
+          newProject: true,
+          newProfile: false,
+          observer: false,
+          profilesHub: false
+        }}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'New Freelancer Project Card' })).toBeTruthy()
+    expect(screen.getByText('+ Freelancer Card')).toBeTruthy()
   })
 
   it('shows streamlined Application Observability and Zoom controls in ChromiumColonMenu', () => {

@@ -300,6 +300,8 @@ export interface AppSettings {
   showProfileScopeSelector?: boolean
   /** When true, show "OBSERVER VIEW" label + divider above the 6 bottom sidebar buttons. Default: false. */
   showObserverViewHeader?: boolean
+  /** When true, display Project Cards (Freelancer Cards) section in the profile avatar popover menu. Default: true. */
+  showProjectCardsInProfileMenu?: boolean
   /** Base layout presets for sidebar apps: none (empty), standard (Slack, Teams, WhatsApp), extended, full */
   baseAppLayout?: 'none' | 'standard' | 'extended' | 'full'
   /** When true, display quick actions (hide/remove) on sidebar items hover. Default: true. */
@@ -364,6 +366,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showGoogleEmailInputInSidebar: true,
   showProfileScopeSelector: false,
   showObserverViewHeader: false,
+  showProjectCardsInProfileMenu: true,
   sidebarButtons: {
     addWebsite: false,
     newProject: false,

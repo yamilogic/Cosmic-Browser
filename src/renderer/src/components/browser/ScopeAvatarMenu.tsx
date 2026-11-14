@@ -17,8 +17,16 @@ interface ScopeAvatarMenuProps {
   onOpenAddProfile?: () => void
   onOpenProfilesHub?: () => void
   onOpenSettings?: () => void
+  onAddPlatform?: () => void
+  onNewProject?: () => void
+  onObserver?: () => void
+  showProjectCards?: boolean
+  onRenameProject?: (projectId: string, newName: string) => Promise<void>
   sidebarButtons?: {
+    addWebsite?: boolean
+    newProject?: boolean
     newProfile?: boolean
+    observer?: boolean
     profilesHub?: boolean
   }
 }
@@ -39,7 +47,18 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
   onOpenAddProfile,
   onOpenProfilesHub,
   onOpenSettings,
-  sidebarButtons = { newProfile: true, profilesHub: true }
+  onAddPlatform,
+  onNewProject,
+  onObserver,
+  showProjectCards = true,
+  onRenameProject,
+  sidebarButtons = {
+    addWebsite: false,
+    newProject: false,
+    newProfile: true,
+    observer: false,
+    profilesHub: true
+  }
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [showAddCompanyModal, setShowAddCompanyModal] = useState(false)
@@ -47,6 +66,9 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
   const [newCompanyName, setNewCompanyName] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null)
+  const [editingProjectName, setEditingProjectName] = useState('')
+  const [isRenaming, setIsRenaming] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   // Close dropdown on outside click
@@ -78,6 +100,23 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
       setError(err instanceof Error ? err.message : 'Failed to create company')
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  const handleSaveRename = async (projectId: string): Promise<void> => {
+    const trimmed = editingProjectName.trim()
+    if (!trimmed || !onRenameProject) {
+      setEditingProjectId(null)
+      return
+    }
+    setIsRenaming(true)
+    try {
+      await onRenameProject(projectId, trimmed)
+      setEditingProjectId(null)
+    } catch (err) {
+      console.error('Failed to rename project card', err)
+    } finally {
+      setIsRenaming(false)
     }
   }
 
@@ -122,73 +161,302 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
             </div>
           </div>
 
-          {/* Section Cards: Freelancer */}
+          {/* Section: PROJECT CARDS (Freelancer Cards) */}
+          {showProjectCards !== false && (
+            <div className="cosmic-popover-section">
+              <div
+                className="cosmic-popover-section-title"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+              >
+                <span>PROJECT CARDS</span>
+                <span
+                  style={{
+                    fontSize: '10px',
+                    background: 'rgba(99, 102, 241, 0.2)',
+                    color: '#818cf8',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    fontWeight: 600
+                  }}
+                >
+                  Freelancer Cards
+                </span>
+              </div>
+              {profileProjects.length === 0 ? (
+                <div style={{ padding: '6px 10px', fontSize: '11px', color: '#727A8C' }}>
+                  No project cards in this profile.
+                </div>
+              ) : (
+                profileProjects.map((p) => {
+                  const pName = p.name || p.teamName || 'Project Card'
+                  const isEditing = editingProjectId === p.id
+
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={p.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 8px',
+                          background: 'rgba(255, 255, 255, 0.05)',
+                          borderRadius: '6px',
+                          margin: '2px 0'
+                        }}
+                      >
+                        <input
+                          type="text"
+                          value={editingProjectName}
+                          onChange={(e) => setEditingProjectName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void handleSaveRename(p.id)
+                            if (e.key === 'Escape') setEditingProjectId(null)
+                          }}
+                          disabled={isRenaming}
+                          autoFocus
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            background: '#0f172a',
+                            border: '1px solid #6366f1',
+                            borderRadius: '4px',
+                            color: '#fff',
+                            fontSize: '12px',
+                            padding: '3px 6px',
+                            outline: 'none'
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveRename(p.id)}
+                          disabled={isRenaming}
+                          style={{
+                            background: '#6366f1',
+                            border: 'none',
+                            borderRadius: '4px',
+                            color: '#fff',
+                            fontSize: '11px',
+                            padding: '3px 6px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingProjectId(null)}
+                          disabled={isRenaming}
+                          style={{
+                            background: 'rgba(255, 255, 255, 0.1)',
+                            border: 'none',
+                            borderRadius: '4px',
+                            color: '#94a3b8',
+                            fontSize: '11px',
+                            padding: '3px 6px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <div
+                      key={p.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        width: '100%'
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="cosmic-popover-item"
+                        style={{ flex: 1, minWidth: 0 }}
+                        onClick={() => {
+                          onSelectProject?.(p.id)
+                          setIsOpen(false)
+                        }}
+                      >
+                        <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📁</span>
+                        <span
+                          style={{
+                            flex: 1,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontWeight: 600
+                          }}
+                        >
+                          {pName}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            color: '#94a3b8',
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            padding: '2px 6px',
+                            borderRadius: '4px'
+                          }}
+                        >
+                          Freelancer
+                        </span>
+                      </button>
+                      {onRenameProject && (
+                        <button
+                          type="button"
+                          title={`Rename ${pName}`}
+                          aria-label={`Rename ${pName}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setEditingProjectId(p.id)
+                            setEditingProjectName(pName)
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#64748b',
+                            cursor: 'pointer',
+                            padding: '4px 6px',
+                            borderRadius: '4px',
+                            fontSize: '12px'
+                          }}
+                        >
+                          ✏️
+                        </button>
+                      )}
+                    </div>
+                  )
+                })
+              )}
+
+              {onNewProject && (
+                <button
+                  type="button"
+                  className="cosmic-popover-item"
+                  style={{
+                    color: '#818cf8',
+                    fontWeight: 600,
+                    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                    marginTop: '4px'
+                  }}
+                  onClick={() => {
+                    setIsOpen(false)
+                    onNewProject()
+                  }}
+                >
+                  <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📁+</span>
+                  <span>+ Freelancer Project Card</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Quick Actions (All 6 Action Buttons from Global Settings) */}
           <div className="cosmic-popover-section">
-            <div
-              className="cosmic-popover-section-title"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-            >
-              <span>Section Cards (Freelancer)</span>
-              <span
-                style={{
-                  fontSize: '10px',
-                  background: 'rgba(99, 102, 241, 0.2)',
-                  color: '#818cf8',
-                  padding: '1px 6px',
-                  borderRadius: '4px',
-                  fontWeight: 600
+            <div className="cosmic-popover-section-title">Quick Actions</div>
+
+            {/* 1. Permanent Anchor: ⚙️ Settings */}
+            {onOpenSettings && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onOpenSettings()
                 }}
               >
-                Freelancing
-              </span>
-            </div>
-            {profileProjects.length === 0 ? (
-              <div style={{ padding: '6px 10px', fontSize: '11px', color: '#727A8C' }}>
-                No project cards in this profile.
-              </div>
-            ) : (
-              profileProjects.map((p) => {
-                const pName = p.name || p.teamName || 'Project Card'
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="cosmic-popover-item"
-                    onClick={() => {
-                      onSelectProject?.(p.id)
-                      setIsOpen(false)
-                    }}
-                  >
-                    <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📁</span>
-                    <span
-                      style={{
-                        flex: 1,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        fontWeight: 600
-                      }}
-                    >
-                      {pName}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '10px',
-                        color: '#94a3b8',
-                        background: 'rgba(255, 255, 255, 0.06)',
-                        padding: '2px 6px',
-                        borderRadius: '4px'
-                      }}
-                    >
-                      Freelancer
-                    </span>
-                  </button>
-                )
-              })
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>⚙️</span>
+                <span style={{ flex: 1 }}>Settings</span>
+                <span style={{ fontSize: '11px', color: '#64748b' }}>Ctrl+,</span>
+              </button>
+            )}
+
+            {/* 2. 🌐 + Website */}
+            {sidebarButtons.addWebsite !== false && onAddPlatform && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onAddPlatform()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>🌐</span>
+                <span style={{ flex: 1 }}>+ Website</span>
+                <span style={{ fontSize: '11px', color: '#64748b' }}>+Web</span>
+              </button>
+            )}
+
+            {/* 3. 📁 + Freelancer Project Card */}
+            {sidebarButtons.newProject !== false && onNewProject && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onNewProject()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📁</span>
+                <span style={{ flex: 1 }}>+ Freelancer Project Card</span>
+                <span style={{ fontSize: '11px', color: '#64748b' }}>+Proj</span>
+              </button>
+            )}
+
+            {/* 4. 👤 + Profile */}
+            {sidebarButtons.newProfile !== false && onOpenAddProfile && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onOpenAddProfile()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>👤</span>
+                <span style={{ flex: 1 }}>+ Profile</span>
+              </button>
+            )}
+
+            {/* 5. 🔭 Observer */}
+            {sidebarButtons.observer !== false && onObserver && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onObserver()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>🔭</span>
+                <span style={{ flex: 1 }}>Observer</span>
+                <span style={{ fontSize: '11px', color: '#64748b' }}>Live</span>
+              </button>
+            )}
+
+            {/* 6. 👥 Profiles Hub */}
+            {sidebarButtons.profilesHub !== false && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  if (onOpenProfilesHub) onOpenProfilesHub()
+                  else onOpenSettings?.()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>👥</span>
+                <span style={{ flex: 1 }}>Profiles Hub</span>
+              </button>
             )}
           </div>
 
-          {/* Quick Settings Section (Image 2 Parity) */}
+          {/* Profile & Company Tools */}
           <div className="cosmic-popover-section">
             <button
               type="button"
@@ -223,19 +491,6 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
               >
                 <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>📊</span>
                 <span>Company Observability</span>
-              </button>
-            )}
-            {onOpenSettings && (
-              <button
-                type="button"
-                className="cosmic-popover-item"
-                onClick={() => {
-                  setIsOpen(false)
-                  onOpenSettings()
-                }}
-              >
-                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>⚙️</span>
-                <span>Settings</span>
               </button>
             )}
           </div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, fireEvent, screen } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { render, fireEvent, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ScopeAvatarMenu } from '../../src/renderer/src/components/browser/ScopeAvatarMenu'
 import { ChromiumColonMenu } from '../../src/renderer/src/components/browser/ChromiumColonMenu'
 import type { Company } from '../../src/shared/company-contract'
@@ -8,6 +8,7 @@ import type { Profile } from '../../src/shared/types'
 import type { DashboardProject } from '../../src/shared/dashboard-contract'
 
 describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
+  afterEach(cleanup)
   const mockCompany: Company = {
     id: 'comp-1',
     name: 'ASHUTOSH2.0',
@@ -54,10 +55,16 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
     }
   ]
 
-  it('ScopeAvatarMenu: renders profile header, section cards (freelancer), company observability, and settings', () => {
+  it('ScopeAvatarMenu: renders profile header, PROJECT CARDS (Freelancer Cards), quick actions with 6 buttons, rename, and add card', async () => {
     const handleSelectProject = vi.fn()
     const handleOpenObservability = vi.fn()
     const handleOpenSettings = vi.fn()
+    const handleNewProject = vi.fn()
+    const handleAddPlatform = vi.fn()
+    const handleObserver = vi.fn()
+    const handleAddProfile = vi.fn()
+    const handleProfilesHub = vi.fn()
+    const handleRenameProject = vi.fn().mockResolvedValue(undefined)
 
     render(
       <ScopeAvatarMenu
@@ -72,6 +79,19 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
         onSelectProfile={vi.fn()}
         onOpenObservability={handleOpenObservability}
         onOpenSettings={handleOpenSettings}
+        onNewProject={handleNewProject}
+        onAddPlatform={handleAddPlatform}
+        onObserver={handleObserver}
+        onOpenAddProfile={handleAddProfile}
+        onOpenProfilesHub={handleProfilesHub}
+        onRenameProject={handleRenameProject}
+        sidebarButtons={{
+          addWebsite: true,
+          newProject: true,
+          newProfile: true,
+          observer: true,
+          profilesHub: true
+        }}
       />
     )
 
@@ -84,34 +104,65 @@ describe('ScopeAvatarMenu and ChromiumColonMenu Scope Separation', () => {
     expect(screen.getByText('Ashutosh-profile')).toBeTruthy()
     expect(screen.getByText('ASHUTOSH2.0')).toBeTruthy()
 
-    // 2. Section Cards (Freelancer)
-    expect(screen.getByText('Section Cards (Freelancer)')).toBeTruthy()
+    // 2. PROJECT CARDS (Freelancer Cards)
+    expect(screen.getByText('PROJECT CARDS')).toBeTruthy()
+    expect(screen.getByText('Freelancer Cards')).toBeTruthy()
     expect(screen.getByText('Ashutosh-testing')).toBeTruthy()
     expect(screen.getByText('Freelancer')).toBeTruthy()
     // Other profile's card is not listed under active profile
     expect(screen.queryByText('Other-Project')).toBeNull()
 
-    // Clicking card triggers onSelectProject
-    fireEvent.click(screen.getByText('Ashutosh-testing'))
-    expect(handleSelectProject).toHaveBeenCalledWith('card-1')
+    // 3. Rename action (✏️) on project card
+    const renameBtn = screen.getByRole('button', { name: 'Rename Ashutosh-testing' })
+    expect(renameBtn).toBeTruthy()
+    fireEvent.click(renameBtn)
+    const renameInput = screen.getByDisplayValue('Ashutosh-testing')
+    expect(renameInput).toBeTruthy()
+    fireEvent.change(renameInput, { target: { value: 'Ashutosh-renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(handleRenameProject).toHaveBeenCalledWith('card-1', 'Ashutosh-renamed')
+
+    // 4. '+ Freelancer Project Card' button inside cards section and quick actions
+    const addCardBtns = screen.getAllByRole('button', { name: /\+ Freelancer Project Card/i })
+    expect(addCardBtns.length).toBe(2)
+    fireEvent.click(addCardBtns[0]!)
+    expect(handleNewProject).toHaveBeenCalled()
 
     // Reopen menu
     fireEvent.click(avatarBtn)
 
-    // 3. Company Observability
+    // 5. Quick Actions with all 6 buttons
+    expect(screen.getByText('Quick Actions')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Settings/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /\+ Website/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /\+ Profile/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Observer/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Profiles Hub/i })).toBeTruthy()
+
+    // 6. Company Observability
     const compObsBtn = screen.getByRole('button', { name: /Company Observability/i })
     expect(compObsBtn).toBeTruthy()
     fireEvent.click(compObsBtn)
     expect(handleOpenObservability).toHaveBeenCalled()
+  })
 
-    // Reopen menu
-    fireEvent.click(avatarBtn)
+  it('ScopeAvatarMenu: hides PROJECT CARDS section when showProjectCards is false', () => {
+    render(
+      <ScopeAvatarMenu
+        activeCompany={mockCompany}
+        companies={[mockCompany]}
+        activeProfile={mockActiveProfile}
+        profiles={[mockActiveProfile]}
+        allProjects={mockProjects}
+        showProjectCards={false}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+      />
+    )
 
-    // 4. Settings button
-    const settingsBtn = screen.getByRole('button', { name: /Settings/i })
-    expect(settingsBtn).toBeTruthy()
-    fireEvent.click(settingsBtn)
-    expect(handleOpenSettings).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Profile and account menu' }))
+    expect(screen.queryByText('PROJECT CARDS')).toBeNull()
   })
 
   it('ChromiumColonMenu: renders Application Observability and Zoom controls only', () => {

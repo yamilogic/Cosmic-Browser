@@ -727,6 +727,13 @@ function App(): React.JSX.Element {
     })
   }, [snapshot, activeCompany, companies])
 
+  const handleRenameProject = useCallback(async (projectId: string, newName: string) => {
+    const proj = projectsList.find((p) => p.id === projectId)
+    if (proj) {
+      await useDashboardStore.getState().upsertProject({ ...proj, name: newName })
+    }
+  }, [projectsList])
+
   const pinnedProjects = useMemo(() => {
     const order = snapshot?.pinnedOrder ?? []
     if (!order.length || !snapshot?.projects) return []
@@ -1645,6 +1652,8 @@ function App(): React.JSX.Element {
           }}
           onObserver={() => setShowObserverView(true)}
           onOpenProfilesHub={() => setAccountsModalOpen(true)}
+          showProjectCards={settings.showProjectCardsInProfileMenu ?? true}
+          onRenameProject={handleRenameProject}
         />
 
         <div className="app-body flex flex-1 w-full h-[calc(100vh-theme(spacing.10))] overflow-hidden relative">
