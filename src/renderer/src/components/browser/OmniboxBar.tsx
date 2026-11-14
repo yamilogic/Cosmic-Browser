@@ -186,150 +186,156 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
     <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
       {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs + Card Settings + New Tab) */}
       <div className="cosmic-tab-strip" role="tablist">
-        {/* If an active project is selected, project its inner workspace sections as tabs */}
-        {cardTabs && cardTabs.length > 0 && (
-          <>
-            {activeProjectName && (
-              <div
-                className="cosmic-card-badge"
-                title={`Active Project Card: ${activeProjectName}`}
-              >
-                <span>📁</span>
-                <span className="cosmic-card-badge-title">
-                  {activeProjectName}
-                </span>
-              </div>
-            )}
-
-            {cardTabs.map((ct) => {
-              const isCtActive = activeMode === 'card' && Boolean(ct.isActive)
-              return (
+        {/* Scrollable Tabs Container with thin scroll slider */}
+        <div className="cosmic-tabs-scroll-area">
+          {/* If an active project is selected, project its inner workspace sections as tabs */}
+          {cardTabs && cardTabs.length > 0 && (
+            <>
+              {activeProjectName && (
                 <div
-                  key={ct.id}
-                  role="tab"
-                  aria-selected={isCtActive}
-                  className={`cosmic-tab is-card-tab ${isCtActive ? 'is-active' : ''}`}
-                  onClick={ct.onClick}
-                  title={ct.title}
+                  className="cosmic-card-badge"
+                  title={`Active Project Card: ${activeProjectName}`}
                 >
-                  <span className="cosmic-tab-favicon">{ct.icon}</span>
-                  <span className="cosmic-tab-title">{ct.title}</span>
+                  <span>📁</span>
+                  <span className="cosmic-card-badge-title">
+                    {activeProjectName}
+                  </span>
                 </div>
-              )
-            })}
-
-            <div className="cosmic-tab-divider" aria-hidden />
-          </>
-        )}
-
-        {/* Standard Browser Tabs */}
-        {tabs.map((tab) => {
-          const isActive = activeMode === 'browser' && tab.id === activeTabId
-          return (
-            <div
-              key={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              className={`cosmic-tab ${isActive ? 'is-active' : ''}`}
-              onClick={() => onSelectTab?.(tab.id)}
-            >
-              <span className="cosmic-tab-favicon">
-                {tab.url.includes('claude') ? '🤖' : tab.url.includes('whatsapp') ? '🟢' : '🌐'}
-              </span>
-              <span className="cosmic-tab-title">{tab.title || 'New Tab'}</span>
-              {tabs.length > 1 && (
-                <button
-                  type="button"
-                  className="cosmic-tab-close"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onCloseTab?.(tab.id)
-                  }}
-                  title="Close tab"
-                >
-                  ×
-                </button>
               )}
-            </div>
-          )
-        })}
 
-        {/* Optional Add Website button (Default Hidden, shown only if explicitly enabled) */}
-        {showAddWebsiteToCard && onAddWebsiteToCard && (
+              {cardTabs.map((ct) => {
+                const isCtActive = activeMode === 'card' && Boolean(ct.isActive)
+                return (
+                  <div
+                    key={ct.id}
+                    role="tab"
+                    aria-selected={isCtActive}
+                    className={`cosmic-tab is-card-tab ${isCtActive ? 'is-active' : ''}`}
+                    onClick={ct.onClick}
+                    title={ct.title}
+                  >
+                    <span className="cosmic-tab-favicon">{ct.icon}</span>
+                    <span className="cosmic-tab-title">{ct.title}</span>
+                  </div>
+                )
+              })}
+
+              <div className="cosmic-tab-divider" aria-hidden />
+            </>
+          )}
+
+          {/* Standard Browser Tabs */}
+          {tabs.map((tab) => {
+            const isActive = activeMode === 'browser' && tab.id === activeTabId
+            return (
+              <div
+                key={tab.id}
+                role="tab"
+                aria-selected={isActive}
+                className={`cosmic-tab ${isActive ? 'is-active' : ''}`}
+                onClick={() => onSelectTab?.(tab.id)}
+              >
+                <span className="cosmic-tab-favicon">
+                  {tab.url.includes('claude') ? '🤖' : tab.url.includes('whatsapp') ? '🟢' : '🌐'}
+                </span>
+                <span className="cosmic-tab-title">{tab.title || 'New Tab'}</span>
+                {tabs.length > 1 && (
+                  <button
+                    type="button"
+                    className="cosmic-tab-close"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onCloseTab?.(tab.id)
+                    }}
+                    title="Close tab"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )
+          })}
+
+          {/* Optional Add Website button (Default Hidden, shown only if explicitly enabled) */}
+          {showAddWebsiteToCard && onAddWebsiteToCard && (
+            <button
+              type="button"
+              className="cosmic-tab-add-website"
+              onClick={onAddWebsiteToCard}
+              title="Attach website / web tool to this project card"
+            >
+              <span>+</span>
+              <span>Add Website</span>
+            </button>
+          )}
+
+          {/* New Tab Button */}
           <button
             type="button"
-            className="cosmic-tab-add-website"
-            onClick={onAddWebsiteToCard}
-            title="Attach website / web tool to this project card"
+            className="cosmic-tab-new"
+            onClick={onNewTab}
+            title="New tab"
+            aria-label="Open new tab"
           >
-            <span>+</span>
-            <span>Add Website</span>
+            +
           </button>
-        )}
-
-        {/* New Tab Button */}
-        <button
-          type="button"
-          className="cosmic-tab-new"
-          onClick={onNewTab}
-          title="New tab"
-          aria-label="Open new tab"
-        >
-          +
-        </button>
+        </div>
 
         {/* Draggable spacer pushing window controls and pinned settings to the right */}
         <div className="cosmic-tab-strip-spacer" aria-hidden />
 
-        {/* Card Settings Tab (Locked at the very end, right before window controls) */}
-        {cardSettingsTab && (
-          <div
-            role="tab"
-            aria-selected={activeMode === 'card' && Boolean(cardSettingsTab.isActive)}
-            className={`cosmic-tab is-card-tab cosmic-tab-pinned-settings ${activeMode === 'card' && Boolean(cardSettingsTab.isActive) ? 'is-active' : ''}`}
-            onClick={cardSettingsTab.onClick}
-            title={cardSettingsTab.title}
-          >
-            <span className="cosmic-tab-favicon">{cardSettingsTab.icon}</span>
-            <span className="cosmic-tab-title">{cardSettingsTab.title}</span>
-          </div>
-        )}
+        {/* Permanently Locked Right Controls Container: Card Settings Tab + Window Controls */}
+        <div className="cosmic-tabs-locked-controls">
+          {/* Card Settings Tab (Locked at the very end, right before window controls) */}
+          {cardSettingsTab && (
+            <div
+              role="tab"
+              aria-selected={activeMode === 'card' && Boolean(cardSettingsTab.isActive)}
+              className={`cosmic-tab is-card-tab cosmic-tab-pinned-settings ${activeMode === 'card' && Boolean(cardSettingsTab.isActive) ? 'is-active' : ''}`}
+              onClick={cardSettingsTab.onClick}
+              title={cardSettingsTab.title}
+            >
+              <span className="cosmic-tab-favicon">{cardSettingsTab.icon}</span>
+              <span className="cosmic-tab-title">{cardSettingsTab.title}</span>
+            </div>
+          )}
 
-        {/* Chrome-Style Window Controls (Minimize, Maximize, Close) */}
-        <div className="cosmic-window-controls" role="group" aria-label="Window controls">
-          <button
-            type="button"
-            className="cosmic-win-btn cosmic-win-minimize"
-            onClick={() => window.api?.windowControls?.minimize?.()}
-            title="Minimize"
-            aria-label="Minimize window"
-          >
-            <svg width="10" height="1" viewBox="0 0 10 1">
-              <rect width="10" height="1" fill="currentColor" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="cosmic-win-btn cosmic-win-maximize"
-            onClick={() => window.api?.windowControls?.maximize?.()}
-            title="Maximize"
-            aria-label="Maximize window"
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor">
-              <rect x="0.5" y="0.5" width="9" height="9" strokeWidth="1" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="cosmic-win-btn cosmic-win-close"
-            onClick={() => window.api?.windowControls?.close?.()}
-            title="Close"
-            aria-label="Close window"
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10">
-              <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-            </svg>
-          </button>
+          {/* Chrome-Style Window Controls (Minimize, Maximize, Close) */}
+          <div className="cosmic-window-controls" role="group" aria-label="Window controls">
+            <button
+              type="button"
+              className="cosmic-win-btn cosmic-win-minimize"
+              onClick={() => window.api?.windowControls?.minimize?.()}
+              title="Minimize"
+              aria-label="Minimize window"
+            >
+              <svg width="10" height="1" viewBox="0 0 10 1">
+                <rect width="10" height="1" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="cosmic-win-btn cosmic-win-maximize"
+              onClick={() => window.api?.windowControls?.maximize?.()}
+              title="Maximize"
+              aria-label="Maximize window"
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor">
+                <rect x="0.5" y="0.5" width="9" height="9" strokeWidth="1" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="cosmic-win-btn cosmic-win-close"
+              onClick={() => window.api?.windowControls?.close?.()}
+              title="Close"
+              aria-label="Close window"
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10">
+                <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 

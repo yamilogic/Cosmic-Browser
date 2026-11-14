@@ -38,7 +38,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   platform,
   connectionStatus = 'Connected',
   cardType,
-  initialWidth = 320,
+  initialWidth = 330,
   onWidthChange
 }) => {
   const [width, setWidth] = useState(initialWidth)
@@ -55,7 +55,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
     const handlePointerMove = (ev: PointerEvent) => {
       if (!isDragging.current) return
       const delta = startX.current - ev.clientX
-      const newWidth = Math.max(260, Math.min(600, startWidth.current + delta))
+      const newWidth = Math.max(260, Math.min(640, startWidth.current + delta))
       setWidth(newWidth)
       onWidthChange?.(newWidth)
     }
@@ -227,29 +227,46 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             )}
           </div>
 
-          {/* Context Details Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 8,
-              marginTop: 2
-            }}
-          >
+          {/* Context Details Grid (Auto-Adjusting Flexible Layout) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 2 }}>
+            {/* Row 1: Company Scope and Card / App Type */}
             <div
               style={{
-                background: 'rgba(255, 255, 255, 0.02)',
-                border: '1px solid rgba(255, 255, 255, 0.05)',
-                borderRadius: 6,
-                padding: '8px 10px'
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 8
               }}
             >
-              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Company Scope</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                🏢 {companyName || 'Default Company'}
+              <div
+                style={{
+                  background: 'rgba(255, 255, 255, 0.02)',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
+                  borderRadius: 6,
+                  padding: '8px 10px'
+                }}
+              >
+                <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Company Scope</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  🏢 {companyName || 'Default Company'}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  background: 'rgba(255, 255, 255, 0.02)',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
+                  borderRadius: 6,
+                  padding: '8px 10px'
+                }}
+              >
+                <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Card / App Type</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {platform ? `⚡ ${platform.toUpperCase()}` : `🌐 ${cardType || 'Web Tab'}`}
+                </div>
               </div>
             </div>
 
+            {/* Row 2: Profile Identity (Full Width for clean email display) */}
             <div
               style={{
                 background: 'rgba(255, 255, 255, 0.02)',
@@ -259,11 +276,27 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               }}
             >
               <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Profile Identity</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                👤 {profileName || 'Active Profile'}
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: '#cbd5e1',
+                  marginTop: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  wordBreak: 'break-all'
+                }}
+                title={profileName || 'Active Profile'}
+              >
+                <span style={{ flexShrink: 0 }}>👤</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {profileName || 'Active Profile'}
+                </span>
               </div>
             </div>
 
+            {/* Row 3: Project Card (Full Width) */}
             <div
               style={{
                 background: 'rgba(255, 255, 255, 0.02)',
@@ -273,7 +306,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               }}
             >
               <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Project Card</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={projectName || 'Standalone Tab'}>
                 📁 {projectName || 'Standalone Tab'}
               </div>
               {projectClient && (
@@ -281,20 +314,6 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                   Client: {projectClient}
                 </div>
               )}
-            </div>
-
-            <div
-              style={{
-                background: 'rgba(255, 255, 255, 0.02)',
-                border: '1px solid rgba(255, 255, 255, 0.05)',
-                borderRadius: 6,
-                padding: '8px 10px'
-              }}
-            >
-              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Card / App Type</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {platform ? `⚡ ${platform.toUpperCase()}` : `🌐 ${cardType || 'Web Tab'}`}
-              </div>
             </div>
           </div>
 
@@ -316,13 +335,13 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         </div>
 
         {/* Action Buttons Section */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
-            Available Actions
-          </div>
+        {platformControl && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
+              Available Actions
+            </div>
 
-          {/* Platform Control Suite Button (if platform has control suite) */}
-          {platformControl && (
+            {/* Platform Control Suite Button */}
             <button
               type="button"
               onClick={platformControl.onClick}
@@ -350,40 +369,53 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 </div>
               </div>
             </button>
-          )}
-
-          {/* Re-authenticate Workspace Button (if onReauthenticate passed) */}
-          {onReauthenticate && (
-            <button
-              type="button"
-              onClick={onReauthenticate}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 12,
-                padding: '12px 14px',
-                background: 'rgba(239, 68, 68, 0.08)',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
-                borderRadius: 8,
-                cursor: 'pointer',
-                textAlign: 'left',
-                color: '#f8fafc',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span style={{ fontSize: 20 }}>🔄</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 650, fontSize: 13, color: '#f87171' }}>
-                  Re-authenticate Workspace
-                </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
-                  Refresh session tokens, SSO login, or update credentials
-                </div>
-              </div>
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
+
+      {/* Locked Sticky Footer: Re-authenticate Workspace Button */}
+      {onReauthenticate && (
+        <div
+          className="right-sidebar-sticky-footer"
+          style={{
+            padding: '12px 16px',
+            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'rgba(22, 23, 29, 0.95)',
+            backdropFilter: 'blur(8px)',
+            flexShrink: 0
+          }}
+        >
+          <button
+            type="button"
+            onClick={onReauthenticate}
+            className="right-sidebar-reauth-btn"
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 12,
+              width: '100%',
+              padding: '12px 14px',
+              background: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.25)',
+              borderRadius: 8,
+              cursor: 'pointer',
+              textAlign: 'left',
+              color: '#f8fafc',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <span style={{ fontSize: 20 }}>🔄</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 650, fontSize: 13, color: '#f87171' }}>
+                Re-authenticate Workspace
+              </div>
+              <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                Refresh session tokens, SSO login, or update credentials
+              </div>
+            </div>
+          </button>
+        </div>
+      )}
     </aside>
   )
 }

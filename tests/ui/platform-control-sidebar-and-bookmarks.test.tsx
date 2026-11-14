@@ -331,4 +331,133 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     fireEvent.click(pinBetaBtn)
     expect(setPinnedOrderMock).toHaveBeenCalledWith([])
   })
+
+  it('renders sticky footer for Re-authenticate Workspace and auto-adjusting Profile Identity in RightTabActionSidebar', () => {
+    const handleReauth = vi.fn()
+
+    const { container } = render(
+      <RightTabActionSidebar
+        open={true}
+        onClose={vi.fn()}
+        currentUrl="https://app.slack.com/client/T12345"
+        activeTabTitle="Ashutosh-testing"
+        onReauthenticate={handleReauth}
+        companyName="Acme Corp"
+        profileName="ashutoshknp12@gmail.com"
+        projectName="Ashutosh-testing"
+        projectClient="Client Beta"
+        platform="slack"
+        connectionStatus="Connected"
+      />
+    )
+
+    // Sticky footer exists at bottom and contains the re-authenticate button
+    const stickyFooter = container.querySelector('.right-sidebar-sticky-footer')
+    expect(stickyFooter).toBeDefined()
+    expect(stickyFooter).not.toBeNull()
+
+    const reauthBtn = screen.getByRole('button', { name: /Re-authenticate Workspace/i })
+    expect(reauthBtn).toBeDefined()
+    expect(stickyFooter!.contains(reauthBtn)).toBe(true)
+
+    // Profile Identity displays full email cleanly
+    expect(screen.getByText('ashutoshknp12@gmail.com')).toBeDefined()
+  })
+
+  it('isolates tabs in .cosmic-tabs-scroll-area and locks Settings and window controls in .cosmic-tabs-locked-controls', () => {
+    const { container } = render(
+      <OmniboxBar
+        currentUrl="https://app.slack.com/client/T12345"
+        activeCompany={null}
+        companies={[]}
+        activeProfile={null}
+        profiles={[]}
+        tabs={[
+          { id: 'tab-1', title: 'Google', url: 'https://google.com' },
+          { id: 'tab-2', title: 'GitHub', url: 'https://github.com' }
+        ]}
+        activeTabId="tab-1"
+        activeMode="card"
+        cardSettingsTab={{
+          id: 'settings',
+          title: 'Settings',
+          icon: '⚙',
+          onClick: vi.fn(),
+          isActive: false
+        }}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+        rightSidebarOpen={false}
+        onToggleRightSidebar={vi.fn()}
+      />
+    )
+
+    const scrollArea = container.querySelector('.cosmic-tabs-scroll-area')
+    expect(scrollArea).toBeDefined()
+    expect(scrollArea).not.toBeNull()
+
+    const newTabBtn = screen.getByRole('button', { name: /Open new tab/i })
+    expect(scrollArea!.contains(newTabBtn)).toBe(true)
+
+    const lockedControls = container.querySelector('.cosmic-tabs-locked-controls')
+    expect(lockedControls).toBeDefined()
+    expect(lockedControls).not.toBeNull()
+
+    const winControls = container.querySelector('.cosmic-window-controls')
+    expect(lockedControls!.contains(winControls!)).toBe(true)
+  })
+
+  it('renders two cascading dropdowns (Profile & Project Cards) in CosmicSidebarNav and selecting a card triggers navigation', () => {
+    const proj1: DashboardProject = {
+      ...mockProject,
+      id: 'proj-cascade-1',
+      name: 'Alpha Project',
+      profileId: 'prof-1'
+    }
+    const proj2: DashboardProject = {
+      ...mockProject,
+      id: 'proj-cascade-2',
+      name: 'Beta Project',
+      profileId: 'prof-2'
+    }
+
+    const setCosmicNavMock = vi.fn()
+    const setBasicNavMock = vi.fn()
+    useDashboardStore.setState({
+      cosmicLevel1: 'all',
+      cosmicSelectedCardId: null,
+      snapshot: {
+        projects: [
+          { project: proj1, stats: {} as any },
+          { project: proj2, stats: {} as any }
+        ],
+        pinnedOrder: [],
+        updatedAt: new Date().toISOString()
+      } as any,
+      setCosmicNavigation: setCosmicNavMock,
+      setBasicNavigation: setBasicNavMock
+    })
+
+    render(<CosmicSidebarNav />)
+
+    // Dropdown 1: Profile filter
+    const profileSelect = screen.getByLabelText('Dashboard') as HTMLSelectElement
+    expect(profileSelect).toBeDefined()
+
+    // Dropdown 2: Project card filter
+    const cardSelect = screen.getByLabelText('Select Project Card') as HTMLSelectElement
+    expect(cardSelect).toBeDefined()
+
+    // Selecting a card from Dropdown 2 navigates to that card
+    fireEvent.change(cardSelect, { target: { value: 'proj-cascade-1' } })
+    expect(setCosmicNavMock).toHaveBeenCalledWith('all', 'proj-cascade-1')
+    expect(setBasicNavMock).toHaveBeenCalledWith('proj-cascade-1', 'slack')
+  })
 })

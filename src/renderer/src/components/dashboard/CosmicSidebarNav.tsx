@@ -175,49 +175,134 @@ export function CosmicSidebarContent({
         <div
           className="cosmic-nav-selectors"
           style={{
-            padding: showCardsSection ? '4px 10px 8px' : '0 0 2px',
+            padding: showCardsSection ? '6px 10px 8px' : '0 0 2px',
             display: 'flex',
             flexDirection: 'column',
+            gap: '6px',
             background: showCardsSection ? 'rgba(255, 255, 255, 0.02)' : 'transparent',
             borderBottom: showCardsSection ? '1px solid rgba(255, 255, 255, 0.06)' : 'none'
           }}
         >
-          <select
-            id="cosmic-level1-select"
-            aria-label="Dashboard"
-            value={cosmicLevel1}
-            onChange={(e) => handleLevel1Change(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '7px 10px',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              borderRadius: '7px',
-              background: 'color-mix(in srgb, var(--surface, #1e293b) 90%, black)',
-              color: '#fff',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              outline: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <option value="all">▦ All Projects</option>
-            <option value="global">🌐 Global Accounts</option>
-            {selectableProfiles.length > 0 && (
-              <optgroup label="Profiles">
-                {selectableProfiles.map((p) => {
-                  const label = profileDisplayLabel(p)
-                  const emailSuffix =
-                    p.displayName && p.displayName !== label ? ` (${p.displayName})` : ''
-                  return (
-                    <option key={p.id} value={p.id}>
-                      👤 {label}
-                      {emailSuffix}
+          {/* Dropdown 1: Profile Filter */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <label
+              htmlFor="cosmic-level1-select"
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--text-faint, #64748b)'
+              }}
+            >
+              Profile
+            </label>
+            <select
+              id="cosmic-level1-select"
+              aria-label="Dashboard"
+              value={cosmicLevel1}
+              onChange={(e) => handleLevel1Change(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '6px 10px',
+                fontSize: '12px',
+                fontWeight: 600,
+                borderRadius: '7px',
+                background: 'color-mix(in srgb, var(--surface, #1e293b) 90%, black)',
+                color: '#fff',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                outline: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <option value="all">▦ All Profiles (All Projects)</option>
+              {selectableProfiles.length > 0 && (
+                <optgroup label="Individual Profiles">
+                  {selectableProfiles.map((p) => {
+                    const label = profileDisplayLabel(p)
+                    const emailSuffix =
+                      p.displayName && p.displayName !== label ? ` (${p.displayName})` : ''
+                    return (
+                      <option key={p.id} value={p.id}>
+                        👤 {label}
+                        {emailSuffix}
+                      </option>
+                    )
+                  })}
+                </optgroup>
+              )}
+              <option value="global">🌐 Global Accounts</option>
+            </select>
+          </div>
+
+          {/* Dropdown 2: Project Cards Filter (Cascades directly from Profile Filter) */}
+          {cosmicLevel1 !== 'global' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <label
+                htmlFor="cosmic-project-card-select"
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: 'var(--text-faint, #64748b)'
+                }}
+              >
+                Project Card
+              </label>
+              <select
+                id="cosmic-project-card-select"
+                aria-label="Select Project Card"
+                value={cosmicSelectedCardId || ''}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (!val) {
+                    setCosmicNavigation(cosmicLevel1, null)
+                  } else {
+                    setCosmicNavigation(cosmicLevel1, val)
+                    useDashboardStore.getState().setBasicNavigation(val, 'slack')
+                    useProfileStore.getState().clearActiveApp()
+                    void window.api?.profiles?.setEmbedVisible?.(false)
+                    void window.api?.profiles?.clearCardSlackEmbed?.()
+                  }
+                }}
+                style={{
+                  width: '100%',
+                  padding: '6px 10px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  borderRadius: '7px',
+                  background: 'color-mix(in srgb, var(--surface, #1e293b) 90%, black)',
+                  color: cosmicSelectedCardId ? '#fff' : '#94a3b8',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  outline: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                {displayedProjects.length === 0 ? (
+                  <option value="">(No project cards for this profile)</option>
+                ) : (
+                  <>
+                    <option value="">
+                      {cosmicSelectedCardId ? '— Switch Project Card —' : '📁 Select a Project Card...'}
                     </option>
-                  )
-                })}
-              </optgroup>
-            )}
-          </select>
+                    {displayedProjects.map((entry) => {
+                      const isPinned = pinnedOrder.includes(entry.project.id)
+                      const name = entry.project.name || entry.project.teamName || 'Project'
+                      const clientSuffix = entry.project.clientName ? ` [${entry.project.clientName}]` : ''
+                      return (
+                        <option key={entry.project.id} value={entry.project.id}>
+                          {isPinned ? '📌 ' : '📁 '}
+                          {name}
+                          {clientSuffix}
+                        </option>
+                      )
+                    })}
+                  </>
+                )}
+              </select>
+            </div>
+          )}
         </div>
       )}
 
