@@ -247,7 +247,12 @@ export const IpcChannels = {
   CompanyDelete: 'company:delete',
   NetworkGetRequests: 'network:get-requests',
   NetworkGetTokens: 'network:get-tokens',
-  NetworkClear: 'network:clear'
+  NetworkClear: 'network:clear',
+
+  WindowMinimize: 'window:minimize',
+  WindowMaximize: 'window:maximize',
+  WindowClose: 'window:close',
+  WindowIsMaximized: 'window:is-maximized'
 } as const
 
 export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels]
@@ -667,6 +672,12 @@ export interface IpcApi {
   storage: {
     getSummary: () => Promise<StorageSummaryResult>
     clean: (payload: CleanStoragePayload) => Promise<CleanStorageResult>
+  }
+  windowControls?: {
+    minimize: () => Promise<void>
+    maximize: () => Promise<void>
+    close: () => Promise<void>
+    isMaximized: () => Promise<boolean>
   }
 }
 

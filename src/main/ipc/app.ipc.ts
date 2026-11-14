@@ -132,4 +132,27 @@ export function registerAppIpc(deps: {
       message: `Notification failed: ${result.error ?? 'unknown'}. Turn on Desktop notifications in Settings.`
     }
   })
+
+  handleInvoke(IpcChannels.WindowMinimize, async () => {
+    const win = deps.getMainWindow?.()
+    if (win && !win.isDestroyed()) win.minimize()
+  })
+
+  handleInvoke(IpcChannels.WindowMaximize, async () => {
+    const win = deps.getMainWindow?.()
+    if (win && !win.isDestroyed()) {
+      if (win.isMaximized()) win.unmaximize()
+      else win.maximize()
+    }
+  })
+
+  handleInvoke(IpcChannels.WindowClose, async () => {
+    const win = deps.getMainWindow?.()
+    if (win && !win.isDestroyed()) win.close()
+  })
+
+  handleInvoke(IpcChannels.WindowIsMaximized, async () => {
+    const win = deps.getMainWindow?.()
+    return win && !win.isDestroyed() ? win.isMaximized() : false
+  })
 }

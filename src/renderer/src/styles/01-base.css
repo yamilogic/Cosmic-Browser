@@ -25,23 +25,23 @@ h1, h2, h3, h4, strong, b {
 
 /* Global high-contrast selection for light and dark themes */
 ::selection {
-  background: var(--accent-btn, #6E56E8);
+  background: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
 }
 ::-moz-selection {
-  background: var(--accent-btn, #6E56E8);
+  background: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
 }
 
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
-  /* Design tokens — neutral charcoal ramp, one violet accent (WCAG 4.5:1+) */
-  --bg: #0C0D11;
-  --surface: #121419;
-  --surface-2: #191C23;
-  --hover: #21252E;
-  --border: #2B303A;
+  /* Design tokens — Chromium dark neutral palette */
+  --bg: #1f1f1f;
+  --surface: #202124;
+  --surface-2: #292a2d;
+  --hover: #2f3033;
+  --border: #3c4043;
   --overlay: rgba(0, 0, 0, 0.62);
   --shadow-strong: rgba(0, 0, 0, 0.38);
 
@@ -51,10 +51,10 @@ h1, h2, h3, h4, strong, b {
   --text-faint: #8890A0;  /* ~5.3:1 on --surface-2 */
 
   /* accent */
-  --accent: #A99BFF;
-  --accent-btn: #6E56E8;       /* white text on it: ~5:1 */
-  --accent-btn-hover: #5B45CC;
-  --link: #BDB0FF;
+  --accent: #ECEEF3;
+  --accent-btn: #32353D;
+  --accent-btn-hover: #3F434D;
+  --link: #8AB4F8;
 
   /* code box */
   --code-bg: #08090C;

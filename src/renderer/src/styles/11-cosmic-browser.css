@@ -28,7 +28,7 @@ svg {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: #0A0B0E;
+  background-color: #1f1f1f;
   color: #ECEEF3;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
@@ -39,8 +39,8 @@ svg {
   display: flex;
   flex-direction: column;
   width: 100%;
-  background: #12141C;
-  border-bottom: 1px solid #232734;
+  background: #202124;
+  border-bottom: 1px solid #3c4043;
   z-index: 50;
   flex-shrink: 0;
 }
@@ -49,16 +49,55 @@ svg {
 .cosmic-tab-strip {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
-  height: 36px;
-  padding: 4px 10px 0 10px;
-  background: #14161C;
+  gap: 2px;
+  height: 38px;
+  padding: 4px 0 0 8px;
+  background: #1f1f1f;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  -webkit-app-region: drag;
 }
 .cosmic-tab-strip::-webkit-scrollbar {
   display: none;
+}
+
+.cosmic-tab-strip-spacer {
+  flex: 1;
+  min-width: 16px;
+  height: 100%;
+  -webkit-app-region: drag;
+}
+
+.cosmic-window-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  margin-left: auto;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.cosmic-win-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: #9aa0a6;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  padding: 0;
+}
+.cosmic-win-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+}
+.cosmic-win-close:hover {
+  background: #e81123 !important;
+  color: #FFFFFF !important;
 }
 
 .cosmic-card-badge {
@@ -70,18 +109,19 @@ svg {
   margin-right: 4px;
   margin-bottom: 3px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #282a2e;
+  border: 1px solid #3c4043;
   color: #E2E8F0;
   font-size: 11px;
   font-weight: 600;
   flex-shrink: 0;
   cursor: pointer;
   transition: all 0.15s ease;
+  -webkit-app-region: no-drag;
 }
 .cosmic-card-badge:hover {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: #32353a;
+  border-color: #5f6368;
   color: #FFFFFF;
 }
 .cosmic-card-badge-title {
@@ -99,43 +139,51 @@ svg {
   min-width: 90px;
   max-width: 190px;
   padding: 0 11px;
-  background: #1A1D26;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-top-left-radius: 7px;
-  border-top-right-radius: 7px;
-  color: #9AA2B5;
+  background: transparent;
+  border: none;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  color: #9aa0a6;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
   position: relative;
   flex-shrink: 0;
+  -webkit-app-region: no-drag;
 }
 .cosmic-tab:hover {
-  background: #222632;
-  color: #ECEEF3;
+  background: #2d2f31;
+  color: #e8eaed;
 }
 .cosmic-tab.is-active {
-  background: #262934;
+  background: #292a2d;
   color: #FFFFFF;
-  border-color: #333744;
-  font-weight: 600;
+  font-weight: 500;
 }
 .cosmic-tab.is-card-tab {
   border-top: none;
 }
 .cosmic-tab.is-card-tab.is-active {
-  background: #262934;
+  background: #292a2d;
   color: #FFFFFF;
-  border-top-color: transparent;
+}
+
+.cosmic-tab:not(.is-active) + .cosmic-tab:not(.is-active)::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .cosmic-tab-divider {
   width: 1px;
   height: 18px;
-  background: rgba(255, 255, 255, 0.12);
-  margin: 0 4px 5px 4px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 4px 6px 4px;
   flex-shrink: 0;
 }
 
@@ -228,7 +276,7 @@ svg {
   gap: 8px;
   height: 44px;
   padding: 0 12px;
-  background: #12141C;
+  background: #292a2d;
 }
 
 .cosmic-nav-controls {
@@ -244,16 +292,16 @@ svg {
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: 50%;
   border: none;
   background: transparent;
-  color: #9AA2B5;
+  color: #a8aebb;
   cursor: pointer;
   transition: all 0.15s ease;
   padding: 0;
 }
 .cosmic-nav-btn:hover {
-  background: #1E2330;
+  background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
 }
 .cosmic-nav-btn:active {
@@ -269,7 +317,7 @@ svg {
   border-radius: 4px;
   border: none;
   background: transparent;
-  color: #9AA2B5;
+  color: #a8aebb;
   cursor: pointer;
   transition: all 0.15s ease;
   padding: 0;
@@ -277,16 +325,16 @@ svg {
 }
 
 .cosmic-bookmark-toggle-btn:hover {
-  background: #1C202C;
+  background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
 }
 
 .cosmic-bookmark-toggle-btn.is-expanded {
-  color: #A78BFA;
+  color: #e8eaed;
 }
 
 .cosmic-bookmark-toggle-btn.is-collapsed {
-  color: #71717A;
+  color: #80868b;
 }
 
 .cosmic-bookmark-toggle-btn:active {
@@ -307,22 +355,22 @@ svg {
   display: flex;
   align-items: center;
   height: 32px;
-  background: #0A0B0E;
-  border: 1px solid #232734;
+  background: #202124;
+  border: 1px solid #3c4043;
   border-radius: 20px;
   padding: 0 14px;
   transition: all 0.2s ease;
 }
 .cosmic-omnibox-wrapper:focus-within {
-  border-color: rgba(255, 255, 255, 0.28);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
-  background: #11131A;
+  border-color: #5f6368;
+  box-shadow: 0 0 0 1px #5f6368;
+  background: #202124;
 }
 
 .cosmic-omnibox-icon {
   width: 14px;
   height: 14px;
-  color: #727A8C;
+  color: #9aa0a6;
   margin-right: 8px;
   flex-shrink: 0;
 }
@@ -332,27 +380,27 @@ svg {
   background: transparent;
   border: none;
   outline: none;
-  color: #ECEEF3;
+  color: #e8eaed;
   font-size: 13px;
   line-height: 1.4;
   font-family: inherit;
   width: 100%;
 }
 .cosmic-omnibox-input::placeholder {
-  color: #5C6374;
+  color: #80868b;
 }
 
 .cosmic-omnibox-clear {
   border: none;
   background: transparent;
-  color: #727A8C;
+  color: #9aa0a6;
   font-size: 11px;
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 4px;
 }
 .cosmic-omnibox-clear:hover {
-  color: #ECEEF3;
+  color: #e8eaed;
   background: rgba(255, 255, 255, 0.1);
 }
 
@@ -372,7 +420,7 @@ svg {
   height: 32px;
   border-radius: 50%;
   border: 2px solid #FF5500;
-  background: linear-gradient(135deg, #1C1F2B, #282C3D);
+  background: #ff6d00;
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 700;
@@ -380,11 +428,11 @@ svg {
   padding: 0;
   transition: all 0.2s ease;
   position: relative;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .cosmic-profile-avatar-btn:hover {
   transform: scale(1.05);
-  box-shadow: 0 0 8px rgba(255, 85, 0, 0.5);
+  box-shadow: 0 0 6px rgba(255, 85, 0, 0.4);
 }
 
 /* Row 3: Bookmarks Bar */
@@ -394,8 +442,9 @@ svg {
   gap: 6px;
   height: 28px;
   padding: 0 12px;
-  background: #0E1017;
-  border-top: 1px solid rgba(255, 255, 255, 0.03);
+  background: #292a2d;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;

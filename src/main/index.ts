@@ -172,6 +172,7 @@ if (!gotSingleInstanceLock) {
       width: 1280,
       height: 800,
       show: false,
+      frame: false,
       autoHideMenuBar: true,
       title: APP_DISPLAY_NAME,
       backgroundColor: '#14121c',

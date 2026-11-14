@@ -17,7 +17,7 @@ export const XomniSidebarPanel: React.FC<XomniSidebarPanelProps> = ({
 }) => {
   return (
     <aside
-      className="sidebar xomni-sidebar-panel flex flex-col w-full h-full bg-[#0d0f14] overflow-hidden"
+      className="sidebar xomni-sidebar-panel flex flex-col w-full h-full bg-[#202124] overflow-hidden"
       aria-label="Xomni Agent Sidebar"
       style={{ padding: 0 }}
     >

@@ -13,6 +13,7 @@ import SocialChannelSidebar from './SocialChannelSidebar'
 import ComposerAutocompletePopover, { AutocompleteItem } from './ComposerAutocompletePopover'
 import { SidebarPanelIcon } from '../SidebarPanelIcon'
 import type { XomniModeKey } from './workspace-nav'
+import { emitXomniSync, subscribeXomniSync } from './xomni-sync'
 
 interface AgentChatPanelProps {
   projectName: string
@@ -916,6 +917,13 @@ export default function AgentChatPanel({
       setFailure(null)
       setNotice(null)
       setMessages((prev) => [...prev, tempMsg])
+      emitXomniSync({
+        projectId,
+        channelId: activeChannelId,
+        sourceId: socialSource?.id,
+        type: 'user-message',
+        payload: tempMsg
+      })
       stickRef.current = true
       scrollToBottom(true)
 
@@ -979,6 +987,7 @@ export default function AgentChatPanel({
       if (event.projectId !== projectId) return
       if (runIdRef.current && event.runId !== runIdRef.current) return
       if (completedRef.current.has(event.runId)) return
+      setStreaming(true)
       setStreamText((previous) => previous + event.chunk)
     },
     [projectId]
@@ -1001,18 +1010,27 @@ export default function AgentChatPanel({
       setStreamText('')
       setFailure(null)
       if (event.content.trim()) {
-        setMessages((previous) => [
-          ...previous,
-          {
-            id: `done-${Date.now()}`,
-            role: 'assistant',
-            authorName: 'Cosmic',
-            content: event.content,
-            atIso: new Date().toISOString(),
-            sources: event.sources,
-            ...(event.stopped ? { stopped: true } : {})
-          }
-        ])
+        setMessages((previous) => {
+          const isDup = previous.some(
+            (p) =>
+              p.role === 'assistant' &&
+              p.content.trim() === event.content.trim() &&
+              Math.abs(Date.now() - (p.id.startsWith('done-') ? Number(p.id.replace('done-', '')) : 0)) < 4000
+          )
+          if (isDup) return previous
+          return [
+            ...previous,
+            {
+              id: `done-${Date.now()}`,
+              role: 'assistant',
+              authorName: 'Cosmic',
+              content: event.content,
+              atIso: new Date().toISOString(),
+              sources: event.sources,
+              ...(event.stopped ? { stopped: true } : {})
+            }
+          ]
+        })
       } else if (event.stopped) {
         setNotice('Stopped before an answer was written.')
       }
@@ -1056,6 +1074,34 @@ export default function AgentChatPanel({
     return () => offs.forEach((off) => off())
   }, [onChunk, onDone, onError])
 
+  // ---- real-time xomni panel synchronization ----------------------------
+  useEffect(() => {
+    const unsub = subscribeXomniSync((event) => {
+      if (event.projectId !== projectId) return
+      if (event.type === 'user-message' && event.payload) {
+        const msg = event.payload as DisplayChatMessage
+        setMessages((prev) => {
+          const exists = prev.some(
+            (m) =>
+              m.id === msg.id ||
+              (m.content.trim() === msg.content.trim() &&
+                m.role === 'user' &&
+                Math.abs(new Date(m.atIso).getTime() - new Date(msg.atIso).getTime()) < 4000)
+          )
+          if (exists) return prev
+          return [...prev, msg]
+        })
+        stickRef.current = true
+        scrollToBottom(true)
+      } else if (event.type === 'clear-chat') {
+        setMessages([])
+        setStreamText('')
+        setFailure(null)
+      }
+    })
+    return () => unsub()
+  }, [projectId, scrollToBottom])
+
   // ---- scrolling --------------------------------------------------------
   useEffect(() => {
     if (!stickRef.current) return
@@ -1066,7 +1112,9 @@ export default function AgentChatPanel({
     const element = composerRef.current
     if (!element) return
     element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, MAX_COMPOSER_HEIGHT)}px`
+    const newHeight = Math.min(element.scrollHeight, MAX_COMPOSER_HEIGHT)
+    element.style.height = `${newHeight}px`
+    element.style.overflowY = element.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden'
   }, [draft])
 
   useEffect(() => {
@@ -1092,16 +1140,21 @@ export default function AgentChatPanel({
       setStopping(false)
       setStreaming(true)
       stickRef.current = true
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: `user-${Date.now()}`,
-          role: 'user',
-          authorName: 'You',
-          content: text,
-          atIso: new Date().toISOString()
-        }
-      ])
+      const userMsg: DisplayChatMessage = {
+        id: `user-${Date.now()}`,
+        role: 'user',
+        authorName: 'You',
+        content: text,
+        atIso: new Date().toISOString()
+      }
+      setMessages((previous) => [...previous, userMsg])
+      emitXomniSync({
+        projectId,
+        channelId: activeChannelId ?? undefined,
+        sourceId: socialSource?.id,
+        type: 'user-message',
+        payload: userMsg
+      })
       try {
         const payload: DashboardProjectChatPayload = {
           projectId,
@@ -1249,6 +1302,12 @@ export default function AgentChatPanel({
       setNotice(null)
       setStreamText('')
       stickRef.current = true
+      emitXomniSync({
+        projectId,
+        channelId: activeChannelId ?? undefined,
+        sourceId: socialSource?.id,
+        type: 'clear-chat'
+      })
     } catch {
       setFailure({
         message: 'Could not clear this conversation. Try again in a moment.',

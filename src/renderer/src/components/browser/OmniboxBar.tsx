@@ -271,6 +271,46 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
         >
           +
         </button>
+
+        {/* Draggable spacer pushing window controls to the right */}
+        <div className="cosmic-tab-strip-spacer" aria-hidden />
+
+        {/* Chrome-Style Window Controls (Minimize, Maximize, Close) */}
+        <div className="cosmic-window-controls" role="group" aria-label="Window controls">
+          <button
+            type="button"
+            className="cosmic-win-btn cosmic-win-minimize"
+            onClick={() => window.api?.windowControls?.minimize?.()}
+            title="Minimize"
+            aria-label="Minimize window"
+          >
+            <svg width="10" height="1" viewBox="0 0 10 1">
+              <rect width="10" height="1" fill="currentColor" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="cosmic-win-btn cosmic-win-maximize"
+            onClick={() => window.api?.windowControls?.maximize?.()}
+            title="Maximize"
+            aria-label="Maximize window"
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor">
+              <rect x="0.5" y="0.5" width="9" height="9" strokeWidth="1" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="cosmic-win-btn cosmic-win-close"
+            onClick={() => window.api?.windowControls?.close?.()}
+            title="Close"
+            aria-label="Close window"
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10">
+              <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Row 2: Omnibox Navigation Row (Back/Forward/Reload + URL Bar + Actions + Profile Avatar) */}

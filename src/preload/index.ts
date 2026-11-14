@@ -535,6 +535,12 @@ const api: IpcApi = {
     getSummary: () => ipcRenderer.invoke(IpcChannels.StorageGetSummary),
     clean: (payload: import('../shared/ipc-contract').CleanStoragePayload) =>
       ipcRenderer.invoke(IpcChannels.StorageClean, payload)
+  },
+  windowControls: {
+    minimize: () => ipcRenderer.invoke(IpcChannels.WindowMinimize),
+    maximize: () => ipcRenderer.invoke(IpcChannels.WindowMaximize),
+    close: () => ipcRenderer.invoke(IpcChannels.WindowClose),
+    isMaximized: () => ipcRenderer.invoke(IpcChannels.WindowIsMaximized)
   }
 }
 
