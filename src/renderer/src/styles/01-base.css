@@ -256,6 +256,7 @@ select:focus {
   min-width: 0;
   height: 100%;
   display: flex;
+  background: #202124;
   overflow: hidden;
   transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: width;
@@ -350,8 +351,8 @@ body.is-resizing-sidebar webview {
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border-right: 1px solid var(--border);
-  background: color-mix(in srgb, var(--sidebar-tint) 92%, var(--accent) 8%);
+  border-right: 1px solid #3c4043;
+  background: #202124;
   overflow: auto;
   transition:
     background 0.25s ease,

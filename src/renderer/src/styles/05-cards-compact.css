@@ -847,6 +847,7 @@ body.is-resizing-nav { cursor: col-resize; user-select: none; }
 .chat-composer textarea {
   flex: 1;
   min-width: 0;
+  height: 40px;
   min-height: 40px;
   max-height: 120px;
   resize: none;
@@ -858,8 +859,14 @@ body.is-resizing-nav { cursor: col-resize; user-select: none; }
   color: #ECEEF3;
   font-size: 13px;
   line-height: 1.45;
+  box-sizing: border-box;
 }
-.chat-composer textarea::placeholder { color: var(--text-faint); }
+.chat-composer textarea::placeholder {
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
 .chat-composer textarea:focus {
   outline: none;
   border-color: #5f6368;

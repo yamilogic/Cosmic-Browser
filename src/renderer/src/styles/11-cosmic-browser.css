@@ -263,6 +263,7 @@ svg {
   cursor: pointer;
   transition: all 0.15s ease;
   flex-shrink: 0;
+  -webkit-app-region: no-drag;
 }
 .cosmic-tab-new:hover {
   background: #1B1F2C;
@@ -445,11 +446,21 @@ svg {
   background: #292a2d;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+  overflow: visible;
+  position: relative;
+  z-index: 40;
+}
+
+.cosmic-bookmarks-scroll {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.cosmic-bookmarks-bar::-webkit-scrollbar {
+.cosmic-bookmarks-scroll::-webkit-scrollbar {
   display: none;
 }
 
@@ -1165,6 +1176,18 @@ svg {
   height: 24px;
 }
 
+.xomni-sidebar-panel .chat-composer textarea {
+  height: 40px;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+.xomni-sidebar-panel .chat-composer textarea::placeholder {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
 
 /* ==========================================================================
    Bookmarks Bar Look Switcher & Chromium 3-Colon (⋮) Menu Styling
@@ -1220,7 +1243,7 @@ svg {
   border-radius: 8px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.6);
   padding: 4px;
-  z-index: 1000;
+  z-index: 10000;
   display: flex;
   flex-direction: column;
   gap: 2px;

@@ -144,17 +144,38 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
       if (!trimmed) return
 
       let targetUrl = trimmed
-      const isUrl =
-        /^https?:\/\//i.test(trimmed) ||
-        /^localhost(:[0-9]+)?/i.test(trimmed) ||
-        /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+/i.test(trimmed)
+      const lower = trimmed.toLowerCase()
+      const internalKeywords = [
+        'dashboard',
+        'xomni',
+        'agent',
+        'ai',
+        'slack',
+        'teams',
+        'whatsapp',
+        'settings',
+        'newtab',
+        'profiles',
+        'observability'
+      ]
 
-      if (isUrl) {
-        if (!/^https?:\/\//i.test(trimmed)) {
-          targetUrl = `https://${trimmed}`
-        }
+      if (trimmed.startsWith('cosmic://')) {
+        targetUrl = trimmed
+      } else if (internalKeywords.includes(lower)) {
+        targetUrl = `cosmic://${lower}`
       } else {
-        targetUrl = `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`
+        const isUrl =
+          /^https?:\/\//i.test(trimmed) ||
+          /^localhost(:[0-9]+)?/i.test(trimmed) ||
+          /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+/i.test(trimmed)
+
+        if (isUrl) {
+          if (!/^https?:\/\//i.test(trimmed)) {
+            targetUrl = `https://${trimmed}`
+          }
+        } else {
+          targetUrl = `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`
+        }
       }
 
       onNavigate(targetUrl)
@@ -512,18 +533,20 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           </div>
         )}
         <div className="cosmic-bookmarks-divider" />
-        {DEFAULT_BOOKMARKS.map((bm) => (
-          <button
-            key={bm.name}
-            type="button"
-            onClick={() => onNavigate(bm.url)}
-            className="cosmic-bookmark-item"
-            title={`Open ${bm.name} (${bm.url})`}
-          >
-            <span>{bm.icon}</span>
-            <span>{bm.name}</span>
-          </button>
-        ))}
+        <div className="cosmic-bookmarks-scroll">
+          {DEFAULT_BOOKMARKS.map((bm) => (
+            <button
+              key={bm.name}
+              type="button"
+              onClick={() => onNavigate(bm.url)}
+              className="cosmic-bookmark-item"
+              title={`Open ${bm.name} (${bm.url})`}
+            >
+              <span>{bm.icon}</span>
+              <span>{bm.name}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </header>
   )

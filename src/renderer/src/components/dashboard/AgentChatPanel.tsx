@@ -1111,8 +1111,13 @@ export default function AgentChatPanel({
   useEffect(() => {
     const element = composerRef.current
     if (!element) return
+    if (!draft.trim()) {
+      element.style.height = '40px'
+      element.style.overflowY = 'hidden'
+      return
+    }
     element.style.height = 'auto'
-    const newHeight = Math.min(element.scrollHeight, MAX_COMPOSER_HEIGHT)
+    const newHeight = Math.min(Math.max(element.scrollHeight, 40), MAX_COMPOSER_HEIGHT)
     element.style.height = `${newHeight}px`
     element.style.overflowY = element.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden'
   }, [draft])

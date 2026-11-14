@@ -202,4 +202,117 @@ describe('ProfileSidebar & Bookmarks Bar Look Switcher', () => {
     const quickNav = container.querySelector('.cosmic-quick-nav-buttons')
     expect(quickNav).toBeNull()
   })
+
+  it('renders ProfileSidebar in Ancient look cleanly without crashing', () => {
+    const { container } = render(
+      <ProfileSidebar
+        {...defaultProps}
+        sidebarLook="ancient"
+      />
+    )
+
+    const sidebar = container.querySelector('.sidebar')
+    expect(sidebar).not.toBeNull()
+  })
+
+  it('renders bookmarks inside .cosmic-bookmarks-scroll container', () => {
+    const { container } = render(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+      />
+    )
+
+    const scrollContainer = container.querySelector('.cosmic-bookmarks-bar .cosmic-bookmarks-scroll')
+    expect(scrollContainer).not.toBeNull()
+
+    const bookmarkItems = scrollContainer?.querySelectorAll('.cosmic-bookmark-item')
+    expect(bookmarkItems?.length).toBeGreaterThan(0)
+  })
+
+  it('invokes onNewTab when clicking the + new tab button', () => {
+    const onNewTab = vi.fn()
+    const { container } = render(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        onNewTab={onNewTab}
+      />
+    )
+
+    const newTabBtn = container.querySelector('.cosmic-tab-new')
+    expect(newTabBtn).not.toBeNull()
+
+    fireEvent.click(newTabBtn!)
+    expect(onNewTab).toHaveBeenCalledTimes(1)
+  })
+
+  it('synchronizes omnibox input with real-time currentUrl', () => {
+    const { container, rerender } = render(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        currentUrl="https://app.slack.com/client/T12345"
+      />
+    )
+
+    const input = container.querySelector('.cosmic-omnibox-input') as HTMLInputElement
+    expect(input.value).toBe('https://app.slack.com/client/T12345')
+
+    rerender(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        currentUrl="cosmic://xomni/Ashutosh-testing"
+      />
+    )
+    expect(input.value).toBe('cosmic://xomni/Ashutosh-testing')
+  })
+
+  it('routes internal keywords (slack, xomni, dashboard) to cosmic:// URLs on enter', () => {
+    const onNavigate = vi.fn()
+    const { container } = render(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        onNavigate={onNavigate}
+      />
+    )
+
+    const input = container.querySelector('.cosmic-omnibox-input') as HTMLInputElement
+    expect(input).not.toBeNull()
+
+    // Test typing 'slack'
+    fireEvent.change(input, { target: { value: 'slack' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onNavigate).toHaveBeenCalledWith('cosmic://slack')
+
+    // Test typing 'xomni'
+    fireEvent.change(input, { target: { value: 'xomni' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onNavigate).toHaveBeenCalledWith('cosmic://xomni')
+
+    // Test typing 'dashboard'
+    fireEvent.change(input, { target: { value: 'dashboard' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onNavigate).toHaveBeenCalledWith('cosmic://dashboard')
+  })
+
+  it('can select Ancient look from bookmarks look switcher dropdown', () => {
+    const onSelectLook = vi.fn()
+    const { container } = render(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        showLookSwitcher={true}
+        sidebarLook="basic"
+        onSelectLook={onSelectLook}
+      />
+    )
+
+    const triggerBtn = container.querySelector('.cosmic-look-dropdown-btn')
+    fireEvent.click(triggerBtn!)
+
+    const items = container.querySelectorAll('.cosmic-look-dropdown-item')
+    // Ancient is index 3
+    const ancientItem = Array.from(items).find((it) => it.textContent?.includes('Ancient'))
+    expect(ancientItem).not.toBeUndefined()
+
+    fireEvent.click(ancientItem!)
+    expect(onSelectLook).toHaveBeenCalledWith('ancient')
+  })
 })

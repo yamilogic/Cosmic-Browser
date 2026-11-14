@@ -435,6 +435,7 @@ function App(): React.JSX.Element {
   const isCosmicActive = settings.sidebarLook === 'new-cosmic'
   const isMinimalActive = settings.sidebarLook === 'minimal'
   const isBasicActive = settings.sidebarLook === 'basic'
+  const isAncientActive = settings.sidebarLook === 'ancient'
   const isCosmicOrMinimal = isCosmicActive || isMinimalActive || isBasicActive
   const showCosmicCard = Boolean(isCosmicOrMinimal && cosmicSelectedCardId && !browserAuthBusy)
   const dashboardOpen = useDashboardStore((s) => s.dashboardOpen)
@@ -709,13 +710,11 @@ function App(): React.JSX.Element {
 
   const handleOmniboxNavigate = useCallback(
     (url: string) => {
-      setBrowserUrl(url)
-      setTopbarMode('browser')
-      setShowCompanyObservability(false)
-      setActiveHub(null)
-
       if (!url) {
         setIsNewTab(true)
+        setTopbarMode('browser')
+        setShowCompanyObservability(false)
+        setActiveHub(null)
         setTabs((prev) =>
           prev.map((t) => (t.id === activeTabId ? { ...t, url: '', title: 'New Tab' } : t))
         )
@@ -724,6 +723,86 @@ function App(): React.JSX.Element {
         return
       }
 
+      if (url.startsWith('cosmic://')) {
+        const path = url.replace('cosmic://', '').toLowerCase()
+        if (path.startsWith('dashboard')) {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(false)
+          void window.api?.profiles?.clearCardSlackEmbed?.()
+          if (activeCardProject) {
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'dashboard')
+          } else {
+            useDashboardStore.getState().openDashboard()
+          }
+          return
+        }
+        if (path.startsWith('xomni') || path.startsWith('agent') || path.startsWith('ai')) {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          void window.api?.profiles?.setEmbedVisible?.(false)
+          void window.api?.profiles?.clearCardSlackEmbed?.()
+          if (activeCardProject) {
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
+          }
+          return
+        }
+        if (path.startsWith('slack')) {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          if (activeCardProject) {
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'slack')
+          }
+          return
+        }
+        if (path.startsWith('teams')) {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          if (activeCardProject) {
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'teams')
+          }
+          return
+        }
+        if (path.startsWith('whatsapp')) {
+          setTopbarMode('card')
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          if (activeCardProject) {
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'whatsapp')
+          }
+          return
+        }
+        if (path.startsWith('settings')) {
+          setUnifiedSettingsOpen(true)
+          return
+        }
+        if (path.startsWith('observability')) {
+          setShowCompanyObservability(true)
+          return
+        }
+        if (path.startsWith('profiles') || path.startsWith('accounts')) {
+          setAccountsModalOpen(true)
+          return
+        }
+        if (path.startsWith('newtab')) {
+          handleNewTab()
+          return
+        }
+      }
+
+      setBrowserUrl(url)
+      setTopbarMode('browser')
+      setShowCompanyObservability(false)
+      setActiveHub(null)
       setIsNewTab(false)
       const domain = url.replace(/^https?:\/\//i, '').split('/')[0] || 'Browser'
       setTabs((prev) =>
@@ -738,8 +817,56 @@ function App(): React.JSX.Element {
       useProfileStore.setState({ activeProfileId: targetProfileId, activeAppId: null })
       setStatusLine(`Browsing ${url}`)
     },
-    [activeProfileId, profiles, activeTabId]
+    [activeProfileId, profiles, activeTabId, activeCardProject, handleNewTab]
   )
+
+  const activeViewUrl = useMemo(() => {
+    if (topbarMode === 'browser') {
+      const activeTab = tabs.find((t) => t.id === activeTabId)
+      return isNewTab || !activeTab?.url ? 'cosmic://newtab' : activeTab.url
+    }
+    if (isNewTab) return 'cosmic://newtab'
+    if (showCompanyObservability) return 'cosmic://observability'
+    if (activeHub) return `cosmic://hub/${encodeURIComponent(activeHub.name || activeHub.id)}`
+    if (topbarMode === 'card' && activeCardProject) {
+      const pName = encodeURIComponent(activeCardProject.name || activeCardProject.teamName || 'project')
+      if (basicActiveTab === 'ai' || basicActiveTab === 'xomni') {
+        return `cosmic://xomni/${pName}`
+      }
+      if (basicActiveTab === 'slack') {
+        const slackSource = activeCardProject.sources?.find((s) => s.platform === 'slack')
+        const wsId = slackSource?.workspaceId || activeProfile?.apps.slack.pinnedWorkspaces[0]?.teamId
+        return wsId ? `https://app.slack.com/client/${wsId}` : 'https://app.slack.com/client'
+      }
+      if (basicActiveTab === 'teams' || basicActiveTab === 'c:teams') {
+        return 'https://teams.microsoft.com/v2/'
+      }
+      if (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp') {
+        return 'https://web.whatsapp.com/'
+      }
+      if (basicActiveTab === 'settings') {
+        return `cosmic://settings/${pName}`
+      }
+      if (basicActiveTab?.startsWith('c:link:')) {
+        const linkId = basicActiveTab.replace('c:link:', '')
+        const link = (activeProfile?.customLinks ?? []).find((l) => l.id === linkId)
+        return link?.url || 'https://google.com'
+      }
+      return `cosmic://dashboard/${pName}`
+    }
+    return browserUrl || 'https://google.com'
+  }, [
+    topbarMode,
+    tabs,
+    activeTabId,
+    isNewTab,
+    showCompanyObservability,
+    activeHub,
+    activeCardProject,
+    basicActiveTab,
+    activeProfile,
+    browserUrl
+  ])
 
   const showEmbed = Boolean(
     adminAuthenticated &&
@@ -1191,7 +1318,7 @@ function App(): React.JSX.Element {
       <div className="app-shell flex flex-col w-screen h-screen overflow-hidden bg-[#0a0b0e]">
         {/* Chrome Top Chrome: Omnibox & Bookmarks & Card Tabs Strip */}
         <OmniboxBar
-          currentUrl={browserUrl}
+          currentUrl={activeViewUrl}
           activeCompany={activeCompany}
           companies={companies}
           activeProfile={activeProfile}
