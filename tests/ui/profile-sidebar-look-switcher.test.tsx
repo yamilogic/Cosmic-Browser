@@ -2,8 +2,9 @@
 import { render, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { ProfileSidebar } from '../../src/renderer/src/components/ProfileSidebar'
+import { OmniboxBar } from '../../src/renderer/src/components/browser/OmniboxBar'
 
-describe('ProfileSidebar Look Switcher Button Arrangement', () => {
+describe('ProfileSidebar & Bookmarks Bar Look Switcher', () => {
   const defaultProps = {
     profiles: [],
     activeProfileId: null,
@@ -35,7 +36,26 @@ describe('ProfileSidebar Look Switcher Button Arrangement', () => {
     showLookSwitcher: true
   }
 
-  it('renders look buttons in the order: Basic, Minimal, Cosmic, Ancient', () => {
+  const defaultOmniboxProps = {
+    currentUrl: 'https://example.com',
+    activeCompany: { id: 'c1', name: 'Acme', createdAt: '', updatedAt: '' },
+    companies: [],
+    activeProfile: null,
+    profiles: [],
+    onNavigate: vi.fn(),
+    onGoBack: vi.fn(),
+    onGoForward: vi.fn(),
+    onReload: vi.fn(),
+    onSelectCompany: vi.fn(),
+    onCreateCompany: vi.fn(async () => {}),
+    onSelectProfile: vi.fn(),
+    onToggleRightSidebar: vi.fn(),
+    onToggleFullScreen: vi.fn(),
+    onOpenObservability: vi.fn(),
+    onToggleSidebar: vi.fn()
+  }
+
+  it('confirms 4-pill look switcher is cleanly removed from ProfileSidebar', () => {
     const onLookChange = vi.fn()
     const { container } = render(
       <ProfileSidebar
@@ -46,56 +66,58 @@ describe('ProfileSidebar Look Switcher Button Arrangement', () => {
     )
 
     const switcher = container.querySelector('.sidebar-looks-switcher')
-    expect(switcher).not.toBeNull()
-
-    const buttons = switcher?.querySelectorAll('button')
-    expect(buttons?.length).toBe(4)
-
-    // Button 0: Basic
-    expect(buttons?.[0]?.textContent?.trim()).toBe('Basic')
-    expect(buttons?.[0]?.getAttribute('title')).toBe('Basic')
-
-    // Button 1: Minimal
-    expect(buttons?.[1]?.textContent?.trim()).toBe('Minimal')
-    expect(buttons?.[1]?.getAttribute('title')).toBe('Minimal')
-
-    // Button 2: Cosmic
-    expect(buttons?.[2]?.textContent?.trim()).toBe('Cosmic')
-    expect(buttons?.[2]?.getAttribute('title')).toBe('Cosmic')
-
-    // Button 3: Ancient
-    expect(buttons?.[3]?.textContent?.trim()).toBe('Ancient')
-    expect(buttons?.[3]?.getAttribute('title')).toBe('Ancient')
+    expect(switcher).toBeNull()
   })
 
-  it('invokes onLookChange with the correct look identifier on button click', () => {
-    const onLookChange = vi.fn()
+  it('renders look dropdown in Bookmarks Bar and invokes onSelectLook on click', () => {
+    const onSelectLook = vi.fn()
     const { container } = render(
-      <ProfileSidebar
-        {...defaultProps}
-        sidebarLook="ancient"
-        onLookChange={onLookChange}
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        showLookSwitcher={true}
+        sidebarLook="new-cosmic"
+        onSelectLook={onSelectLook}
       />
     )
 
-    const buttons = container.querySelectorAll('.sidebar-looks-switcher button')
-    expect(buttons.length).toBe(4)
+    const dropdownContainer = container.querySelector('.cosmic-look-dropdown-container')
+    expect(dropdownContainer).not.toBeNull()
 
-    // Click Basic
-    fireEvent.click(buttons[0])
-    expect(onLookChange).toHaveBeenCalledWith('basic')
+    const triggerBtn = dropdownContainer?.querySelector('.cosmic-look-dropdown-btn')
+    expect(triggerBtn?.textContent).toContain('Cosmic')
 
-    // Click Minimal
-    fireEvent.click(buttons[1])
-    expect(onLookChange).toHaveBeenCalledWith('minimal')
+    // Click trigger to open menu
+    fireEvent.click(triggerBtn!)
 
-    // Click Cosmic
-    fireEvent.click(buttons[2])
-    expect(onLookChange).toHaveBeenCalledWith('new-cosmic')
+    const menu = container.querySelector('.cosmic-look-dropdown-menu')
+    expect(menu).not.toBeNull()
 
-    // Click Ancient
-    fireEvent.click(buttons[3])
-    expect(onLookChange).toHaveBeenCalledWith('ancient')
+    const items = menu?.querySelectorAll('.cosmic-look-dropdown-item')
+    expect(items?.length).toBe(4)
+
+    expect(items?.[0]?.textContent).toContain('Basic')
+    expect(items?.[1]?.textContent).toContain('Minimal')
+    expect(items?.[2]?.textContent).toContain('Cosmic')
+    expect(items?.[3]?.textContent).toContain('Ancient')
+
+    // Select Basic
+    fireEvent.click(items![0])
+    expect(onSelectLook).toHaveBeenCalledWith('basic')
+  })
+
+  it('hides look dropdown in Bookmarks Bar when showLookSwitcher is false', () => {
+    const onSelectLook = vi.fn()
+    const { container } = render(
+      <OmniboxBar
+        {...defaultOmniboxProps}
+        showLookSwitcher={false}
+        sidebarLook="new-cosmic"
+        onSelectLook={onSelectLook}
+      />
+    )
+
+    const dropdownContainer = container.querySelector('.cosmic-look-dropdown-container')
+    expect(dropdownContainer).toBeNull()
   })
 
   it('renders Google email input when showGoogleEmailInputInSidebar is true in Minimal look', () => {

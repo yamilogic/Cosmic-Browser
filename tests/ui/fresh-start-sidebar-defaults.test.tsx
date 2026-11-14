@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ProfileSidebar } from '../../src/renderer/src/components/ProfileSidebar'
+import { OmniboxBar } from '../../src/renderer/src/components/browser/OmniboxBar'
+import { ChromiumColonMenu } from '../../src/renderer/src/components/browser/ChromiumColonMenu'
 import { DEFAULT_APP_SETTINGS } from '../../src/shared/ipc-contract'
 import type { Profile } from '../../src/shared/types'
 
@@ -108,19 +110,31 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
     expect(screen.queryByRole('button', { name: 'Ancient' })).toBeNull()
   })
 
-  it('renders the 4 look switcher buttons when explicitly enabled in settings', () => {
-    render(
-      <ProfileSidebar
-        {...defaultProps}
+  it('renders the look switcher dropdown in OmniboxBar when explicitly enabled in settings', () => {
+    const { container } = render(
+      <OmniboxBar
+        currentUrl=""
+        activeCompany={null}
+        companies={[]}
+        activeProfile={null}
+        profiles={[]}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn(async () => {})}
+        onSelectProfile={vi.fn()}
+        onToggleRightSidebar={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+        onToggleSidebar={vi.fn()}
         showLookSwitcher={true}
+        onSelectLook={vi.fn()}
       />
     )
 
-    expect(screen.getByRole('group', { name: /Sidebar Appearance Look/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Basic' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Minimal' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Cosmic' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Ancient' })).toBeTruthy()
+    expect(container.querySelector('.cosmic-look-dropdown-container')).toBeTruthy()
   })
 
   it('hides Recent section on fresh start when recentWorkspaces is empty even if profiles have workspaces', () => {
@@ -179,48 +193,64 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
     expect(screen.queryByRole('button', { name: /Continue with Google/i })).toBeNull()
   })
 
-  it('shows only Settings button at the bottom by default and hides the other 5 buttons', () => {
-    render(
+  it('confirms bottom action container is removed from ProfileSidebar for clean layout', () => {
+    const { container } = render(
       <ProfileSidebar
         {...defaultProps}
       />
     )
 
-    // Permanent Settings button is present
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
-
-    // The other 5 buttons are hidden
-    expect(screen.queryByRole('button', { name: 'Add Website' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'New Profile' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Observer' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Profiles' })).toBeNull()
+    expect(container.querySelector('.nav-action-compact-container')).toBeNull()
+    expect(container.querySelector('.sidebar-brand')).toBeNull()
   })
 
-  it('shows extra bottom buttons when explicitly configured in sidebarButtons', () => {
+  it('shows permanent Settings in ChromiumColonMenu by default and hides quick actions when toggled off', () => {
+    const onOpenSettings = vi.fn()
     render(
-      <ProfileSidebar
-        {...defaultProps}
+      <ChromiumColonMenu
+        onOpenSettings={onOpenSettings}
+        sidebarButtons={DEFAULT_APP_SETTINGS.sidebarButtons}
+      />
+    )
+
+    // Open colon menu
+    fireEvent.click(screen.getByRole('button', { name: 'Browser menu' }))
+
+    // Permanent Settings button is present
+    const settingsBtn = screen.getByRole('button', { name: /Settings/i })
+    expect(settingsBtn).toBeTruthy()
+    fireEvent.click(settingsBtn)
+    expect(onOpenSettings).toHaveBeenCalled()
+
+    // The other buttons are hidden by default
+    expect(screen.queryByRole('button', { name: /Add Website/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /New Project Card/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Observer View/i })).toBeNull()
+  })
+
+  it('shows quick actions in ChromiumColonMenu when explicitly configured in sidebarButtons', () => {
+    render(
+      <ChromiumColonMenu
+        onAddPlatform={vi.fn()}
         onNewProject={vi.fn()}
-        onNewProfile={vi.fn()}
         onObserver={vi.fn()}
-        onOpenProfilesHub={vi.fn()}
+        onOpenSettings={vi.fn()}
         sidebarButtons={{
           addWebsite: true,
           newProject: true,
           newProfile: false,
-          observer: false,
+          observer: true,
           profilesHub: true
         }}
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Add Website' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New Project' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Profiles' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
+    // Open colon menu
+    fireEvent.click(screen.getByRole('button', { name: 'Browser menu' }))
 
-    expect(screen.queryByRole('button', { name: 'New Profile' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Observer' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Add Website/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /New Project Card/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Observer View/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Settings/i })).toBeTruthy()
   })
 })

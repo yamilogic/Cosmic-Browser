@@ -77,6 +77,8 @@ export type ProfileScope = 'global' | 'individual' | 'both' | 'observer'
 
 export interface Profile {
   id: string
+  /** Root multi-organization company ID this profile belongs to */
+  companyId?: string
   displayName: string
   /** Optional friendly label; UI prefers this over displayName (email). */
   customName?: string
@@ -159,6 +161,7 @@ export interface SlackMessageSummary {
 
 export interface CreateProfileInput {
   displayName: string
+  companyId?: string
 }
 
 export interface ProfileIdPayload {

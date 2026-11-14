@@ -458,8 +458,16 @@ function App(): React.JSX.Element {
   const basicActiveTab = useDashboardStore((s) => s.basicActiveTab)
   const activeCardProject = useMemo(() => {
     if (!snapshot || !cosmicSelectedCardId) return null
-    return (snapshot.projects.find((p) => p.project.id === cosmicSelectedCardId)?.project ?? null) as DashboardProject | null
-  }, [snapshot, cosmicSelectedCardId])
+    const found = (snapshot.projects.find((p) => p.project.id === cosmicSelectedCardId)?.project ?? null) as DashboardProject | null
+    if (!found) return null
+    if (activeCompany) {
+      const firstCompanyId = companies[0]?.id
+      if (found.companyId ? found.companyId !== activeCompany.id : activeCompany.id !== firstCompanyId) {
+        return null
+      }
+    }
+    return found
+  }, [snapshot, cosmicSelectedCardId, activeCompany, companies])
 
   const projectCardTabs = useMemo<ProjectCardTabItem[]>(() => {
     if (!activeCardProject) return []
@@ -598,10 +606,25 @@ function App(): React.JSX.Element {
   // Keep embed mounted for WhatsApp QR even while status is signing-in / not yet linked.
   // Hide native WebContentsViews while HTML overlays (settings / cmdk / onboarding / modals) are open
   // — otherwise they paint above the renderer and block the modal.
+  const companyProfiles = useMemo(() => {
+    if (!activeCompany) return profiles
+    const firstCompanyId = companies[0]?.id
+    return profiles.filter((p) => {
+      if (p.companyId) return p.companyId === activeCompany.id
+      return activeCompany.id === firstCompanyId
+    })
+  }, [profiles, activeCompany, companies])
+
   const projectsList: DashboardProject[] = useMemo(() => {
     if (!snapshot?.projects) return []
-    return snapshot.projects.map((p) => ((p as any).project ?? p) as DashboardProject)
-  }, [snapshot])
+    const all = snapshot.projects.map((p) => ((p as any).project ?? p) as DashboardProject)
+    if (!activeCompany) return all
+    const firstCompanyId = companies[0]?.id
+    return all.filter((p) => {
+      if (p.companyId) return p.companyId === activeCompany.id
+      return activeCompany.id === firstCompanyId
+    })
+  }, [snapshot, activeCompany, companies])
 
   const activePartitionKey = useMemo(() => {
     if (cosmicSelectedCardId) return `persist:card-${cosmicSelectedCardId}`
@@ -966,7 +989,7 @@ function App(): React.JSX.Element {
       setLocalAuthPhase('google')
       setStatusLine('Opening Chrome for Google authentication…')
       try {
-        const profile = await createProfile(hint)
+        const profile = await createProfile(hint, activeCompany?.id)
         const targetProfileId = profile.id
         const finalDisplayName = displayName.trim() || hint
         await window.api.profiles.setCustomName(profile.id, finalDisplayName)
@@ -1172,7 +1195,7 @@ function App(): React.JSX.Element {
           activeCompany={activeCompany}
           companies={companies}
           activeProfile={activeProfile}
-          profiles={profiles}
+          profiles={companyProfiles}
           tabs={tabs}
           activeTabId={activeTabId}
           activeProjectName={activeCardProject?.name || activeCardProject?.teamName || null}
@@ -1231,6 +1254,19 @@ function App(): React.JSX.Element {
           }}
           onOpenAddProfile={() => setNewProfileModalOpen(true)}
           onOpenSettings={() => setUnifiedSettingsOpen(true)}
+          sidebarLook={settings.sidebarLook ?? 'basic'}
+          showLookSwitcher={settings.showLookSwitcher ?? false}
+          onSelectLook={(lk) => {
+            void window.api.app.setSettings({ sidebarLook: lk }).then(setSettings)
+          }}
+          sidebarButtons={settings.sidebarButtons}
+          onAddPlatform={() => setAddPlatformOpen(true)}
+          onNewProject={() => {
+            useDashboardStore.getState().openDashboard()
+            setNewProjectModalOpen(true)
+          }}
+          onObserver={() => setShowObserverView(true)}
+          onOpenProfilesHub={() => setAccountsModalOpen(true)}
         />
 
         <div className="app-body flex flex-1 w-full h-[calc(100vh-theme(spacing.10))] overflow-hidden relative">
@@ -1251,7 +1287,7 @@ function App(): React.JSX.Element {
               {sidebarPanelMode === 'projects' ? (
                 <ProfileSidebar
                   dashboardSlot={<DashboardRail />}
-                  profiles={profiles}
+                  profiles={companyProfiles}
                   activeProfileId={activeProfileId}
                   activeAppId={activeAppId}
                   selectedTeamId={selectedTeamId}
@@ -1494,7 +1530,7 @@ function App(): React.JSX.Element {
             {showCompanyObservability ? (
               <CompanyObservabilityView
                 company={activeCompany}
-                profiles={profiles}
+                profiles={companyProfiles}
                 projects={projectsList}
                 onClose={() => setShowCompanyObservability(false)}
                 onSelectProject={(pId) => {

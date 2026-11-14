@@ -396,7 +396,7 @@ export interface IpcApi {
   }
   profiles: {
     list: () => Promise<Profile[]>
-    create: (displayName: string) => Promise<Profile>
+    create: (displayName: string, companyId?: string) => Promise<Profile>
     delete: (profileId: string, deleteCards?: boolean) => Promise<void>
     deleteUnsignedDuplicates: () => Promise<Profile[]>
     clearStuckAuth: () => Promise<Profile[]>

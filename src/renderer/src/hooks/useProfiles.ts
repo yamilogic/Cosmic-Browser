@@ -20,7 +20,7 @@ interface ProfileState {
   syncingProfileId: string | null
   error: string | null
   loadProfiles: () => Promise<void>
-  createProfile: (displayName: string) => Promise<Profile>
+  createProfile: (displayName: string, companyId?: string) => Promise<Profile>
   deleteProfile: (profileId: string, deleteCards?: boolean) => Promise<void>
   deleteUnsignedDuplicates: () => Promise<void>
   clearStuckAuth: () => Promise<void>
@@ -128,10 +128,10 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     })
   },
 
-  createProfile: async (displayName: string) => {
+  createProfile: async (displayName: string, companyId?: string) => {
     set({ error: null })
     try {
-      const profile = await window.api.profiles.create(displayName)
+      const profile = await window.api.profiles.create(displayName, companyId)
       const existing = get().profiles.find((p) => p.id === profile.id)
       set({
         profiles: existing

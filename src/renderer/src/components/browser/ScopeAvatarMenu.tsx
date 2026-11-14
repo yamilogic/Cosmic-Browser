@@ -12,7 +12,12 @@ interface ScopeAvatarMenuProps {
   onSelectProfile: (profile: Profile) => void
   onOpenObservability?: () => void
   onOpenAddProfile?: () => void
+  onOpenProfilesHub?: () => void
   onOpenSettings?: () => void
+  sidebarButtons?: {
+    newProfile?: boolean
+    profilesHub?: boolean
+  }
 }
 
 const PROFILE_COLORS = ['#8B5CF6', '#10B981', '#3B82F6', '#F59E0B', '#EC4899', '#06B6D4', '#E11D48']
@@ -27,7 +32,9 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
   onSelectProfile,
   onOpenObservability,
   onOpenAddProfile,
-  onOpenSettings
+  onOpenProfilesHub,
+  onOpenSettings,
+  sidebarButtons = { newProfile: true, profilesHub: true }
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [showAddCompanyModal, setShowAddCompanyModal] = useState(false)
@@ -202,17 +209,19 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
 
           {/* Bottom Actions (Image 2 Parity) */}
           <div style={{ padding: '6px 12px 0 12px' }}>
-            <button
-              type="button"
-              className="cosmic-popover-item"
-              onClick={() => {
-                setIsOpen(false)
-                onOpenAddProfile?.()
-              }}
-            >
-              <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>👤+</span>
-              <span>Add Cosmic profile</span>
-            </button>
+            {sidebarButtons.newProfile !== false && onOpenAddProfile && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onOpenAddProfile?.()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>👤+</span>
+                <span>Add Cosmic profile</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -232,17 +241,20 @@ export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
               <span>Create new company</span>
             </button>
 
-            <button
-              type="button"
-              className="cosmic-popover-item"
-              onClick={() => {
-                setIsOpen(false)
-                onOpenSettings?.()
-              }}
-            >
-              <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>⚙️</span>
-              <span>Manage profiles</span>
-            </button>
+            {sidebarButtons.profilesHub !== false && (
+              <button
+                type="button"
+                className="cosmic-popover-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  if (onOpenProfilesHub) onOpenProfilesHub()
+                  else onOpenSettings?.()
+                }}
+              >
+                <span className="cosmic-icon-sm" style={{ display: 'inline-flex' }}>👥</span>
+                <span>Manage profiles</span>
+              </button>
+            )}
           </div>
         </div>
       )}

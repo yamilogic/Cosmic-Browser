@@ -69,7 +69,8 @@ const api: IpcApi = {
   },
   profiles: {
     list: () => ipcRenderer.invoke(IpcChannels.ProfileList),
-    create: (displayName: string) => ipcRenderer.invoke(IpcChannels.ProfileCreate, { displayName }),
+    create: (displayName: string, companyId?: string) =>
+      ipcRenderer.invoke(IpcChannels.ProfileCreate, { displayName, companyId }),
     delete: (profileId: string, deleteCards?: boolean) =>
       ipcRenderer.invoke(IpcChannels.ProfileDelete, { profileId, deleteCards }),
     deleteUnsignedDuplicates: () => ipcRenderer.invoke(IpcChannels.ProfileDeleteUnsignedDuplicates),

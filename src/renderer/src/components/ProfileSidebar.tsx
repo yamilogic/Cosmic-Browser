@@ -10,11 +10,8 @@ import {
   sanitizeWorkspaceName,
   sidebarAppLabel
 } from '../../../shared/types'
-import { modKey } from '../lib/shortcut-label'
 import { formatUnreadBadge, unreadKey } from '../lib/unread-badge'
-import appIcon from '../assets/app-icon.png'
 import { AppIcon } from './AppIcon'
-import { SidebarPanelIcon } from './SidebarPanelIcon'
 import { CosmicSidebarContent } from './dashboard/CosmicSidebarNav'
 import { BasicSidebarProjectTree } from './dashboard/BasicSidebarProjectTree'
 import { getBaseLayoutItems } from '../../../shared/base-app-presets'
@@ -335,7 +332,7 @@ export const ProfileSidebar = memo(function ProfileSidebar({
   recentWorkspaces,
   onAddGoogle,
   onCancelGoogle,
-  onToggleSidebar,
+  onToggleSidebar: _onToggleSidebar,
   onSelect,
   onSelectApp,
   onDelete,
@@ -348,34 +345,34 @@ export const ProfileSidebar = memo(function ProfileSidebar({
   onUnpin,
   onDismissError: _onDismissError,
   onPlatformSettings: _onPlatformSettings,
-  onAddPlatform,
+  onAddPlatform: _onAddPlatform,
   onNewProject,
-  onNewProfile,
-  onObserver,
-  onOpenAccountsSettings,
+  onNewProfile: _onNewProfile,
+  onObserver: _onObserver,
+  onOpenAccountsSettings: _onOpenAccountsSettings,
   onOpenProfilesHub,
   activeCustomLinkId,
   onSelectCustomLink,
   dashboardSlot,
   sidebarLook: propSidebarLook,
-  showLookSwitcher = false,
+  showLookSwitcher: _showLookSwitcher = false,
   showRecentSection = true,
   showGoogleEmailInputInSidebar = true,
-  showObserverViewHeader = false,
+  showObserverViewHeader: _showObserverViewHeader = false,
   baseAppLayout = 'standard',
   showSidebarItemActions = true,
   showSidebarProfileHideButton = false,
   showSidebarProfileNavButton,
   showSidebarDashboardNavButton,
   showCosmicProfileNavButtons = true,
-  sidebarButtons = {
+  sidebarButtons: _sidebarButtons = {
     addWebsite: false,
     newProject: false,
     newProfile: false,
     observer: false,
     profilesHub: false
   },
-  onLookChange,
+  onLookChange: _onLookChange,
   onToast
 }: ProfileSidebarProps): React.JSX.Element {
   const activeLook = propSidebarLook ?? 'basic'
@@ -390,9 +387,6 @@ export const ProfileSidebar = memo(function ProfileSidebar({
   const [renameValue, setRenameValue] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
 
-  const handleSetLook = (look: 'minimal' | 'ancient' | 'new-cosmic' | 'basic'): void => {
-    onLookChange?.(look)
-  }
   const presetToolLinks = useMemo(
     () => getBaseLayoutItems(baseAppLayout).filter((item) => item.type === 'link'),
     [baseAppLayout]
@@ -431,155 +425,7 @@ export const ProfileSidebar = memo(function ProfileSidebar({
   }
 
   return (
-    <aside className="sidebar" aria-label="Profiles">
-      <div className="sidebar-brand">
-        <div className="sidebar-brand-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img
-              src={appIcon}
-              alt=""
-              aria-hidden="true"
-              style={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '6px',
-                boxShadow: '0 0 10px rgba(139, 92, 246, 0.35)',
-                objectFit: 'cover',
-                display: 'block'
-              }}
-            />
-          </div>
-          <div className="sidebar-brand-actions">
-            <button
-              type="button"
-              className="btn ghost icon-btn"
-              onClick={onToggleSidebar}
-              title={`Hide sidebar (${modKey()}B)`}
-              aria-label="Hide sidebar"
-            >
-              <SidebarPanelIcon />
-            </button>
-          </div>
-        </div>
-
-        {/* View Looks Switcher: Basic vs Minimal vs Cosmic vs Ancient (Fluid Auto-Responsive Grid) */}
-        {showLookSwitcher ? (
-          <div
-            className="sidebar-looks-switcher"
-            role="group"
-            aria-label="Sidebar Appearance Look"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              gap: '3px',
-              marginTop: '10px',
-              background: 'rgba(0, 0, 0, 0.28)',
-              padding: '3px',
-              borderRadius: '8px',
-              border: '1px solid rgba(255, 255, 255, 0.07)',
-              width: '100%',
-              boxSizing: 'border-box'
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => handleSetLook('basic')}
-              aria-pressed={activeLook === 'basic'}
-              style={{
-                padding: '5px 2px',
-                fontSize: '11px',
-                fontWeight: 600,
-                borderRadius: '6px',
-                border: activeLook === 'basic' ? '1px solid var(--accent)' : '1px solid transparent',
-                background: activeLook === 'basic' ? 'color-mix(in srgb, var(--accent) 22%, transparent)' : 'transparent',
-                color: activeLook === 'basic' ? '#fff' : 'var(--text-faint)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                textAlign: 'center',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0
-              }}
-              title="Basic"
-            >
-              Basic
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSetLook('minimal')}
-              aria-pressed={activeLook === 'minimal'}
-              style={{
-                padding: '5px 2px',
-                fontSize: '11px',
-                fontWeight: 600,
-                borderRadius: '6px',
-                border: activeLook === 'minimal' ? '1px solid var(--accent)' : '1px solid transparent',
-                background: activeLook === 'minimal' ? 'color-mix(in srgb, var(--accent) 22%, transparent)' : 'transparent',
-                color: activeLook === 'minimal' ? '#fff' : 'var(--text-faint)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                textAlign: 'center',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0
-              }}
-              title="Minimal"
-            >
-              Minimal
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSetLook('new-cosmic')}
-              aria-pressed={activeLook === 'new-cosmic'}
-              style={{
-                padding: '5px 2px',
-                fontSize: '11px',
-                fontWeight: 600,
-                borderRadius: '6px',
-                border: activeLook === 'new-cosmic' ? '1px solid var(--accent)' : '1px solid transparent',
-                background: activeLook === 'new-cosmic' ? 'color-mix(in srgb, var(--accent) 22%, transparent)' : 'transparent',
-                color: activeLook === 'new-cosmic' ? '#fff' : 'var(--text-faint)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                textAlign: 'center',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0
-              }}
-              title="Cosmic"
-            >
-              Cosmic
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSetLook('ancient')}
-              aria-pressed={activeLook === 'ancient'}
-              style={{
-                padding: '5px 2px',
-                fontSize: '11px',
-                fontWeight: 600,
-                borderRadius: '6px',
-                border: activeLook === 'ancient' ? '1px solid var(--accent)' : '1px solid transparent',
-                background: activeLook === 'ancient' ? 'color-mix(in srgb, var(--accent) 22%, transparent)' : 'transparent',
-                color: activeLook === 'ancient' ? '#fff' : 'var(--text-faint)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                textAlign: 'center',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0
-              }}
-              title="Ancient"
-            >
-              Ancient
-            </button>
-          </div>
-        ) : null}
-      </div>
+    <aside className="sidebar" aria-label="Profiles" style={{ paddingTop: '8px' }}>
 
       {/* Google Email Input (when enabled in settings, available across all looks) */}
       {showGoogleEmailInputInSidebar ? (
@@ -1153,131 +999,6 @@ export const ProfileSidebar = memo(function ProfileSidebar({
       </ul>
       </>
       )}
-
-      {/* Permanent Bottom Actions Container — Pinned at the very bottom across all looks */}
-      <div
-        className="sidebar-bottom-actions-pinned"
-        style={{
-          marginTop: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          width: '100%',
-          flexShrink: 0
-        }}
-      >
-        {/* Observer View Header — shown only when enabled in Settings */}
-        {showObserverViewHeader && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px 4px 2px',
-              marginTop: '6px',
-              userSelect: 'none'
-            }}
-            aria-label="Observer View section"
-          >
-            <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.08)' }} />
-            <span
-              style={{
-                fontSize: '9.5px',
-                fontWeight: 700,
-                color: '#64748b',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase'
-              }}
-            >
-              Observer View
-            </span>
-            <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.08)' }} />
-          </div>
-        )}
-
-        <div className="nav-action-compact-container">
-          {/* Configurable Action: + Website */}
-          {Boolean(sidebarButtons.addWebsite) ? (
-            <button
-              type="button"
-              className="nav-action-compact-btn nav-btn-prominent"
-              onClick={onAddPlatform}
-              title="Add Website or Web Platform"
-              aria-label="Add Website"
-            >
-              <span className="nav-btn-icon" style={{ fontSize: '14px' }}>🌐</span>
-              <span className="nav-btn-text" style={{ fontWeight: 650 }}>+ Website</span>
-            </button>
-          ) : null}
-
-          {/* Configurable Action: + Project */}
-          {Boolean(sidebarButtons.newProject) && onNewProject ? (
-            <button
-              type="button"
-              className="nav-action-compact-btn"
-              onClick={onNewProject}
-              title="Create New Project / Workspace"
-              aria-label="New Project"
-            >
-              <span className="nav-btn-icon">📁</span>
-              <span className="nav-btn-text">+ Project</span>
-            </button>
-          ) : null}
-
-          {/* Configurable Action: + Profile */}
-          {Boolean(sidebarButtons.newProfile) && onNewProfile ? (
-            <button
-              type="button"
-              className="nav-action-compact-btn"
-              onClick={onNewProfile}
-              title="Create New Profile / Account"
-              aria-label="New Profile"
-            >
-              <span className="nav-btn-icon">👤</span>
-              <span className="nav-btn-text">+ Profile</span>
-            </button>
-          ) : null}
-
-          {/* Configurable Action: 🔭 Observer */}
-          {Boolean(sidebarButtons.observer) && onObserver ? (
-            <button
-              type="button"
-              className="nav-action-compact-btn"
-              onClick={onObserver}
-              title="Observer Mode &amp; Channels"
-              aria-label="Observer"
-            >
-              <span className="nav-btn-icon">🔭</span>
-              <span className="nav-btn-text">Observer</span>
-            </button>
-          ) : null}
-
-          {/* Configurable Action: 👥 Profiles */}
-          {Boolean(sidebarButtons.profilesHub) ? (
-            <button
-              type="button"
-              className="nav-action-compact-btn"
-              onClick={onOpenProfilesHub || onOpenAccountsSettings}
-              title="Profiles &amp; Accounts Management"
-              aria-label="Profiles"
-            >
-              <span className="nav-btn-icon">👥</span>
-              <span className="nav-btn-text">Profiles</span>
-            </button>
-          ) : null}
-
-          {/* Permanent Action: ⚙️ Settings (Always at the very end) */}
-          <button
-            type="button"
-            className="nav-action-compact-btn nav-settings-btn"
-            onClick={onOpenAccountsSettings}
-            title="Global Settings Hub"
-            aria-label="Settings"
-          >
-            <span className="nav-btn-icon">⚙️</span>
-            <span className="nav-btn-text">Settings</span>
-          </button>
-        </div>
-      </div>
     </aside>
   )
 })

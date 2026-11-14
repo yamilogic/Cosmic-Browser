@@ -537,7 +537,7 @@ export function registerProfileIpc(deps: ProfileIpcDeps): void {
   handleInvoke(IpcChannels.ProfileList, async () => deps.profileStore.list())
 
   handleInvoke(IpcChannels.ProfileCreate, async (payload: CreateProfileInput) => {
-    const { profile, created } = await deps.profileStore.createOrGet(payload.displayName)
+    const { profile, created } = await deps.profileStore.createOrGet(payload.displayName, payload.companyId)
     if (created) {
       freshUnsignedProfileIds.add(profile.id)
     }

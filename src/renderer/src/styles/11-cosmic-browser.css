@@ -1115,3 +1115,232 @@ svg {
   padding: 3px 6px;
   height: 24px;
 }
+
+
+/* ==========================================================================
+   Bookmarks Bar Look Switcher & Chromium 3-Colon (⋮) Menu Styling
+   ========================================================================== */
+.cosmic-look-dropdown-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+  margin-right: 4px;
+}
+
+.cosmic-look-dropdown-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.cosmic-look-dropdown-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.cosmic-look-arrow {
+  font-size: 9px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.cosmic-look-dropdown-btn:hover .cosmic-look-arrow {
+  color: #c084fc;
+}
+
+.cosmic-look-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 130px;
+  background: #14161f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.6);
+  padding: 4px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cosmic-look-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #94a3b8;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+
+.cosmic-look-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+.cosmic-look-dropdown-item.is-active {
+  background: rgba(139, 92, 246, 0.2);
+  color: #c084fc;
+  font-weight: 600;
+}
+
+.cosmic-look-check {
+  color: #a855f7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 3-Colon (⋮) Menu Button & Popover */
+.cosmic-colon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #94a3b8;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-left: 2px;
+}
+
+.cosmic-colon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.cosmic-colon-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 240px;
+  background: #161923;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  padding: 6px;
+  z-index: 1000;
+}
+
+.cosmic-colon-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cosmic-colon-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 8px 2px;
+}
+
+.cosmic-colon-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #e2e8f0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.12s ease;
+  text-align: left;
+}
+
+.cosmic-colon-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.cosmic-colon-icon {
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+}
+
+.cosmic-colon-shortcut {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 600;
+  font-family: monospace;
+}
+
+.cosmic-colon-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+.cosmic-colon-item.is-zoom-row {
+  cursor: default;
+}
+
+.cosmic-colon-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cosmic-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cosmic-zoom-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.cosmic-zoom-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  min-width: 34px;
+  text-align: center;
+}
+
+.cosmic-colon-item.is-primary-action:hover {
+  background: rgba(139, 92, 246, 0.15);
+  color: #c084fc;
+}

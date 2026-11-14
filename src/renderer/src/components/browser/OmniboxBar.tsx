@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { ScopeAvatarMenu } from './ScopeAvatarMenu'
+import { ChromiumColonMenu } from './ChromiumColonMenu'
 import { SidebarPanelIcon } from '../SidebarPanelIcon'
 import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
@@ -50,6 +51,20 @@ interface OmniboxBarProps {
   onOpenAddProfile?: () => void
   onOpenSettings?: () => void
   isFullScreen?: boolean
+  sidebarLook?: 'minimal' | 'ancient' | 'new-cosmic' | 'basic'
+  showLookSwitcher?: boolean
+  onSelectLook?: (look: 'minimal' | 'ancient' | 'new-cosmic' | 'basic') => void
+  sidebarButtons?: {
+    addWebsite?: boolean
+    newProject?: boolean
+    newProfile?: boolean
+    observer?: boolean
+    profilesHub?: boolean
+  }
+  onAddPlatform?: () => void
+  onNewProject?: () => void
+  onObserver?: () => void
+  onOpenProfilesHub?: () => void
 }
 
 const DEFAULT_BOOKMARKS = [
@@ -91,9 +106,33 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onToggleFullScreen: _onToggleFullScreen,
   onOpenObservability,
   onOpenAddProfile,
-  onOpenSettings
+  onOpenSettings,
+  sidebarLook = 'basic',
+  showLookSwitcher = false,
+  onSelectLook,
+  sidebarButtons,
+  onAddPlatform,
+  onNewProject,
+  onObserver,
+  onOpenProfilesHub
 }) => {
   const [inputValue, setInputValue] = useState(currentUrl || '')
+  const [lookDropdownOpen, setLookDropdownOpen] = useState(false)
+  const lookDropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent): void => {
+      if (lookDropdownRef.current && !lookDropdownRef.current.contains(e.target as Node)) {
+        setLookDropdownOpen(false)
+      }
+    }
+    if (lookDropdownOpen) {
+      document.addEventListener('mousedown', handleOutsideClick)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+    }
+  }, [lookDropdownOpen])
 
   useEffect(() => {
     setInputValue(currentUrl || '')
@@ -363,6 +402,19 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
             onOpenObservability={onOpenObservability}
             onOpenAddProfile={onOpenAddProfile}
             onOpenSettings={onOpenSettings}
+            sidebarButtons={sidebarButtons}
+            onOpenProfilesHub={onOpenProfilesHub}
+          />
+
+          {/* Chromium-Style 3-Colon (⋮) Menu (Images 2 & 4 Parity) */}
+          <ChromiumColonMenu
+            sidebarButtons={sidebarButtons}
+            onAddPlatform={onAddPlatform}
+            onNewProject={onNewProject}
+            onObserver={onObserver}
+            onNewTab={onNewTab}
+            onOpenSettings={onOpenSettings}
+            onToggleFullScreen={_onToggleFullScreen}
           />
         </div>
       </div>
@@ -379,6 +431,45 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           >
             <SidebarPanelIcon collapsed={sidebarCollapsed} />
           </button>
+        )}
+        {showLookSwitcher && onSelectLook && (
+          <div className="cosmic-look-dropdown-container" ref={lookDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setLookDropdownOpen(!lookDropdownOpen)}
+              className="cosmic-look-dropdown-btn"
+              title="Switch Sidebar View Look (Basic, Minimal, Cosmic, Ancient)"
+              aria-label="Switch sidebar look"
+              aria-expanded={lookDropdownOpen}
+            >
+              <span className="cosmic-look-arrow">▾</span>
+              <span className="cosmic-look-label">
+                {sidebarLook === 'new-cosmic' ? 'Cosmic' : sidebarLook.charAt(0).toUpperCase() + sidebarLook.slice(1)}
+              </span>
+            </button>
+            {lookDropdownOpen && (
+              <div className="cosmic-look-dropdown-menu" role="menu">
+                {(['basic', 'minimal', 'new-cosmic', 'ancient'] as const).map((lk) => {
+                  const label = lk === 'new-cosmic' ? 'Cosmic' : lk.charAt(0).toUpperCase() + lk.slice(1)
+                  return (
+                    <button
+                      key={lk}
+                      type="button"
+                      className={`cosmic-look-dropdown-item ${sidebarLook === lk ? 'is-active' : ''}`}
+                      onClick={() => {
+                        onSelectLook(lk)
+                        setLookDropdownOpen(false)
+                      }}
+                      role="menuitem"
+                    >
+                      <span>{label}</span>
+                      {sidebarLook === lk && <span className="cosmic-look-check">✓</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         )}
         <div className="cosmic-bookmarks-divider" />
         {DEFAULT_BOOKMARKS.map((bm) => (

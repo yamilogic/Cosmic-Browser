@@ -633,20 +633,29 @@ export class ProfileStore {
    * Create a profile, or return the existing one with the same email (case-insensitive).
    * When duplicates exist, prefers the most signed-in profile.
    */
-  async createOrGet(displayName: string): Promise<{ profile: Profile; created: boolean }> {
+  async createOrGet(displayName: string, companyId?: string): Promise<{ profile: Profile; created: boolean }> {
     const trimmed = displayName.trim()
     if (!trimmed) {
       throw new Error('displayName is required')
     }
     const existing = await this.findByDisplayNameIgnoreCase(trimmed)
     if (existing) {
+      if (companyId && !existing.companyId) {
+        existing.companyId = companyId
+        const data = await this.read()
+        const target = data.profiles.find((p) => p.id === existing.id)
+        if (target) {
+          target.companyId = companyId
+          await this.write(data)
+        }
+      }
       return { profile: existing, created: false }
     }
-    const profile = await this.create(trimmed)
+    const profile = await this.create(trimmed, companyId)
     return { profile, created: true }
   }
 
-  async create(displayName: string): Promise<Profile> {
+  async create(displayName: string, companyId?: string): Promise<Profile> {
     const trimmed = displayName.trim()
     if (!trimmed) {
       throw new Error('displayName is required')
@@ -656,6 +665,7 @@ export class ProfileStore {
     const colorIndex = data.profiles.length % AVATAR_COLORS.length
     const profile: Profile = {
       id: randomUUID(),
+      companyId: companyId?.trim() || undefined,
       displayName: trimmed,
       createdAt: new Date().toISOString(),
       avatarColor: AVATAR_COLORS[colorIndex],

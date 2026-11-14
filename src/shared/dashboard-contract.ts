@@ -370,6 +370,8 @@ export interface KnowledgeScraperConfig {
 
 export interface DashboardProject {
   id: string
+  /** Root multi-organization company ID this project card belongs to */
+  companyId?: string
   /** Specialized card discriminator: freelance (default), content_creation, or knowledge_scraper */
   cardType?: ProjectCardType
   /** Display name, e.g. "Acme redesign". */
