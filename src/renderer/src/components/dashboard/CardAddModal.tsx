@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { useDashboardStore } from '../../hooks/useDashboard'
 import type { DashboardProject, ProjectSource } from '../../../../shared/dashboard-contract'
+import { getBaseLayoutItems, type BaseAppLayoutKey } from '../../../../shared/base-app-presets'
 import { POPULAR_PRESETS } from './AddPlatformPage'
 import { useSidebarLayout } from './use-sidebar-layout'
 
@@ -9,6 +10,7 @@ interface CardAddModalProps {
   open: boolean
   project: DashboardProject
   defaultTab?: 'global' | 'my' | 'client'
+  baseAppLayout?: BaseAppLayoutKey
   onClose: () => void
   onSuccess?: (msg: string) => void
 }
@@ -17,10 +19,22 @@ export function CardAddModal({
   open,
   project,
   defaultTab = 'global',
+  baseAppLayout: propBaseAppLayout,
   onClose,
   onSuccess
 }: CardAddModalProps): React.JSX.Element | null {
   const [tab, setTab] = useState<'global' | 'my' | 'client'>(defaultTab)
+  const [activeLayout, setActiveLayout] = useState<BaseAppLayoutKey>(propBaseAppLayout ?? 'standard')
+
+  useEffect(() => {
+    if (propBaseAppLayout) {
+      setActiveLayout(propBaseAppLayout)
+    } else {
+      void window.api?.app?.getSettings?.().then((s: any) => {
+        if (s?.baseAppLayout) setActiveLayout(s.baseAppLayout)
+      })
+    }
+  }, [propBaseAppLayout])
 
   React.useEffect(() => {
     if (open && defaultTab) {
@@ -954,10 +968,59 @@ export function CardAddModal({
                   </div>
                 </div>
 
+                {/* Base Level Permanent Presets (From Global Settings) */}
+                {(() => {
+                  const basePresets = getBaseLayoutItems(activeLayout)
+                  if (basePresets.length === 0) return null
+                  return (
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                        <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          Base Level Websites &amp; Apps ({basePresets.length})
+                        </h4>
+                        <span style={{ fontSize: '11px', color: '#818cf8', background: 'rgba(99, 102, 241, 0.15)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
+                          Permanent Base (Cannot be removed)
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 8 }}>
+                        {basePresets.map((preset) => (
+                          <div
+                            key={preset.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 10,
+                              padding: '10px 12px',
+                              borderRadius: '8px',
+                              background: 'rgba(255, 255, 255, 0.03)',
+                              border: '1px solid rgba(255, 255, 255, 0.07)'
+                            }}
+                          >
+                            <span style={{ fontSize: '16px' }}>
+                              {preset.icon || (preset.appId === 'slack' ? '💬' : preset.appId === 'teams' ? '👥' : preset.appId === 'whatsapp' ? '🟢' : '🌐')}
+                            </span>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {preset.name}
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {preset.url || (preset.appId ? `Core app: ${preset.appId}` : 'Web preset')}
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '12px', color: '#10b981', fontWeight: 700 }} title="Permanent base preset">
+                              ✓
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
+
                 {/* Existing Attached Sources in My Accounts */}
                 <div>
                   <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
-                    Currently Connected in My Accounts ({mySourcesCount})
+                    Custom Connected in My Accounts ({mySourcesCount})
                   </h4>
                   {mySourcesCount === 0 ? (
                     <div style={{ padding: '24px', textAlign: 'center', border: '1px dashed rgba(255,255,255,0.08)', borderRadius: '8px', color: '#64748b', fontSize: '13px' }}>

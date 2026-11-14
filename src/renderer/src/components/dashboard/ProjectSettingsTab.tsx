@@ -25,6 +25,7 @@ import {
 } from './sources'
 import { useProfileStore } from '../../hooks/useProfiles'
 import type { ProjectSource } from '../../../../shared/dashboard-contract'
+import { getBaseLayoutItems, type BaseAppLayoutKey } from '../../../../shared/base-app-presets'
 import { CardAddModal } from './CardAddModal'
 import { SourceChannelPicker } from './SourceChannelPicker'
 import { WorkspaceControlModal } from './WorkspaceControlModal'
@@ -137,6 +138,13 @@ export default function ProjectSettingsTab({
 
   // Token status
   const [tokenStatus, setTokenStatus] = useState<DashboardChatTokenStatus | null>(null)
+  const [baseAppLayout, setBaseAppLayout] = useState<BaseAppLayoutKey>('standard')
+
+  useEffect(() => {
+    void window.api?.app?.getSettings?.().then((s: any) => {
+      if (s?.baseAppLayout) setBaseAppLayout(s.baseAppLayout)
+    })
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -2554,6 +2562,50 @@ export default function ProjectSettingsTab({
                       </button>
                     </div>
                   </div>
+
+                  {/* Base Level Permanent Presets from Global Settings */}
+                  {(() => {
+                    const basePresets = getBaseLayoutItems(baseAppLayout)
+                    if (basePresets.length === 0) return null
+                    return (
+                      <div style={{ marginBottom: 16 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            Base Level Websites &amp; Apps ({basePresets.length})
+                          </span>
+                          <span style={{ fontSize: '10.5px', color: '#818cf8', background: 'rgba(99, 102, 241, 0.15)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
+                            Permanent Base
+                          </span>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6 }}>
+                          {basePresets.map((preset) => (
+                            <div
+                              key={preset.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(255, 255, 255, 0.03)',
+                                border: '1px solid rgba(255, 255, 255, 0.06)'
+                              }}
+                            >
+                              <span style={{ fontSize: 13 }}>
+                                {preset.icon || (preset.appId === 'slack' ? '💬' : preset.appId === 'teams' ? '👥' : preset.appId === 'whatsapp' ? '🟢' : '🌐')}
+                              </span>
+                              <span style={{ fontSize: 12, fontWeight: 550, color: '#f8fafc', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {preset.name}
+                              </span>
+                              <span style={{ fontSize: 11, color: '#10b981', fontWeight: 700 }} title="Permanent base preset">
+                                ✓
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })()}
 
                   {/* Sources belonging to 'ours' */}
                   {(() => {

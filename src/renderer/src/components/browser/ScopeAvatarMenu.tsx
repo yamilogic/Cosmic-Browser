@@ -35,9 +35,9 @@ const PROFILE_COLORS = ['#8B5CF6', '#10B981', '#3B82F6', '#F59E0B', '#EC4899', '
 
 export const ScopeAvatarMenu: React.FC<ScopeAvatarMenuProps> = ({
   activeCompany,
-  companies,
+  companies = [],
   activeProfile,
-  profiles,
+  profiles = [],
   allProjects: _allProjects,
   onSelectProject: _onSelectProject,
   onSelectCompany,

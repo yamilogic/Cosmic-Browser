@@ -25,6 +25,7 @@ import { NewProjectModal } from './components/dashboard/NewProjectModal'
 import { CardPickerModal } from './components/dashboard/CardPickerModal'
 import { CardAddModal } from './components/dashboard/CardAddModal'
 import type { DashboardProject, ProfileHub, ProjectSource } from '../../shared/dashboard-contract'
+import { getBaseLayoutItems } from '../../shared/base-app-presets'
 import type { Company } from '../../shared/company-contract'
 import { OmniboxBar, type ProjectCardTabItem } from './components/browser/OmniboxBar'
 import { StartPage } from './components/browser/StartPage'
@@ -561,10 +562,6 @@ function App(): React.JSX.Element {
     const isBasicLook = settings.sidebarLook === 'basic'
     const appLayout = settings.baseAppLayout ?? 'standard'
     const showAi = !isBasicLook || appLayout !== 'none'
-    const showSlack =
-      !isBasicLook ||
-      appLayout !== 'none' ||
-      activeCardProject.sources?.some((s) => s.platform === 'slack')
 
     // 1. Dashboard Tab
     tabsList.push({
@@ -603,63 +600,86 @@ function App(): React.JSX.Element {
       })
     }
 
-    // 3. Slack Tab
-    if (showSlack) {
+    // 3. Base Layout Presets (Driven by Global Settings: Option 0 none, Option 1 standard, Option 2 extended, Option 3 full)
+    const basePresets = getBaseLayoutItems(appLayout)
+    const handledAppIds = new Set<string>()
+
+    basePresets.forEach((preset) => {
+      if (preset.type === 'app' && preset.appId) {
+        handledAppIds.add(preset.appId)
+        const appId = preset.appId
+        const icon = appId === 'slack' ? '💬' : appId === 'teams' ? '👥' : '🟢'
+        const isActive =
+          topbarMode === 'card' &&
+          (basicActiveTab === appId ||
+            basicActiveTab === `c:${appId}` ||
+            basicActiveTab?.startsWith(`c:${appId}`))
+
+        tabsList.push({
+          id: appId,
+          title: preset.name,
+          icon,
+          isActive,
+          onClick: () => {
+            setTopbarMode('card')
+            setIsNewTab(false)
+            setShowCompanyObservability(false)
+            setActiveHub(null)
+            void window.api?.profiles?.setEmbedVisible?.(true)
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, appId)
+          }
+        })
+      } else if (preset.type === 'link') {
+        const tabKey = `c:preset:${preset.id}`
+        const isActive = topbarMode === 'card' && basicActiveTab === tabKey
+
+        tabsList.push({
+          id: tabKey,
+          title: preset.name,
+          icon: preset.icon || '🌐',
+          isActive,
+          onClick: () => {
+            setTopbarMode('card')
+            setIsNewTab(false)
+            setShowCompanyObservability(false)
+            setActiveHub(null)
+            void window.api?.profiles?.setEmbedVisible?.(true)
+            useDashboardStore.getState().setBasicNavigation(activeCardProject.id, tabKey)
+          }
+        })
+      }
+    })
+
+    // 4. Any card sources not already in base presets (e.g. explicitly added platform sources)
+    ;(activeCardProject.sources ?? []).forEach((src) => {
+      if (!src.platform || handledAppIds.has(src.platform)) return
+      handledAppIds.add(src.platform)
+      const appId = src.platform
+      const icon = appId === 'slack' ? '💬' : appId === 'teams' ? '👥' : appId === 'whatsapp' ? '🟢' : '🔌'
+      const name = src.workspaceName || (appId.charAt(0).toUpperCase() + appId.slice(1))
+      const isActive =
+        topbarMode === 'card' &&
+        (basicActiveTab === appId ||
+          basicActiveTab === `c:${appId}` ||
+          basicActiveTab?.startsWith(`c:${appId}`))
+
       tabsList.push({
-        id: 'slack',
-        title: 'Slack',
-        icon: '💬',
-        isActive: topbarMode === 'card' && basicActiveTab === 'slack',
+        id: appId,
+        title: name,
+        icon,
+        isActive,
         onClick: () => {
           setTopbarMode('card')
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
           void window.api?.profiles?.setEmbedVisible?.(true)
-          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'slack')
+          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, appId)
         }
       })
-    }
+    })
 
-    // 4. Teams Tab (if teams source configured)
-    const hasTeams = activeCardProject.sources?.some((s) => s.platform === 'teams')
-    if (hasTeams) {
-      tabsList.push({
-        id: 'teams',
-        title: 'Teams',
-        icon: '👥',
-        isActive: topbarMode === 'card' && (basicActiveTab === 'teams' || basicActiveTab === 'c:teams'),
-        onClick: () => {
-          setTopbarMode('card')
-          setIsNewTab(false)
-          setShowCompanyObservability(false)
-          setActiveHub(null)
-          void window.api?.profiles?.setEmbedVisible?.(true)
-          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'teams')
-        }
-      })
-    }
-
-    // 5. WhatsApp Tab (if whatsapp source configured)
-    const hasWhatsApp = activeCardProject.sources?.some((s) => s.platform === 'whatsapp')
-    if (hasWhatsApp) {
-      tabsList.push({
-        id: 'whatsapp',
-        title: 'WhatsApp',
-        icon: '🟢',
-        isActive: topbarMode === 'card' && (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp'),
-        onClick: () => {
-          setTopbarMode('card')
-          setIsNewTab(false)
-          setShowCompanyObservability(false)
-          setActiveHub(null)
-          void window.api?.profiles?.setEmbedVisible?.(true)
-          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'whatsapp')
-        }
-      })
-    }
-
-    // 6. Custom Websites / Preset Links attached to card/profile
+    // 5. Custom Websites / Links attached to card/profile (freely removable by user)
     const cardProfile = profiles.find((p) => p.id === activeCardProject.profileId) ?? profiles[0]
     const customLinks = cardProfile?.customLinks ?? []
     customLinks.forEach((link) => {
@@ -2257,6 +2277,7 @@ function App(): React.JSX.Element {
         <CardAddModal
           open={true}
           project={cardAddProject}
+          baseAppLayout={settings.baseAppLayout ?? 'standard'}
           onClose={() => setCardAddProject(null)}
           onSuccess={(msg) => {
             setToast(msg)
