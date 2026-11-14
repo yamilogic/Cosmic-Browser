@@ -81,7 +81,7 @@ const SPEED_DIAL_ITEMS: SpeedDialItem[] = [
   }
 ]
 
-export const StartPage: React.FC<StartPageProps> = ({ onNavigate, onOpenCreateCard }) => {
+export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
   const [query, setQuery] = useState('')
 
   const handleSearchSubmit = (e: React.FormEvent): void => {
@@ -97,110 +97,84 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate, onOpenCreateCa
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 bg-gradient-to-b from-[#0A0B0E] via-[#0E1017] to-[#11131A] text-slate-100 overflow-y-auto min-h-full">
+    <div className="cosmic-start-page">
       {/* Brand Header */}
-      <div className="flex flex-col items-center mb-8">
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#FF5500] via-[#FF7700] to-[#FFAA00] flex items-center justify-center shadow-[0_0_30px_rgba(255,85,0,0.3)] mb-4">
-          <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
-            />
-          </svg>
-        </div>
-        <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-          Cosmic Browser
-        </h1>
-        <p className="text-xs text-slate-400 mt-1">
-          Brave-Style Shell • Isolated Multi-Partitions • Undetected C++ Traffic Monitor
-        </p>
+      <div className="cosmic-start-logo">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+          />
+        </svg>
       </div>
 
-      {/* Centered Search Bar (Matching Image 6) */}
-      <form onSubmit={handleSearchSubmit} className="w-full max-w-xl mb-10">
-        <div className="relative flex items-center w-full px-4 py-3.5 rounded-2xl bg-[#161922] border border-[#2A2F3D] shadow-xl focus-within:border-[#FF5500] focus-within:ring-2 focus-within:ring-[#FF5500]/20 transition-all">
-          <svg className="w-5 h-5 text-slate-400 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
-          </svg>
-          <input
-            type="text"
-            placeholder="Search with Google or enter address"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+      <h1 className="cosmic-start-title">Cosmic Browser</h1>
+      <p className="cosmic-start-subtitle">
+        Brave Shell • Chrome Profile Isolation • Undetected C++ Traffic Monitor
+      </p>
+
+      {/* Centered Google Search Box */}
+      <form onSubmit={handleSearchSubmit} className="cosmic-start-search-box">
+        <svg
+          className="cosmic-icon-sm"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#727A8C"
+          style={{ marginRight: '10px' }}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
           />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="text-slate-400 hover:text-white text-xs px-2"
-            >
-              Clear
-            </button>
-          )}
-        </div>
+        </svg>
+        <input
+          type="text"
+          placeholder="Search with Google or enter web address"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="cosmic-omnibox-input"
+          style={{ fontSize: '14px' }}
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            className="cosmic-omnibox-clear"
+          >
+            Clear
+          </button>
+        )}
       </form>
 
-      {/* Speed Dial Grid (Matching Image 6) */}
-      <div className="w-full max-w-2xl mb-12">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Speed Dial Shortcuts
-          </h2>
-          {onOpenCreateCard && (
-            <button
-              type="button"
-              onClick={onOpenCreateCard}
-              className="text-xs text-[#FF5500] hover:text-[#FFA040] font-medium transition-colors"
+      {/* Speed Dial Grid (Claude, ChatGPT, WhatsApp, GitHub, etc.) */}
+      <div className="cosmic-speed-dial-grid">
+        {SPEED_DIAL_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onNavigate(item.url)}
+            className="cosmic-speed-dial-tile"
+            title={`Open ${item.name}`}
+          >
+            <div
+              className="cosmic-speed-dial-icon"
+              style={{
+                backgroundColor: item.bgColor,
+                color: item.iconColor,
+                border: `1px solid ${item.iconColor}40`
+              }}
             >
-              + New Project Card
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-4 gap-4">
-          {SPEED_DIAL_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.url)}
-              className="flex flex-col items-center justify-center p-4 rounded-xl bg-[#161922] border border-[#2A2F3D] hover:border-[#FF5500]/50 hover:bg-[#1E222D] hover:scale-[1.02] transition-all group shadow-md"
-            >
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-sm shadow-inner mb-2 group-hover:shadow-[0_0_15px_rgba(255,85,0,0.2)] transition-shadow"
-                style={{ backgroundColor: item.bgColor, color: item.iconColor }}
-              >
-                {item.initials}
-              </div>
-              <span className="text-xs font-medium text-slate-200 group-hover:text-white truncate max-w-[100px]">
-                {item.name}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Feature Highlights Footer */}
-      <div className="flex items-center gap-6 text-xs text-slate-500 border-t border-[#2A2F3D]/40 pt-4">
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-400" />
-          <span>Passive C++ Network Interceptor</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-sky-400" />
-          <span>Zero-DOM Bot Shield Protection</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-violet-400" />
-          <span>Full-Screen Toggle (Ctrl+B)</span>
-        </span>
+              {item.initials}
+            </div>
+            <span className="cosmic-speed-dial-label">{item.name}</span>
+          </button>
+        ))}
       </div>
     </div>
   )

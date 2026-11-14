@@ -130,6 +130,10 @@ function App(): React.JSX.Element {
   const [activeCompany, setActiveCompany] = useState<Company | null>(null)
   const [isNewTab, setIsNewTab] = useState(false)
   const [browserUrl, setBrowserUrl] = useState('')
+  const [tabs, setTabs] = useState<Array<{ id: string; title: string; url: string }>>([
+    { id: 'tab_start', title: 'New Tab', url: '' }
+  ])
+  const [activeTabId, setActiveTabId] = useState('tab_start')
   const [showCompanyObservability, setShowCompanyObservability] = useState(false)
   const [activeHub, setActiveHub] = useState<ProfileHub | null>(null)
   const [createCardModalOpen, setCreateCardModalOpen] = useState(false)
@@ -461,12 +465,75 @@ function App(): React.JSX.Element {
     [setToast]
   )
 
+  const handleNewTab = useCallback(() => {
+    const newId = `tab_${Date.now()}`
+    setTabs((prev) => [...prev, { id: newId, title: 'New Tab', url: '' }])
+    setActiveTabId(newId)
+    setIsNewTab(true)
+    setBrowserUrl('')
+    void window.api?.profiles?.setEmbedVisible?.(false)
+  }, [])
+
+  const handleCloseTab = useCallback((id: string) => {
+    setTabs((prev) => {
+      const filtered = prev.filter((t) => t.id !== id)
+      if (filtered.length === 0) {
+        const fallbackId = `tab_${Date.now()}`
+        setActiveTabId(fallbackId)
+        setIsNewTab(true)
+        setBrowserUrl('')
+        return [{ id: fallbackId, title: 'New Tab', url: '' }]
+      }
+      return filtered
+    })
+    setActiveTabId((currentActive) => {
+      if (currentActive === id) {
+        return tabs[0]?.id || 'tab_start'
+      }
+      return currentActive
+    })
+  }, [tabs])
+
+  const handleSelectTab = useCallback((id: string) => {
+    setActiveTabId(id)
+    const tab = tabs.find((t) => t.id === id)
+    if (tab) {
+      if (!tab.url) {
+        setIsNewTab(true)
+        setBrowserUrl('')
+        void window.api?.profiles?.setEmbedVisible?.(false)
+      } else {
+        setIsNewTab(false)
+        setBrowserUrl(tab.url)
+        const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
+        const linkId = 'omnibox-active'
+        const bounds = viewportBounds()
+        void window.api.profiles.activateCustomLink(targetProfileId, linkId, tab.url, bounds)
+      }
+    }
+  }, [tabs, activeProfileId, profiles])
+
   const handleOmniboxNavigate = useCallback(
     (url: string) => {
       setBrowserUrl(url)
-      setIsNewTab(false)
       setShowCompanyObservability(false)
       setActiveHub(null)
+
+      if (!url) {
+        setIsNewTab(true)
+        setTabs((prev) =>
+          prev.map((t) => (t.id === activeTabId ? { ...t, url: '', title: 'New Tab' } : t))
+        )
+        void window.api?.profiles?.setEmbedVisible?.(false)
+        return
+      }
+
+      setIsNewTab(false)
+      const domain = url.replace(/^https?:\/\//i, '').split('/')[0] || 'Browser'
+      setTabs((prev) =>
+        prev.map((t) => (t.id === activeTabId ? { ...t, url, title: domain } : t))
+      )
+
       const targetProfileId = activeProfileId || profiles[0]?.id || 'default'
       const linkId = 'omnibox-active'
       const bounds = viewportBounds()
@@ -475,7 +542,7 @@ function App(): React.JSX.Element {
       useProfileStore.setState({ activeProfileId: targetProfileId, activeAppId: null })
       setStatusLine(`Browsing ${url}`)
     },
-    [activeProfileId, profiles]
+    [activeProfileId, profiles, activeTabId]
   )
 
   const showEmbed = Boolean(
@@ -871,7 +938,7 @@ function App(): React.JSX.Element {
   }
 
   return (
-    <div className="flex flex-col w-screen h-screen overflow-hidden bg-[#0A0B0E] text-slate-100">
+    <>
       <DualSidebarLayout
         activeCompany={activeCompany}
         companies={companies}
@@ -901,12 +968,7 @@ function App(): React.JSX.Element {
           useDashboardStore.getState().setCosmicNavigation('all', projectId)
           useDashboardStore.getState().openDashboard()
         }}
-        onOpenNewTab={() => {
-          setIsNewTab(true)
-          setShowCompanyObservability(false)
-          setActiveHub(null)
-          void window.api?.profiles?.setEmbedVisible?.(false)
-        }}
+        onOpenNewTab={handleNewTab}
         onOpenCreateCard={() => {
           setCreateCardModalOpen(true)
         }}
@@ -945,6 +1007,11 @@ function App(): React.JSX.Element {
             companies={companies}
             activeProfile={activeProfile}
             profiles={profiles}
+            tabs={tabs}
+            activeTabId={activeTabId}
+            onSelectTab={handleSelectTab}
+            onCloseTab={handleCloseTab}
+            onNewTab={handleNewTab}
             onNavigate={handleOmniboxNavigate}
             onGoBack={() => {
               // History Back
@@ -984,6 +1051,8 @@ function App(): React.JSX.Element {
               setActiveHub(null)
               void window.api?.profiles?.setEmbedVisible?.(false)
             }}
+            onOpenAddProfile={() => setNewProfileModalOpen(true)}
+            onOpenSettings={() => setUnifiedSettingsOpen(true)}
           />
         }
         centerContent={
@@ -1379,7 +1448,7 @@ function App(): React.JSX.Element {
           }}
         />
       ) : null}
-    </div>
+    </>
   )
 }
 

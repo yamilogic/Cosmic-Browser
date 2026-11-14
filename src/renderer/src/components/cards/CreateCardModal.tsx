@@ -30,7 +30,6 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
     setError(null)
 
     try {
-      // Build minimal defaults per card type
       const projectPayload: any = {
         name,
         cardType,
@@ -68,42 +67,54 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-      <div className="bg-[#161922] border border-[#2A2F3D] rounded-xl w-full max-w-md p-6 shadow-2xl text-slate-100">
-        <h3 className="text-lg font-semibold tracking-tight text-white">Create Project Card</h3>
-        <p className="text-xs text-slate-400 mt-1">
-          Choose a card type. Each card gets its own isolated session partition and data store.
+    <div className="cosmic-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="create-card-title">
+      <div className="cosmic-modal-card">
+        <h3 id="create-card-title" style={{ fontSize: '18px', fontWeight: 700, color: '#FFFFFF', marginBottom: '6px' }}>
+          Create Project Card
+        </h3>
+        <p style={{ fontSize: '12px', color: '#8C94A6', marginBottom: '20px' }}>
+          Choose a card type. Each card receives its own isolated session partition and data store.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit}>
           {/* Card Name */}
-          <div>
-            <label htmlFor="card-name-input" className="block text-xs font-medium text-slate-300 mb-1.5">
-              Card Name
+          <div style={{ marginBottom: '16px' }}>
+            <label
+              htmlFor="card-name-input"
+              style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#A0A8BA', marginBottom: '6px' }}
+            >
+              CARD NAME
             </label>
             <input
               id="card-name-input"
               type="text"
               autoFocus
               required
-              placeholder="e.g. Acme Redesign, Tech Insights, AI Paper Scraper"
+              placeholder="e.g. Acme Redesign, Tech Insights, AI Scraper"
               value={cardName}
               onChange={(e) => setCardName(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-lg bg-[#0C0D11] border border-[#2A2F3D] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:ring-1 focus:ring-[#FF5500]"
+              className="cosmic-input"
             />
           </div>
 
           {/* Card Type Selection (3 Options) */}
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-2">Card Type</label>
-            <div className="grid grid-cols-1 gap-2.5">
+          <div style={{ marginBottom: '20px' }}>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#A0A8BA', marginBottom: '8px' }}>
+              CARD TYPE (ISOLATED WORKFLOW)
+            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {/* Freelancing Option */}
               <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                  cardType === 'freelance'
-                    ? 'border-[#FF5500] bg-[#FF5500]/10 text-white'
-                    : 'border-[#2A2F3D] bg-[#0C0D11]/60 text-slate-300 hover:border-slate-600'
-                }`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: cardType === 'freelance' ? '1px solid #FF5500' : '1px solid #2B3040',
+                  background: cardType === 'freelance' ? 'rgba(255, 85, 0, 0.12)' : '#0E1017',
+                  cursor: 'pointer'
+                }}
               >
                 <input
                   type="radio"
@@ -111,25 +122,28 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
                   value="freelance"
                   checked={cardType === 'freelance'}
                   onChange={() => setCardType('freelance')}
-                  className="mt-1 text-[#FF5500] focus:ring-[#FF5500]"
+                  style={{ marginTop: '3px' }}
                 />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium">💼 Freelancing Project</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#FFFFFF' }}>💼 Freelancing Project</div>
+                  <div style={{ fontSize: '11px', color: '#8C94A6', marginTop: '2px' }}>
                     Client communication (Slack/Teams/WhatsApp), deliverables, contract milestones & auto-replies.
-                  </p>
+                  </div>
                 </div>
               </label>
 
               {/* Content Creation Option */}
               <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                  cardType === 'content_creation'
-                    ? 'border-violet-500 bg-violet-500/10 text-white'
-                    : 'border-[#2A2F3D] bg-[#0C0D11]/60 text-slate-300 hover:border-slate-600'
-                }`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: cardType === 'content_creation' ? '1px solid #8B5CF6' : '1px solid #2B3040',
+                  background: cardType === 'content_creation' ? 'rgba(139, 92, 246, 0.12)' : '#0E1017',
+                  cursor: 'pointer'
+                }}
               >
                 <input
                   type="radio"
@@ -137,25 +151,28 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
                   value="content_creation"
                   checked={cardType === 'content_creation'}
                   onChange={() => setCardType('content_creation')}
-                  className="mt-1 text-violet-500 focus:ring-violet-500"
+                  style={{ marginTop: '3px' }}
                 />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium">🎬 Content Creation</span>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#FFFFFF' }}>🎬 Content Creation</div>
+                  <div style={{ fontSize: '11px', color: '#8C94A6', marginTop: '2px' }}>
+                    Social channels (YouTube, X, LinkedIn), draft pipeline & post scheduler.
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Social channels (YouTube, X, LinkedIn, Substack), script editor, draft pipeline & post scheduler.
-                  </p>
                 </div>
               </label>
 
               {/* Auto Knowledge Scraper Option */}
               <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                  cardType === 'knowledge_scraper'
-                    ? 'border-sky-500 bg-sky-500/10 text-white'
-                    : 'border-[#2A2F3D] bg-[#0C0D11]/60 text-slate-300 hover:border-slate-600'
-                }`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: cardType === 'knowledge_scraper' ? '1px solid #10B981' : '1px solid #2B3040',
+                  background: cardType === 'knowledge_scraper' ? 'rgba(16, 185, 129, 0.12)' : '#0E1017',
+                  cursor: 'pointer'
+                }}
               >
                 <input
                   type="radio"
@@ -163,36 +180,41 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
                   value="knowledge_scraper"
                   checked={cardType === 'knowledge_scraper'}
                   onChange={() => setCardType('knowledge_scraper')}
-                  className="mt-1 text-sky-500 focus:ring-sky-500"
+                  style={{ marginTop: '3px' }}
                 />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium">🧠 Auto Knowledge Scraper</span>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#FFFFFF' }}>🔍 Auto Knowledge Scraper</div>
+                  <div style={{ fontSize: '11px', color: '#8C94A6', marginTop: '2px' }}>
+                    Passive C++ Chromium network sniffer, auth token vault, DOM crawling & topic delta ledger.
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Target URL crawlers, extracted document index, vector storage & real-time topic delta monitoring.
-                  </p>
                 </div>
               </label>
             </div>
           </div>
 
-          {error && <p className="text-xs text-rose-400">{error}</p>}
+          {error && (
+            <div style={{ color: '#EF4444', fontSize: '12px', marginBottom: '14px' }}>
+              {error}
+            </div>
+          )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#2A2F3D]">
+          {/* Form Action Buttons */}
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+              className="cosmic-btn-secondary"
+              style={{ width: 'auto', padding: '8px 16px' }}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !cardName.trim()}
-              className="px-5 py-2 rounded-lg text-xs font-medium bg-[#FF5500] hover:bg-[#FF6611] text-white transition-colors disabled:opacity-50"
+              className="cosmic-btn-primary"
+              style={{ width: 'auto', padding: '8px 20px', opacity: isSubmitting || !cardName.trim() ? 0.6 : 1 }}
             >
-              {isSubmitting ? 'Creating...' : 'Create Card'}
+              {isSubmitting ? 'Creating Card...' : 'Create Card'}
             </button>
           </div>
         </form>

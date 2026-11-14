@@ -3,12 +3,23 @@ import { ScopeAvatarMenu } from './ScopeAvatarMenu'
 import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
 
+export interface BrowserTab {
+  id: string
+  title: string
+  url: string
+}
+
 interface OmniboxBarProps {
   currentUrl: string
   activeCompany: Company | null
   companies: Company[]
   activeProfile: Profile | null
   profiles: Profile[]
+  tabs?: BrowserTab[]
+  activeTabId?: string
+  onSelectTab?: (id: string) => void
+  onCloseTab?: (id: string) => void
+  onNewTab?: () => void
   onNavigate: (url: string) => void
   onGoBack: () => void
   onGoForward: () => void
@@ -19,16 +30,18 @@ interface OmniboxBarProps {
   onToggleRightSidebar: () => void
   onToggleFullScreen: () => void
   onOpenObservability: () => void
+  onOpenAddProfile?: () => void
+  onOpenSettings?: () => void
   isFullScreen?: boolean
 }
 
 const DEFAULT_BOOKMARKS = [
-  { name: 'Claude', url: 'https://claude.ai' },
-  { name: 'ChatGPT', url: 'https://chatgpt.com' },
-  { name: 'GitHub', url: 'https://github.com' },
-  { name: 'WhatsApp', url: 'https://web.whatsapp.com' },
-  { name: 'DeepSeek', url: 'https://chat.deepseek.com' },
-  { name: 'YouTube', url: 'https://youtube.com' }
+  { name: 'Claude', url: 'https://claude.ai', icon: '🤖' },
+  { name: 'ChatGPT', url: 'https://chatgpt.com', icon: '💬' },
+  { name: 'GitHub', url: 'https://github.com', icon: '🐙' },
+  { name: 'WhatsApp', url: 'https://web.whatsapp.com', icon: '🟢' },
+  { name: 'DeepSeek', url: 'https://chat.deepseek.com', icon: '🧠' },
+  { name: 'YouTube', url: 'https://youtube.com', icon: '▶️' }
 ]
 
 export const OmniboxBar: React.FC<OmniboxBarProps> = ({
@@ -37,6 +50,11 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   companies,
   activeProfile,
   profiles,
+  tabs = [{ id: 'tab_home', title: 'New Tab', url: '' }],
+  activeTabId = 'tab_home',
+  onSelectTab,
+  onCloseTab,
+  onNewTab,
   onNavigate,
   onGoBack,
   onGoForward,
@@ -45,9 +63,10 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onCreateCompany,
   onSelectProfile,
   onToggleRightSidebar,
-  onToggleFullScreen,
+  onToggleFullScreen: _onToggleFullScreen,
   onOpenObservability,
-  isFullScreen
+  onOpenAddProfile,
+  onOpenSettings
 }) => {
   const [inputValue, setInputValue] = useState(currentUrl || '')
 
@@ -71,7 +90,6 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           targetUrl = `https://${trimmed}`
         }
       } else {
-        // Search query
         targetUrl = `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`
       }
 
@@ -80,38 +98,84 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   }
 
   return (
-    <div className="flex flex-col bg-[#11131A] border-b border-[#2A2F3D] select-none text-slate-200">
-      {/* Top Chrome Row (Back/Fwd, Omnibox, ScopeAvatar, Actions) */}
-      <div className="flex items-center gap-2 px-3 py-1.5 h-11">
+    <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
+      {/* Row 1: Chrome Tab Strip (Matching Image 4) */}
+      <div className="cosmic-tab-strip" role="tablist">
+        {tabs.map((tab) => {
+          const isActive = tab.id === activeTabId
+          return (
+            <div
+              key={tab.id}
+              role="tab"
+              aria-selected={isActive}
+              className={`cosmic-tab ${isActive ? 'is-active' : ''}`}
+              onClick={() => onSelectTab?.(tab.id)}
+            >
+              <span className="cosmic-tab-favicon">
+                {tab.url.includes('claude') ? '🤖' : tab.url.includes('whatsapp') ? '🟢' : '🌐'}
+              </span>
+              <span className="cosmic-tab-title">{tab.title || 'New Tab'}</span>
+              {tabs.length > 1 && (
+                <button
+                  type="button"
+                  className="cosmic-tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onCloseTab?.(tab.id)
+                  }}
+                  title="Close tab"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )
+        })}
+        <button
+          type="button"
+          className="cosmic-tab-new"
+          onClick={onNewTab}
+          title="New tab"
+          aria-label="Open new tab"
+        >
+          +
+        </button>
+      </div>
+
+      {/* Row 2: Omnibox Navigation Row (Back/Forward/Reload + URL Bar + Actions + Profile Avatar) */}
+      <div className="cosmic-nav-row">
         {/* Navigation Buttons */}
-        <div className="flex items-center gap-1 text-slate-400">
+        <div className="cosmic-nav-controls">
           <button
             type="button"
             onClick={onGoBack}
-            className="p-1.5 rounded-lg hover:text-slate-100 hover:bg-[#1E222D] transition-colors"
-            title="Go Back"
+            className="cosmic-nav-btn"
+            title="Click to go back"
+            aria-label="Back"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
             </svg>
           </button>
           <button
             type="button"
             onClick={onGoForward}
-            className="p-1.5 rounded-lg hover:text-slate-100 hover:bg-[#1E222D] transition-colors"
-            title="Go Forward"
+            className="cosmic-nav-btn"
+            title="Click to go forward"
+            aria-label="Forward"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
           </button>
           <button
             type="button"
             onClick={onReload}
-            className="p-1.5 rounded-lg hover:text-slate-100 hover:bg-[#1E222D] transition-colors"
-            title="Reload Page (Ctrl+R)"
+            className="cosmic-nav-btn"
+            title="Reload this page"
+            aria-label="Reload"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -122,39 +186,80 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           </button>
         </div>
 
-        {/* Smart Omnibox URL / Search Bar */}
-        <div className="flex-1 relative mx-2">
-          <div className="flex items-center w-full px-3 py-1.5 rounded-lg bg-[#0C0D11] border border-[#2A2F3D] focus-within:border-[#FF5500] focus-within:ring-1 focus-within:ring-[#FF5500] transition-all">
-            <svg className="w-3.5 h-3.5 text-slate-500 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        {/* Smart Omnibox URL / Google Search Bar */}
+        <div className="cosmic-omnibox-wrapper">
+          <svg
+            className="cosmic-omnibox-icon"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
+          </svg>
+          <input
+            type="text"
+            placeholder="Search Google or enter URL (e.g. claude.ai)..."
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="cosmic-omnibox-input"
+            aria-label="Address and search bar"
+          />
+          {inputValue && (
+            <button
+              type="button"
+              onClick={() => {
+                setInputValue('')
+                onNavigate('')
+              }}
+              className="cosmic-omnibox-clear"
+              title="Clear input"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        {/* Right Actions: Observability + API Drawer + Circular Profile Avatar Menu */}
+        <div className="cosmic-nav-actions">
+          <button
+            type="button"
+            onClick={onOpenObservability}
+            className="cosmic-nav-btn"
+            title="Company Scrape Observability"
+            aria-label="Observability"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth="2"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
               />
             </svg>
-            <input
-              type="text"
-              placeholder="Search Google or type a URL (e.g. claude.ai)..."
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              className="w-full bg-transparent text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono"
-            />
-            {inputValue && (
-              <button
-                type="button"
-                onClick={() => setInputValue('')}
-                className="text-slate-500 hover:text-slate-300 ml-1 text-xs"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
+          </button>
 
-        {/* Scope Avatar Dropdown Menu (Company & Profile Switcher) */}
-        <div className="shrink-0">
+          <button
+            type="button"
+            onClick={onToggleRightSidebar}
+            className="cosmic-nav-btn"
+            title="Toggle API & Network Drawer"
+            aria-label="Network API Monitor"
+            style={{ color: '#A78BFA' }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </button>
+
+          {/* Chrome-Style Circular Profile Avatar Menu (Images 2 & 4 Parity) */}
           <ScopeAvatarMenu
             activeCompany={activeCompany}
             companies={companies}
@@ -164,60 +269,27 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
             onCreateCompany={onCreateCompany}
             onSelectProfile={onSelectProfile}
             onOpenObservability={onOpenObservability}
+            onOpenAddProfile={onOpenAddProfile}
+            onOpenSettings={onOpenSettings}
           />
-        </div>
-
-        {/* Right Tools Controls */}
-        <div className="flex items-center gap-1 shrink-0 text-slate-400">
-          <button
-            type="button"
-            onClick={onToggleFullScreen}
-            className={`p-1.5 rounded-lg hover:text-slate-100 hover:bg-[#1E222D] transition-colors ${
-              isFullScreen ? 'text-[#FF5500]' : ''
-            }`}
-            title="Toggle 100% Full-Screen Browsing (Ctrl+B)"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleRightSidebar}
-            className="p-1.5 rounded-lg hover:text-slate-100 hover:bg-[#1E222D] transition-colors"
-            title="Toggle Right AI & Tools Strip"
-          >
-            <svg className="w-4 h-4 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-          </button>
         </div>
       </div>
 
-      {/* Bookmarks Bar (Matching Image 4) */}
-      <div className="flex items-center gap-1.5 px-3 py-1 bg-[#0E1017] border-t border-[#2A2F3D]/50 text-[11px] overflow-x-auto no-scrollbar">
-        <span className="text-slate-500 font-medium px-1 flex items-center gap-1">
-          <svg className="w-3 h-3 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z" />
-          </svg>
-          Bookmarks:
-        </span>
+      {/* Row 3: Bookmarks Bar */}
+      <div className="cosmic-bookmarks-bar" aria-label="Bookmarks bar">
         {DEFAULT_BOOKMARKS.map((bm) => (
           <button
             key={bm.name}
             type="button"
             onClick={() => onNavigate(bm.url)}
-            className="flex items-center gap-1 px-2 py-0.5 rounded text-slate-300 hover:text-white hover:bg-[#161922] transition-colors whitespace-nowrap"
+            className="cosmic-bookmark-item"
+            title={`Open ${bm.name} (${bm.url})`}
           >
+            <span>{bm.icon}</span>
             <span>{bm.name}</span>
           </button>
         ))}
       </div>
-    </div>
+    </header>
   )
 }
