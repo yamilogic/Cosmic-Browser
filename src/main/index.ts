@@ -81,6 +81,8 @@ if (typeof (app as unknown as { setDesktopName?: (name: string) => void }).setDe
 app.disableHardwareAcceleration()
 app.commandLine.appendSwitch('disable-gpu')
 app.commandLine.appendSwitch('no-sandbox')
+app.commandLine.appendSwitch('disable-dev-shm-usage')
+app.commandLine.appendSwitch('disable-gpu-compositing')
 nativeTheme.themeSource = 'dark'
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 if (!gotSingleInstanceLock) {
@@ -176,7 +178,7 @@ if (!gotSingleInstanceLock) {
       icon: appWindowIcon.isEmpty() ? icon : appWindowIcon,
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
-        sandbox: true,
+        sandbox: false,
         contextIsolation: true,
         nodeIntegration: false
       }
@@ -236,6 +238,27 @@ if (!gotSingleInstanceLock) {
 
     mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
       console.log(`[Renderer Console level=${level} line=${line} source=${sourceId}]: ${message}`)
+    })
+
+    mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+      console.error(`[Renderer Load Failed] code=${errorCode} desc=${errorDescription} url=${validatedURL}`)
+    })
+
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      console.error(`[Render Process Gone] reason=${details.reason} exitCode=${details.exitCode}`)
+    })
+
+    mainWindow.webContents.on('did-finish-load', async () => {
+      console.log(`[Renderer Loaded] URL=${mainWindow?.webContents.getURL()}`)
+      setTimeout(async () => {
+        try {
+          const rootContent = await mainWindow?.webContents.executeJavaScript('document.getElementById("root")?.innerHTML')
+          console.log(`[Renderer DOM #root content length]:`, rootContent ? rootContent.length : 0)
+          console.log(`[Renderer DOM #root snippet]:`, rootContent ? rootContent.slice(0, 300) : 'EMPTY')
+        } catch (e) {
+          console.error(`[Renderer Eval Error]:`, e)
+        }
+      }, 500)
     })
 
     if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
