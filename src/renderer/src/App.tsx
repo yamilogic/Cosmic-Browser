@@ -26,7 +26,7 @@ import { CardAddModal } from './components/dashboard/CardAddModal'
 import type { DashboardProject, ProfileHub } from '../../shared/dashboard-contract'
 import type { Company } from '../../shared/company-contract'
 import { DualSidebarLayout } from './components/layout/DualSidebarLayout'
-import { OmniboxBar } from './components/browser/OmniboxBar'
+import { OmniboxBar, type ProjectCardTabItem } from './components/browser/OmniboxBar'
 import { StartPage } from './components/browser/StartPage'
 import { CreateCardModal } from './components/cards/CreateCardModal'
 import { UniversalApiMonitorDrawer } from './components/network/UniversalApiMonitorDrawer'
@@ -434,6 +434,132 @@ function App(): React.JSX.Element {
       !browserAuthBusy &&
       !showCosmicCard
     )
+  const basicActiveTab = useDashboardStore((s) => s.basicActiveTab)
+  const activeCardProject = useMemo(() => {
+    if (!snapshot || !cosmicSelectedCardId) return null
+    return (snapshot.projects.find((p) => p.project.id === cosmicSelectedCardId)?.project ?? null) as DashboardProject | null
+  }, [snapshot, cosmicSelectedCardId])
+
+  const projectCardTabs = useMemo<ProjectCardTabItem[]>(() => {
+    if (!activeCardProject) return []
+
+    const tabsList: ProjectCardTabItem[] = []
+
+    // 1. Dashboard Tab
+    tabsList.push({
+      id: 'dashboard',
+      title: 'Dashboard',
+      icon: '▦',
+      isActive: !basicActiveTab || basicActiveTab === 'dashboard',
+      onClick: () => {
+        setIsNewTab(false)
+        setShowCompanyObservability(false)
+        setActiveHub(null)
+        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'dashboard')
+        void window.api?.profiles?.setEmbedVisible?.(false)
+        void window.api?.profiles?.clearCardSlackEmbed?.()
+      }
+    })
+
+    // 2. Agent AI Tab
+    tabsList.push({
+      id: 'ai',
+      title: 'Agent AI',
+      icon: '🤖',
+      isActive: basicActiveTab === 'ai' || basicActiveTab === 'xomni',
+      onClick: () => {
+        setIsNewTab(false)
+        setShowCompanyObservability(false)
+        setActiveHub(null)
+        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'xomni')
+        void window.api?.profiles?.setEmbedVisible?.(false)
+        void window.api?.profiles?.clearCardSlackEmbed?.()
+      }
+    })
+
+    // 3. Slack Tab
+    tabsList.push({
+      id: 'slack',
+      title: 'Slack',
+      icon: '💬',
+      isActive: basicActiveTab === 'slack',
+      onClick: () => {
+        setIsNewTab(false)
+        setShowCompanyObservability(false)
+        setActiveHub(null)
+        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'slack')
+      }
+    })
+
+    // 4. Teams Tab (if teams source configured)
+    const hasTeams = activeCardProject.sources?.some((s) => s.platform === 'teams')
+    if (hasTeams) {
+      tabsList.push({
+        id: 'teams',
+        title: 'Teams',
+        icon: '👥',
+        isActive: basicActiveTab === 'teams' || basicActiveTab === 'c:teams',
+        onClick: () => {
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'teams')
+        }
+      })
+    }
+
+    // 5. WhatsApp Tab (if whatsapp source configured)
+    const hasWhatsApp = activeCardProject.sources?.some((s) => s.platform === 'whatsapp')
+    if (hasWhatsApp) {
+      tabsList.push({
+        id: 'whatsapp',
+        title: 'WhatsApp',
+        icon: '🟢',
+        isActive: basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp',
+        onClick: () => {
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'whatsapp')
+        }
+      })
+    }
+
+    // 6. Custom Websites / Preset Links attached to card/profile
+    const cardProfile = profiles.find((p) => p.id === activeCardProject.profileId) ?? profiles[0]
+    const customLinks = cardProfile?.customLinks ?? []
+    customLinks.forEach((link) => {
+      const tabKey = `c:link:${link.id}`
+      tabsList.push({
+        id: tabKey,
+        title: link.name,
+        icon: '🌐',
+        isActive: basicActiveTab === tabKey,
+        onClick: () => {
+          setIsNewTab(false)
+          setShowCompanyObservability(false)
+          setActiveHub(null)
+          useDashboardStore.getState().setBasicNavigation(activeCardProject.id, tabKey)
+        }
+      })
+    })
+
+    // 7. Settings Tab
+    tabsList.push({
+      id: 'settings',
+      title: 'Settings',
+      icon: '⚙️',
+      isActive: basicActiveTab === 'settings',
+      onClick: () => {
+        setIsNewTab(false)
+        setShowCompanyObservability(false)
+        setActiveHub(null)
+        useDashboardStore.getState().setBasicNavigation(activeCardProject.id, 'settings')
+      }
+    })
+
+    return tabsList
+  }, [activeCardProject, basicActiveTab, profiles])
   const wizardOpen = useDashboardStore((s) => s.wizardOpenFor) != null
   const splitOn =
     settings.splitViewEnabled && Boolean(splitSecondary) && !browserAuthBusy && !locked
@@ -947,6 +1073,10 @@ function App(): React.JSX.Element {
         projects={projectsList}
         activeProjectId={cosmicSelectedCardId}
         isNewTab={isNewTab}
+        cosmicLevel1={cosmicLevel1}
+        onSelectLevel1={(lvl) => {
+          useDashboardStore.getState().setCosmicNavigation(lvl, null)
+        }}
         dashboardSlot={<DashboardRail />}
         recentWorkspaces={settings.recentWorkspaces}
         onOpenWorkspace={handleOpenWorkspace}
@@ -965,7 +1095,7 @@ function App(): React.JSX.Element {
           setIsNewTab(false)
           setShowCompanyObservability(false)
           setActiveHub(null)
-          useDashboardStore.getState().setCosmicNavigation('all', projectId)
+          useDashboardStore.getState().setCosmicNavigation(cosmicLevel1 || 'all', projectId)
           useDashboardStore.getState().openDashboard()
         }}
         onOpenNewTab={handleNewTab}
@@ -993,6 +1123,7 @@ function App(): React.JSX.Element {
           setIsNewTab(false)
           void window.api?.profiles?.setEmbedVisible?.(false)
         }}
+        onOpenSettings={() => setUnifiedSettingsOpen(true)}
         onOpenApiDrawer={(tab) => {
           setApiDrawerState({
             isOpen: true,
@@ -1009,6 +1140,13 @@ function App(): React.JSX.Element {
             profiles={profiles}
             tabs={tabs}
             activeTabId={activeTabId}
+            activeProjectName={activeCardProject?.name || activeCardProject?.teamName || null}
+            cardTabs={projectCardTabs}
+            onAddWebsiteToCard={() => {
+              if (activeCardProject) {
+                setCardAddProject(activeCardProject)
+              }
+            }}
             onSelectTab={handleSelectTab}
             onCloseTab={handleCloseTab}
             onNewTab={handleNewTab}

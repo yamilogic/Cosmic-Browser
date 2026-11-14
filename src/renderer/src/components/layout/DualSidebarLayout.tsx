@@ -12,17 +12,20 @@ interface DualSidebarLayoutProps {
   projects: DashboardProject[]
   activeProjectId: string | null
   isNewTab: boolean
+  cosmicLevel1?: string
 
   // Actions
   onSelectCompany: (company: Company) => void
   onCreateCompany: (name: string) => Promise<void>
   onSelectProfile: (profile: Profile) => void
+  onSelectLevel1?: (level1: string) => void
   onSelectProject: (projectId: string) => void
   onOpenNewTab: () => void
   onOpenCreateCard: () => void
   onOpenObservability: () => void
   onOpenApiDrawer: (tab?: 'apis' | 'logs' | 'auth') => void
   onOpenHub?: () => void
+  onOpenSettings?: () => void
   dashboardSlot?: React.ReactNode
   recentWorkspaces?: Array<{ profileId: string; appId: any; teamId: string; name?: string }>
   onOpenWorkspace?: (profileId: string, appId: any, teamId: string) => void
@@ -36,19 +39,22 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
   activeCompany,
   companies,
   activeProfile: _activeProfile,
-  profiles: _profiles,
+  profiles,
   projects,
   activeProjectId,
   isNewTab,
+  cosmicLevel1 = 'all',
   onSelectCompany,
   onCreateCompany,
   onSelectProfile: _onSelectProfile,
+  onSelectLevel1,
   onSelectProject,
   onOpenNewTab,
   onOpenCreateCard,
   onOpenObservability,
   onOpenApiDrawer,
   onOpenHub,
+  onOpenSettings,
   dashboardSlot,
   recentWorkspaces,
   onOpenWorkspace,
@@ -59,6 +65,7 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
   const [showAddCompanyModal, setShowAddCompanyModal] = useState(false)
   const [newCompanyName, setNewCompanyName] = useState('')
   const [isSubmittingCompany, setIsSubmittingCompany] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   // Listen to Ctrl+B for instant sidebar collapse/expand
   useEffect(() => {
@@ -72,10 +79,31 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  // All selectable profiles (excluding global account singleton)
+  const selectableProfiles = profiles.filter((p) => p.id !== 'global-account-profile')
+
+  // Filter projects by active scope (cosmicLevel1: 'all', 'global', or profileId)
+  const scopedProjects = projects.filter((p) => {
+    if (!cosmicLevel1 || cosmicLevel1 === 'all' || cosmicLevel1 === 'global') {
+      return true
+    }
+    return p.profileId === cosmicLevel1
+  })
+
+  // Filter by live search query
+  const query = searchQuery.trim().toLowerCase()
+  const displayProjects = query
+    ? scopedProjects.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          (p.clientName && p.clientName.toLowerCase().includes(query))
+      )
+    : scopedProjects
+
   // Categorize cards by type
-  const freelanceCards = projects.filter((p) => !p.cardType || p.cardType === 'freelance')
-  const contentCards = projects.filter((p) => p.cardType === 'content_creation')
-  const scraperCards = projects.filter((p) => p.cardType === 'knowledge_scraper')
+  const freelanceCards = displayProjects.filter((p) => !p.cardType || p.cardType === 'freelance')
+  const contentCards = displayProjects.filter((p) => p.cardType === 'content_creation')
+  const scraperCards = displayProjects.filter((p) => p.cardType === 'knowledge_scraper')
 
   const handleAddCompanySubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
@@ -175,8 +203,62 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
             </button>
           </div>
 
-          {/* Quick Actions (Start Page, Observability, Hub) */}
+          {/* Quick Actions (Start Page, Observability, Hub) + Scope & Search */}
           <div className="cosmic-sidebar-nav">
+            {/* Familiar Cosmic Scope Dropdown */}
+            {!leftCollapsed && (
+              <div className="cosmic-scope-selector-container">
+                <select
+                  id="cosmic-level1-select"
+                  aria-label="Scope Selector"
+                  value={cosmicLevel1}
+                  onChange={(e) => onSelectLevel1?.(e.target.value)}
+                  className="cosmic-level1-select"
+                  title="Switch Profile / All Projects Scope"
+                >
+                  <option value="all">▦ All Projects</option>
+                  <option value="global">🌐 Global Accounts</option>
+                  {selectableProfiles.length > 0 && (
+                    <optgroup label="Profiles">
+                      {selectableProfiles.map((p) => {
+                        const label = p.customName || p.displayName || 'Profile'
+                        return (
+                          <option key={p.id} value={p.id}>
+                            👤 {label}
+                          </option>
+                        )
+                      })}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+            )}
+
+            {/* Fast Live Search Bar */}
+            {!leftCollapsed && (
+              <div className="cosmic-search-box">
+                <span className="cosmic-search-icon">🔍</span>
+                <input
+                  type="text"
+                  placeholder="Search cards..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="cosmic-search-input"
+                  aria-label="Search cards"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="cosmic-search-clear"
+                    title="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={onOpenNewTab}
@@ -241,29 +323,37 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
           {/* Categorized Project Cards (Freelance, Content Creation, Auto Knowledge Scraper) */}
           {!leftCollapsed ? (
             <div className="cosmic-cards-container">
-              {/* 1. Freelancing Project Cards */}
-              <div>
-                <div className="cosmic-card-group-header">
-                  <span>💼 Freelancing</span>
-                  <span>{freelanceCards.length}</span>
+              {displayProjects.length === 0 && (
+                <div style={{ padding: '16px 8px', textAlign: 'center', color: '#727A8C', fontSize: '11.5px', lineHeight: 1.5 }}>
+                  <p>{query ? `No cards match "${searchQuery}"` : 'No project cards under this scope.'}</p>
                 </div>
-                {freelanceCards.map((card) => {
-                  const isActive = card.id === activeProjectId
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => onSelectProject(card.id)}
-                      className={`cosmic-card-item ${isActive ? 'is-active' : ''}`}
-                    >
-                      <span style={{ fontSize: '12px' }}>📁</span>
-                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {card.name}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              )}
+
+              {/* 1. Freelancing Project Cards */}
+              {freelanceCards.length > 0 && (
+                <div>
+                  <div className="cosmic-card-group-header">
+                    <span>💼 Freelancing</span>
+                    <span>{freelanceCards.length}</span>
+                  </div>
+                  {freelanceCards.map((card) => {
+                    const isActive = card.id === activeProjectId
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => onSelectProject(card.id)}
+                        className={`cosmic-card-item ${isActive ? 'is-active' : ''}`}
+                      >
+                        <span style={{ fontSize: '12px' }}>📁</span>
+                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {card.name}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
 
               {/* 2. Content Creation Project Cards */}
               <div>
@@ -356,7 +446,7 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
             </div>
           )}
 
-          {/* Footer: + New Project Card Button */}
+          {/* Footer: + New Project Card Button & Fast Action Buttons */}
           <div className="cosmic-sidebar-footer">
             <button
               type="button"
@@ -367,6 +457,35 @@ export const DualSidebarLayout: React.FC<DualSidebarLayoutProps> = ({
               <span>+</span>
               {!leftCollapsed && <span>New Project Card</span>}
             </button>
+
+            {!leftCollapsed && (
+              <div className="cosmic-sidebar-footer-actions">
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="cosmic-sidebar-action-btn"
+                    title="Global Settings Hub"
+                    aria-label="Settings"
+                  >
+                    <span>⚙️</span>
+                    <span>Settings</span>
+                  </button>
+                )}
+                {onOpenHub && (
+                  <button
+                    type="button"
+                    onClick={onOpenHub}
+                    className="cosmic-sidebar-action-btn"
+                    title="Profiles Hub"
+                    aria-label="Profiles Hub"
+                  >
+                    <span>👥</span>
+                    <span>Profiles</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </aside>
 

@@ -9,6 +9,14 @@ export interface BrowserTab {
   url: string
 }
 
+export interface ProjectCardTabItem {
+  id: string
+  title: string
+  icon: string
+  isActive?: boolean
+  onClick: () => void
+}
+
 interface OmniboxBarProps {
   currentUrl: string
   activeCompany: Company | null
@@ -17,6 +25,9 @@ interface OmniboxBarProps {
   profiles: Profile[]
   tabs?: BrowserTab[]
   activeTabId?: string
+  activeProjectName?: string | null
+  cardTabs?: ProjectCardTabItem[]
+  onAddWebsiteToCard?: () => void
   onSelectTab?: (id: string) => void
   onCloseTab?: (id: string) => void
   onNewTab?: () => void
@@ -52,6 +63,9 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   profiles,
   tabs = [{ id: 'tab_home', title: 'New Tab', url: '' }],
   activeTabId = 'tab_home',
+  activeProjectName,
+  cardTabs,
+  onAddWebsiteToCard,
   onSelectTab,
   onCloseTab,
   onNewTab,
@@ -99,10 +113,73 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
 
   return (
     <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
-      {/* Row 1: Chrome Tab Strip (Matching Image 4) */}
+      {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs) */}
       <div className="cosmic-tab-strip" role="tablist">
+        {/* If an active project is selected, project its inner workspace sections as tabs */}
+        {cardTabs && cardTabs.length > 0 && (
+          <>
+            {activeProjectName && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '0 8px',
+                  height: '28px',
+                  marginRight: '4px',
+                  marginBottom: '3px',
+                  background: 'rgba(255, 85, 0, 0.12)',
+                  border: '1px solid rgba(255, 85, 0, 0.25)',
+                  borderRadius: '6px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  color: '#FFA066',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
+                }}
+                title={`Active Project Card: ${activeProjectName}`}
+              >
+                <span>📁</span>
+                <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {activeProjectName}
+                </span>
+              </div>
+            )}
+
+            {cardTabs.map((ct) => (
+              <div
+                key={ct.id}
+                role="tab"
+                aria-selected={ct.isActive}
+                className={`cosmic-tab is-card-tab ${ct.isActive ? 'is-active' : ''}`}
+                onClick={ct.onClick}
+                title={ct.title}
+              >
+                <span className="cosmic-tab-favicon">{ct.icon}</span>
+                <span className="cosmic-tab-title">{ct.title}</span>
+              </div>
+            ))}
+
+            {onAddWebsiteToCard && (
+              <button
+                type="button"
+                className="cosmic-tab-add-website"
+                onClick={onAddWebsiteToCard}
+                title="Attach website / web tool to this project card"
+              >
+                <span>+</span>
+                <span>Add Website</span>
+              </button>
+            )}
+
+            <div className="cosmic-tab-divider" aria-hidden />
+          </>
+        )}
+
+        {/* Standard Browser Tabs */}
         {tabs.map((tab) => {
-          const isActive = tab.id === activeTabId
+          const isCardTabActive = Boolean(cardTabs && cardTabs.some((ct) => ct.isActive))
+          const isActive = tab.id === activeTabId && !isCardTabActive
           return (
             <div
               key={tab.id}

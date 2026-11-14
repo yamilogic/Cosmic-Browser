@@ -66,7 +66,7 @@ svg {
   align-items: center;
   gap: 8px;
   height: 34px;
-  min-width: 120px;
+  min-width: 100px;
   max-width: 200px;
   padding: 0 12px;
   background: #151822;
@@ -91,6 +91,46 @@ svg {
   color: #FFFFFF;
   border-color: #232734;
   font-weight: 600;
+}
+.cosmic-tab.is-card-tab {
+  border-top: 2px solid #FF5500;
+}
+.cosmic-tab.is-card-tab.is-active {
+  background: #181A24;
+  color: #FFFFFF;
+  border-top-color: #FF5500;
+}
+
+.cosmic-tab-divider {
+  width: 1px;
+  height: 20px;
+  background: #232734;
+  margin: 0 4px 6px 4px;
+  flex-shrink: 0;
+}
+
+.cosmic-tab-add-website {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  margin-bottom: 3px;
+  border-radius: 6px;
+  background: rgba(255, 85, 0, 0.1);
+  border: 1px dashed rgba(255, 85, 0, 0.4);
+  color: #FFA066;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cosmic-tab-add-website:hover {
+  background: rgba(255, 85, 0, 0.22);
+  border-color: #FF5500;
+  color: #FFFFFF;
 }
 .cosmic-tab-favicon {
   width: 15px;
@@ -488,9 +528,93 @@ svg {
   padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   border-bottom: 1px solid #232734;
   flex-shrink: 0;
+}
+
+/* Familiar Scope Dropdown (All Projects / Global / User Profiles) */
+.cosmic-scope-selector-container {
+  width: 100%;
+}
+
+.cosmic-level1-select {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 7px;
+  background: #151822;
+  color: #FFFFFF;
+  border: 1px solid #282D3D;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.cosmic-level1-select:hover {
+  border-color: #3E455B;
+}
+.cosmic-level1-select:focus {
+  border-color: #FF5500;
+}
+.cosmic-level1-select optgroup {
+  background: #151822;
+  color: #8C94A6;
+  font-weight: 700;
+}
+.cosmic-level1-select option {
+  background: #181A24;
+  color: #FFFFFF;
+  padding: 4px;
+}
+
+/* Fast Live Search Bar for Cards */
+.cosmic-search-box {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+  height: 30px;
+  background: #0A0B0E;
+  border: 1px solid #232734;
+  border-radius: 6px;
+  padding: 0 8px;
+  transition: all 0.15s ease;
+}
+.cosmic-search-box:focus-within {
+  border-color: #FF5500;
+  box-shadow: 0 0 0 2px rgba(255, 85, 0, 0.15);
+}
+.cosmic-search-icon {
+  font-size: 12px;
+  margin-right: 6px;
+  color: #727A8C;
+  line-height: 1;
+}
+.cosmic-search-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ECEEF3;
+  font-size: 12px;
+  font-family: inherit;
+  width: 100%;
+}
+.cosmic-search-input::placeholder {
+  color: #5C6374;
+}
+.cosmic-search-clear {
+  border: none;
+  background: transparent;
+  color: #727A8C;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+.cosmic-search-clear:hover {
+  color: #FFFFFF;
 }
 
 .cosmic-nav-pill {
@@ -570,6 +694,37 @@ svg {
   padding: 10px 8px;
   border-top: 1px solid #232734;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cosmic-sidebar-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cosmic-sidebar-action-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #232734;
+  background: #141620;
+  color: #A0A8BA;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cosmic-sidebar-action-btn:hover {
+  background: #1E2230;
+  color: #FFFFFF;
+  border-color: #353B4F;
 }
 
 .cosmic-btn-primary {

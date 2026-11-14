@@ -194,12 +194,19 @@ export function CosmicWorkspaceView({
   }
 
   const effectiveNav = useMemo(() => {
-    if (sidebarLook !== 'basic') return nav
+    if (sidebarLook !== 'basic' && sidebarLook !== 'new-cosmic') return nav
     if (!basicActiveTab || basicActiveTab === 'dashboard') {
       return {
         ...nav,
         openGroup: 'dash' as const,
         selection: null
+      }
+    }
+    if (basicActiveTab === 'ai' || basicActiveTab === 'xomni') {
+      return {
+        ...nav,
+        openGroup: 'xomni' as const,
+        selection: 'xomni' as any
       }
     }
     if (basicActiveTab === 'slack') {
@@ -209,18 +216,25 @@ export function CosmicWorkspaceView({
         selection: 's:team' as const
       }
     }
-    if (basicActiveTab === 'teams') {
+    if (basicActiveTab === 'teams' || basicActiveTab === 'c:teams') {
       return {
         ...nav,
         openGroup: 'slack' as const,
         selection: 'c:teams' as const
       }
     }
-    if (basicActiveTab === 'whatsapp') {
+    if (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp') {
       return {
         ...nav,
         openGroup: 'slack' as const,
         selection: 'c:whatsapp' as const
+      }
+    }
+    if (basicActiveTab === 'settings') {
+      return {
+        ...nav,
+        openGroup: 'settings' as const,
+        selection: null
       }
     }
     if (
@@ -241,10 +255,10 @@ export function CosmicWorkspaceView({
     return null
   }
 
-  // In Basic look: full-screen end-to-end view without card chrome or duplicate sidebar
-  if (sidebarLook === 'basic') {
+  // In Basic or New Cosmic look: full-screen end-to-end view without duplicate inner sidebar
+  if (sidebarLook === 'basic' || sidebarLook === 'new-cosmic') {
     return (
-      <ErrorBoundary label="cosmic-workspace-view-basic">
+      <ErrorBoundary label="cosmic-workspace-view-content">
         <div
           className="cosmic-full-workspace basic-mode-workspace"
           style={{
