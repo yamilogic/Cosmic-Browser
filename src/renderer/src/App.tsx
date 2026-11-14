@@ -497,6 +497,7 @@ function App(): React.JSX.Element {
 
   const handleOpenPlatformControl = useCallback(() => {
     if (activePlatformSource) {
+      void window.api?.profiles?.setEmbedVisible?.(false)
       setControlModalSource(activePlatformSource)
     } else {
       setRightControlSidebarOpen((prev) => !prev)
@@ -1013,9 +1014,58 @@ function App(): React.JSX.Element {
     !createCardModalOpen
   )
 
+  const isAnyOverlayModalOpen = Boolean(
+    controlModalSource ||
+    tabInfoModalOpen ||
+    unifiedSettingsOpen ||
+    cmdkOpen ||
+    apiDrawerState.isOpen ||
+    platformSettings ||
+    addPlatformOpen ||
+    accountsModalOpen ||
+    showOnboarding ||
+    newProjectModalOpen ||
+    newProfileModalOpen ||
+    cardPickerOpen ||
+    cardAddProject ||
+    sidebarDeleteTarget ||
+    createCardModalOpen
+  )
+
   useEffect(() => {
-    void window.api.profiles.setEmbedVisible(showEmbed)
-  }, [showEmbed])
+    if (isAnyOverlayModalOpen) {
+      void window.api?.profiles?.setEmbedVisible?.(false)
+    } else {
+      const shouldBeVisible = Boolean(
+        adminAuthenticated &&
+        !isNewTab &&
+        !showCompanyObservability &&
+        !activeHub &&
+        !showDashboard &&
+        !wizardOpen &&
+        !browserAuthBusy &&
+        !locked &&
+        ((topbarMode === 'browser' && activeCustomLinkId) ||
+         (topbarMode === 'card' && (basicActiveTab === 'slack' || basicActiveTab === 'teams' || basicActiveTab === 'whatsapp' || basicActiveTab?.startsWith('c:'))))
+      )
+      if (shouldBeVisible) {
+        void window.api?.profiles?.setEmbedVisible?.(true)
+      }
+    }
+  }, [
+    isAnyOverlayModalOpen,
+    adminAuthenticated,
+    isNewTab,
+    showCompanyObservability,
+    activeHub,
+    showDashboard,
+    wizardOpen,
+    browserAuthBusy,
+    locked,
+    topbarMode,
+    activeCustomLinkId,
+    basicActiveTab
+  ])
 
   useEffect(() => {
     if (showDashboard) {
@@ -1488,7 +1538,6 @@ function App(): React.JSX.Element {
           onSelectProfile={(p) => {
             void handleSelectProfile(p.id)
           }}
-          platformControl={activePlatformControl}
           rightSidebarOpen={rightControlSidebarOpen}
           onToggleRightSidebar={() => {
             setRightControlSidebarOpen((prev) => {
@@ -1892,7 +1941,10 @@ function App(): React.JSX.Element {
           open={Boolean(controlModalSource)}
           project={activeCardProject}
           source={controlModalSource}
-          onClose={() => setControlModalSource(null)}
+          onClose={() => {
+            setControlModalSource(null)
+            void window.api?.profiles?.setEmbedVisible?.(true)
+          }}
           onSaved={() => {
             void useDashboardStore.getState().loadSnapshot()
             setToast('Platform settings saved.')
@@ -1903,7 +1955,10 @@ function App(): React.JSX.Element {
       {/* Centered Tab Info Modal (Company, Profile, Project, URL, Status) */}
       <TabInfoModal
         open={tabInfoModalOpen}
-        onClose={() => setTabInfoModalOpen(false)}
+        onClose={() => {
+          setTabInfoModalOpen(false)
+          void window.api?.profiles?.setEmbedVisible?.(true)
+        }}
         currentUrl={activeViewUrl}
         activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
         companyName={activeCompany?.name}

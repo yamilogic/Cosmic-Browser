@@ -47,11 +47,6 @@ interface OmniboxBarProps {
   onSelectProfile: (profile: Profile) => void
   onToggleRightSidebar?: () => void
   rightSidebarOpen?: boolean
-  platformControl?: {
-    platform: string
-    label: string
-    onClick: () => void
-  } | null
   onToggleFullScreen: () => void
   onOpenObservability: () => void
   onOpenAddProfile?: () => void
@@ -110,7 +105,6 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onSelectProfile,
   onToggleRightSidebar,
   rightSidebarOpen = false,
-  platformControl = null,
   onToggleFullScreen: _onToggleFullScreen,
   onOpenObservability,
   onOpenAddProfile,
@@ -556,19 +550,8 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
           ))}
         </div>
 
-        {/* Right side of Bookmarks Bar: Platform Control Button (if applicable) & Right Sidebar Collapse Toggle */}
+        {/* Right side of Bookmarks Bar: Right Sidebar Collapse Toggle */}
         <div className="cosmic-bookmarks-right-actions">
-          {platformControl && (
-            <button
-              type="button"
-              onClick={platformControl.onClick}
-              className="cosmic-bookmark-control-btn"
-              title={`Open ${platformControl.label} configuration and scraping`}
-            >
-              <span style={{ fontSize: '11px' }}>⚙️</span>
-              <span>{platformControl.label}</span>
-            </button>
-          )}
           {onToggleRightSidebar && (
             <button
               type="button"

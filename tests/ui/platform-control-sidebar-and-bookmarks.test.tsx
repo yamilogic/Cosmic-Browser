@@ -3,6 +3,7 @@ import { render, fireEvent, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OmniboxBar } from '../../src/renderer/src/components/browser/OmniboxBar'
 import { PlatformControlSidebar } from '../../src/renderer/src/platforms/components/PlatformControlSidebar'
+import { RightTabActionSidebar } from '../../src/renderer/src/platforms/components/RightTabActionSidebar'
 import type { DashboardProject, ProjectSource } from '../../src/shared/dashboard-contract'
 
 describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
@@ -62,8 +63,7 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     updatedAt: new Date().toISOString()
   }
 
-  it('renders [ ⚙️ Slack Control ] button and right [ ▯ ] collapse toggle when platformControl is present', () => {
-    const handleControlClick = vi.fn()
+  it('renders only the right [ ▯ ] collapse toggle in bookmarks bar without redundant platform control button', () => {
     const handleToggleRight = vi.fn()
 
     render(
@@ -82,62 +82,62 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
         onSelectProfile={vi.fn()}
         onToggleFullScreen={vi.fn()}
         onOpenObservability={vi.fn()}
-        platformControl={{
-          platform: 'slack',
-          label: 'Slack Control',
-          onClick: handleControlClick
-        }}
         rightSidebarOpen={false}
         onToggleRightSidebar={handleToggleRight}
       />
     )
 
-    // Verify Slack Control button exists
-    const controlBtn = screen.getByRole('button', { name: /Slack Control/i })
-    expect(controlBtn).toBeDefined()
+    // Redundant platform control button must NOT exist in the bookmarks bar
+    expect(screen.queryByRole('button', { name: /Slack Control/i })).toBeNull()
 
-    // Clicking Slack Control triggers its handler
-    fireEvent.click(controlBtn)
-    expect(handleControlClick).toHaveBeenCalledTimes(1)
-
-    // Verify right collapse toggle exists and triggers handleToggleRight
+    // Clean right collapse toggle exists and triggers handleToggleRight
     const toggleBtn = screen.getByRole('button', { name: /Show control sidebar/i })
     expect(toggleBtn).toBeDefined()
     fireEvent.click(toggleBtn)
     expect(handleToggleRight).toHaveBeenCalledTimes(1)
   })
 
-  it('hides [ ⚙️ Control ] button when platformControl is null, while keeping right [ ▯ ] collapse toggle', () => {
-    const handleToggleRight = vi.fn()
+  it('renders RightTabActionSidebar with [ ⚙️ Slack Control ], [ ℹ️ Tab Information ], and [ 🔄 Re-authenticate ] buttons', () => {
+    const handleControl = vi.fn()
+    const handleTabInfo = vi.fn()
+    const handleReauth = vi.fn()
 
     render(
-      <OmniboxBar
-        currentUrl="https://claude.ai"
-        activeCompany={null}
-        companies={[]}
-        activeProfile={null}
-        profiles={[]}
-        onNavigate={vi.fn()}
-        onGoBack={vi.fn()}
-        onGoForward={vi.fn()}
-        onReload={vi.fn()}
-        onSelectCompany={vi.fn()}
-        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
-        onSelectProfile={vi.fn()}
-        onToggleFullScreen={vi.fn()}
-        onOpenObservability={vi.fn()}
-        platformControl={null}
-        rightSidebarOpen={false}
-        onToggleRightSidebar={handleToggleRight}
+      <RightTabActionSidebar
+        open={true}
+        onClose={vi.fn()}
+        currentUrl="https://app.slack.com/client/T12345"
+        activeTabTitle="agentworkprojecttesting"
+        platformControl={{
+          platform: 'slack',
+          label: 'Slack Control',
+          onClick: handleControl
+        }}
+        onOpenTabInfo={handleTabInfo}
+        onReauthenticate={handleReauth}
+        companyName="Acme Corp"
+        profileName="Personal"
+        projectName="Ashutosh-testing"
       />
     )
 
-    // Verify platform control button is NOT in document
-    expect(screen.queryByRole('button', { name: /⚙️.*Control/i })).toBeNull()
+    // Verify Slack Control button exists in sidebar and triggers handler
+    const controlBtn = screen.getByRole('button', { name: /Slack Control/i })
+    expect(controlBtn).toBeDefined()
+    fireEvent.click(controlBtn)
+    expect(handleControl).toHaveBeenCalledTimes(1)
 
-    // Verify right collapse toggle still exists
-    const toggleBtn = screen.getByRole('button', { name: /Show control sidebar/i })
-    expect(toggleBtn).toBeDefined()
+    // Verify Tab Info button exists in sidebar and triggers handler
+    const tabInfoBtn = screen.getByRole('button', { name: /Tab Information/i })
+    expect(tabInfoBtn).toBeDefined()
+    fireEvent.click(tabInfoBtn)
+    expect(handleTabInfo).toHaveBeenCalledTimes(1)
+
+    // Verify Re-authenticate button exists in sidebar and triggers handler
+    const reauthBtn = screen.getByRole('button', { name: /Re-authenticate Workspace/i })
+    expect(reauthBtn).toBeDefined()
+    fireEvent.click(reauthBtn)
+    expect(handleReauth).toHaveBeenCalledTimes(1)
   })
 
   it('renders PlatformControlSidebar with header, tabs, 4-tier channel checkboxes, and sticky bottom re-authenticate button', () => {
