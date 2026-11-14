@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, fireEvent, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { OmniboxBar } from '../../src/renderer/src/components/browser/OmniboxBar'
+import { OmniboxBar, type ProjectCardTabItem } from '../../src/renderer/src/components/browser/OmniboxBar'
 
 describe('Multi-Tab Creation & Browser Mode Isolation', () => {
   const baseProps = {
@@ -266,5 +266,80 @@ describe('Multi-Tab Creation & Browser Mode Isolation', () => {
     expect(cardOption).toBeDefined()
     fireEvent.click(cardOption)
     expect(handleSelectProject).toHaveBeenCalledWith('proj-2')
+  })
+
+  it('renders dynamic tab strip with flex expansion, locked controls, and auto-scrolling', () => {
+    const handleNewTab = vi.fn()
+    const handleSelectTab = vi.fn()
+    const initialTabs = [
+      { id: 'tab_1', title: 'Tab 1', url: 'https://example.com' },
+      { id: 'tab_2', title: 'Tab 2', url: 'https://github.com' }
+    ]
+
+    const cardSettingsTab: ProjectCardTabItem = {
+      id: 'settings',
+      title: 'Settings',
+      icon: '⚙️',
+      isActive: false,
+      onClick: vi.fn()
+    }
+
+    const { container, rerender } = render(
+      <OmniboxBar
+        {...baseProps}
+        currentUrl="https://example.com"
+        tabs={initialTabs}
+        activeTabId="tab_1"
+        activeMode="browser"
+        cardSettingsTab={cardSettingsTab}
+        onNewTab={handleNewTab}
+        onSelectTab={handleSelectTab}
+        onCloseTab={vi.fn()}
+      />
+    )
+
+    const scrollArea = container.querySelector('.cosmic-tabs-scroll-area') as HTMLElement
+    expect(scrollArea).not.toBeNull()
+
+    const newTabBtn = screen.getByLabelText('Open new tab')
+    expect(newTabBtn).not.toBeNull()
+    expect(scrollArea.contains(newTabBtn)).toBe(true)
+
+    const lockedControls = container.querySelector('.cosmic-tabs-locked-controls')
+    expect(lockedControls).not.toBeNull()
+    // Locked controls must be outside the scroll area so they never get scrolled away
+    expect(scrollArea.contains(lockedControls!)).toBe(false)
+
+    // Mock scrollTo on scrollArea
+    const scrollToMock = vi.fn()
+    scrollArea.scrollTo = scrollToMock
+
+    // Re-render with an added tab (simulating + click)
+    const expandedTabs = [
+      ...initialTabs,
+      { id: 'tab_3', title: 'Tab 3', url: 'cosmic://newtab' }
+    ]
+
+    rerender(
+      <OmniboxBar
+        {...baseProps}
+        currentUrl="cosmic://newtab"
+        tabs={expandedTabs}
+        activeTabId="tab_3"
+        activeMode="browser"
+        cardSettingsTab={cardSettingsTab}
+        onNewTab={handleNewTab}
+        onSelectTab={handleSelectTab}
+        onCloseTab={vi.fn()}
+      />
+    )
+
+    // Verify scrollTo was called to keep new tab and '+' in view
+    expect(scrollToMock).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: 'smooth' })
+    )
+
+    // Verify new tab is in DOM inside scroll area
+    expect(screen.getByText('Tab 3')).not.toBeNull()
   })
 })

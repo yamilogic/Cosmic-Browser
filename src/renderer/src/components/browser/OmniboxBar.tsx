@@ -211,12 +211,37 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
     }
   }, [])
 
+  const tabsScrollRef = useRef<HTMLDivElement>(null)
+  const prevTabsCount = useRef(tabs.length)
+
+  // Auto-scroll when new tabs are added so the new tab and the '+' button remain in view
+  useEffect(() => {
+    if (tabs.length > prevTabsCount.current) {
+      if (tabsScrollRef.current && typeof tabsScrollRef.current.scrollTo === 'function') {
+        tabsScrollRef.current.scrollTo({
+          left: tabsScrollRef.current.scrollWidth,
+          behavior: 'smooth'
+        })
+      }
+    }
+    prevTabsCount.current = tabs.length
+  }, [tabs.length])
+
+  // Scroll active tab into view if it was scrolled off
+  useEffect(() => {
+    if (!tabsScrollRef.current || !activeTabId) return
+    const activeEl = tabsScrollRef.current.querySelector<HTMLElement>('.cosmic-tab.is-active')
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+    }
+  }, [activeTabId])
+
   return (
     <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
       {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs + Card Settings + New Tab) */}
       <div className="cosmic-tab-strip" role="tablist">
         {/* Scrollable Tabs Container with Chrome/Brave-style flex shrinking & wheel scroll */}
-        <div className="cosmic-tabs-scroll-area" onWheel={handleTabsWheel}>
+        <div className="cosmic-tabs-scroll-area" ref={tabsScrollRef} onWheel={handleTabsWheel}>
           {/* Top Navbar Selectors: 1. Profile Dropdown, 2. Respective Project Card Dropdown */}
           <div className="cosmic-navbar-selectors-group">
             {/* 1. Profile Selector Dropdown */}
