@@ -97,9 +97,8 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     expect(handleToggleRight).toHaveBeenCalledTimes(1)
   })
 
-  it('renders RightTabActionSidebar with [ ⚙️ Slack Control ], [ ℹ️ Tab Information ], and [ 🔄 Re-authenticate ] buttons', () => {
+  it('renders RightTabActionSidebar with comprehensive inline tab info and [ ⚙️ Slack Control ], [ 🔄 Re-authenticate ] without separate modal button', () => {
     const handleControl = vi.fn()
-    const handleTabInfo = vi.fn()
     const handleReauth = vi.fn()
 
     render(
@@ -113,13 +112,24 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
           label: 'Slack Control',
           onClick: handleControl
         }}
-        onOpenTabInfo={handleTabInfo}
         onReauthenticate={handleReauth}
         companyName="Acme Corp"
         profileName="Personal"
         projectName="Ashutosh-testing"
+        projectClient="Client Beta"
+        platform="slack"
+        connectionStatus="Connected"
       />
     )
+
+    // Verify inline info card displays all details
+    expect(screen.getByText('agentworkprojecttesting')).toBeDefined()
+    expect(screen.getByText(/Acme Corp/i)).toBeDefined()
+    expect(screen.getByText(/Personal/i)).toBeDefined()
+    expect(screen.getByText(/Ashutosh-testing/i)).toBeDefined()
+    expect(screen.getByText(/Client Beta/i)).toBeDefined()
+    expect(screen.getByText(/Connected/i)).toBeDefined()
+    expect(screen.getByText('⚡ SLACK')).toBeDefined()
 
     // Verify Slack Control button exists in sidebar and triggers handler
     const controlBtn = screen.getByRole('button', { name: /Slack Control/i })
@@ -127,11 +137,8 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     fireEvent.click(controlBtn)
     expect(handleControl).toHaveBeenCalledTimes(1)
 
-    // Verify Tab Info button exists in sidebar and triggers handler
-    const tabInfoBtn = screen.getByRole('button', { name: /Tab Information/i })
-    expect(tabInfoBtn).toBeDefined()
-    fireEvent.click(tabInfoBtn)
-    expect(handleTabInfo).toHaveBeenCalledTimes(1)
+    // Redundant Tab Information button must NOT exist
+    expect(screen.queryByRole('button', { name: /Tab Information/i })).toBeNull()
 
     // Verify Re-authenticate button exists in sidebar and triggers handler
     const reauthBtn = screen.getByRole('button', { name: /Re-authenticate Workspace/i })

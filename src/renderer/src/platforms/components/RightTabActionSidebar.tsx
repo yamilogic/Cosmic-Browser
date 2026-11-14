@@ -10,11 +10,15 @@ export interface RightTabActionSidebarProps {
     label: string
     onClick: () => void
   } | null
-  onOpenTabInfo: () => void
   onReauthenticate?: () => void
   companyName?: string | null
   profileName?: string | null
   projectName?: string | null
+  projectClient?: string | null
+  projectDescription?: string | null
+  platform?: string | null
+  connectionStatus?: string | null
+  cardType?: string | null
   initialWidth?: number
   onWidthChange?: (width: number) => void
 }
@@ -25,11 +29,15 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   currentUrl,
   activeTabTitle,
   platformControl,
-  onOpenTabInfo,
   onReauthenticate,
   companyName,
   profileName,
   projectName,
+  projectClient,
+  projectDescription,
+  platform,
+  connectionStatus = 'Connected',
+  cardType,
   initialWidth = 320,
   onWidthChange
 }) => {
@@ -148,45 +156,163 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           gap: 16
         }}
       >
-        {/* Active Tab Preview Card */}
+        {/* Active Tab Comprehensive Info Card */}
         <div
           style={{
             background: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(255, 255, 255, 0.07)',
-            borderRadius: 8,
-            padding: '12px'
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: 10,
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12
           }}
         >
-          <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700, marginBottom: 4 }}>
-            Active Tab
+          {/* Header Row: Label & Status */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+              Active Tab
+            </span>
+            <span
+              style={{
+                fontSize: 10,
+                color: '#4ade80',
+                background: 'rgba(74, 222, 128, 0.1)',
+                border: '1px solid rgba(74, 222, 128, 0.25)',
+                padding: '2px 8px',
+                borderRadius: 12,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4
+              }}
+            >
+              <span>●</span> {connectionStatus || 'Connected'}
+            </span>
           </div>
-          <div style={{ fontSize: 14, fontWeight: 650, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {activeTabTitle || domain || 'Browser Tab'}
+
+          {/* Title & URL */}
+          <div>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 650,
+                color: '#f8fafc',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+              title={activeTabTitle || domain || 'Browser Tab'}
+            >
+              {activeTabTitle || domain || 'Browser Tab'}
+            </div>
+            {currentUrl && (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: '#94a3b8',
+                  background: 'rgba(0, 0, 0, 0.35)',
+                  padding: '5px 8px',
+                  borderRadius: 6,
+                  fontFamily: 'monospace',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  marginTop: 6
+                }}
+                title={currentUrl}
+              >
+                {currentUrl}
+              </div>
+            )}
           </div>
-          {currentUrl && (
-            <div style={{ fontSize: 11, color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 2 }}>
-              {currentUrl}
+
+          {/* Context Details Grid */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 8,
+              marginTop: 2
+            }}
+          >
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.05)',
+                borderRadius: 6,
+                padding: '8px 10px'
+              }}
+            >
+              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Company Scope</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                🏢 {companyName || 'Default Company'}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.05)',
+                borderRadius: 6,
+                padding: '8px 10px'
+              }}
+            >
+              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Profile Identity</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                👤 {profileName || 'Active Profile'}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.05)',
+                borderRadius: 6,
+                padding: '8px 10px'
+              }}
+            >
+              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Project Card</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                📁 {projectName || 'Standalone Tab'}
+              </div>
+              {projectClient && (
+                <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
+                  Client: {projectClient}
+                </div>
+              )}
+            </div>
+
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.05)',
+                borderRadius: 6,
+                padding: '8px 10px'
+              }}
+            >
+              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Card / App Type</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {platform ? `⚡ ${platform.toUpperCase()}` : `🌐 ${cardType || 'Web Tab'}`}
+              </div>
+            </div>
+          </div>
+
+          {projectDescription && (
+            <div
+              style={{
+                fontSize: 11,
+                color: '#94a3b8',
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.05)',
+                borderRadius: 6,
+                padding: '6px 10px',
+                lineHeight: 1.4
+              }}
+            >
+              {projectDescription}
             </div>
           )}
-
-          {/* Context Tag Pills */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
-            {companyName && (
-              <span style={{ fontSize: 10, background: 'rgba(99, 102, 241, 0.15)', color: '#a5b4fc', padding: '2px 6px', borderRadius: 4 }}>
-                🏢 {companyName}
-              </span>
-            )}
-            {profileName && (
-              <span style={{ fontSize: 10, background: 'rgba(168, 85, 247, 0.15)', color: '#d8b4fe', padding: '2px 6px', borderRadius: 4 }}>
-                👤 {profileName}
-              </span>
-            )}
-            {projectName && (
-              <span style={{ fontSize: 10, background: 'rgba(16, 185, 129, 0.15)', color: '#6ee7b7', padding: '2px 6px', borderRadius: 4 }}>
-                📁 {projectName}
-              </span>
-            )}
-          </div>
         </div>
 
         {/* Action Buttons Section */}
@@ -195,7 +321,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             Available Actions
           </div>
 
-          {/* 1. Platform Control Suite Button (if platform has control suite) */}
+          {/* Platform Control Suite Button (if platform has control suite) */}
           {platformControl && (
             <button
               type="button"
@@ -226,36 +352,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             </button>
           )}
 
-          {/* 2. Tab Information Button (Available on ALL tabs) */}
-          <button
-            type="button"
-            onClick={onOpenTabInfo}
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 12,
-              padding: '12px 14px',
-              background: 'rgba(255, 255, 255, 0.04)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              borderRadius: 8,
-              cursor: 'pointer',
-              textAlign: 'left',
-              color: '#f8fafc',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: 20 }}>ℹ️</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 650, fontSize: 13, color: '#e2e8f0' }}>
-                Tab Information
-              </div>
-              <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
-                View company, profile, project card, and connection details
-              </div>
-            </div>
-          </button>
-
-          {/* 3. Re-authenticate Workspace Button (if onReauthenticate passed) */}
+          {/* Re-authenticate Workspace Button (if onReauthenticate passed) */}
           {onReauthenticate && (
             <button
               type="button"

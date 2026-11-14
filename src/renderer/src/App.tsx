@@ -34,7 +34,6 @@ import { CompanyObservabilityView } from './components/observability/CompanyObse
 import { ProfileHubView } from './components/hubs/ProfileHubView'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
-import { TabInfoModal } from './components/browser/TabInfoModal'
 import { PlatformControlModal } from './platforms/components/PlatformControlModal'
 import { sidebarToastFor } from './lib/sidebar-toast'
 import { modKey } from './lib/shortcut-label'
@@ -112,7 +111,6 @@ function App(): React.JSX.Element {
   const [cardAddProject, setCardAddProject] = useState<DashboardProject | null>(null)
   const [activeCustomLinkId, setActiveCustomLinkId] = useState<string | null>(null)
   const [controlModalSource, setControlModalSource] = useState<ProjectSource | null>(null)
-  const [tabInfoModalOpen, setTabInfoModalOpen] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS)
   const [locked, setLocked] = useState(false)
   const [unlocking, setUnlocking] = useState(false)
@@ -1028,7 +1026,6 @@ function App(): React.JSX.Element {
 
   const isAnyOverlayModalOpen = Boolean(
     controlModalSource ||
-    tabInfoModalOpen ||
     unifiedSettingsOpen ||
     cmdkOpen ||
     apiDrawerState.isOpen ||
@@ -1921,7 +1918,6 @@ function App(): React.JSX.Element {
             currentUrl={activeViewUrl}
             activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
             platformControl={activePlatformControl}
-            onOpenTabInfo={() => setTabInfoModalOpen(true)}
             onReauthenticate={activePlatformSource ? () => {
               if (activeCardProject && activePlatformSource) {
                 const pId = activePlatformSource.profileId || activeProfileId || profiles[0]?.id || 'default'
@@ -1937,6 +1933,11 @@ function App(): React.JSX.Element {
             companyName={activeCompany?.name}
             profileName={activeProfile?.displayName || activeProfile?.customName}
             projectName={activeCardProject?.name || activeCardProject?.teamName}
+            projectClient={activeCardProject?.clientName}
+            projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
+            platform={activePlatformControl?.platform}
+            connectionStatus="Connected"
+            cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
             onWidthChange={() => {
               const bounds = viewportBounds()
               if (topbarMode === 'browser' && activeCustomLinkId) {
@@ -1963,25 +1964,6 @@ function App(): React.JSX.Element {
           }}
         />
       )}
-
-      {/* Centered Tab Info Modal (Company, Profile, Project, URL, Status) */}
-      <TabInfoModal
-        open={tabInfoModalOpen}
-        onClose={() => {
-          setTabInfoModalOpen(false)
-          void window.api?.profiles?.setEmbedVisible?.(true)
-        }}
-        currentUrl={activeViewUrl}
-        activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
-        companyName={activeCompany?.name}
-        profileName={activeProfile?.displayName || activeProfile?.customName}
-        projectName={activeCardProject?.name || activeCardProject?.teamName}
-        projectClient={activeCardProject?.clientName}
-        projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
-        platform={activePlatformControl?.platform}
-        connectionStatus="Connected"
-        cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
-      />
 
       {/* Universal Passive API & Network Monitor Drawer (Ticket 06 & 07) */}
       <UniversalApiMonitorDrawer
