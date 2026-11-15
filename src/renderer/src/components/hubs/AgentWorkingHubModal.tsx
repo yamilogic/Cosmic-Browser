@@ -1,5 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react'
-import type { AgentExecutionLog, AgentTriggerType, AgentChannelType } from '../../../../shared/agent-audit-types'
+import type {
+  AgentChannelType,
+  AgentExecutionLog,
+  AgentTriggerType,
+  DashboardExecutionLog
+} from '../../../../shared/agent-audit-types'
 
 export interface AgentWorkingHubModalProps {
   open: boolean
@@ -10,28 +15,28 @@ export interface AgentWorkingHubModalProps {
   agentName?: string
   agentModel?: string
   logs?: AgentExecutionLog[]
+  dashboardLogs?: DashboardExecutionLog[]
 }
 
-const DEFAULT_MOCK_LOGS: AgentExecutionLog[] = [
+const DEFAULT_CHAT_LOGS: AgentExecutionLog[] = [
   {
     id: 'log-1',
-    timestamp: '2026-11-15 14:35:12',
+    timestamp: '2026-11-15 14:32:10',
     triggerType: 'auto_reply',
     channelType: 'dm',
     platform: 'slack',
-    channelName: '@Ankita Manna',
-    sender: 'Ankita Manna',
-    inboundText: 'Hi Ashutosh, can you share an update on the client project settings and when the build is ready?',
+    channelName: '@Ashutosh',
+    sender: 'Client Representative',
+    inboundText: 'Hey team, could we get a quick status update on the staging build?',
     ingestedMessages: [
-      { user: 'Ankita Manna', text: 'Working on updating the client contract today', time: '14:20:01', reason: 'Recent thread context' },
-      { user: 'Ashutosh', text: 'Sure, we have initiated the core overhaul and are testing builds', time: '14:22:15', reason: 'Previous response' },
-      { user: 'Ankita Manna', text: 'Hi Ashutosh, can you share an update on the client project settings and when the build is ready?', time: '14:35:10', reason: 'Direct trigger question' }
+      { user: 'Client Representative', text: 'Hey team, could we get a quick status update on the staging build?', time: '14:32:05', reason: 'Direct inbound client question' },
+      { user: 'You', text: 'Working on final component styling right now.', time: '14:20:12', reason: 'Previous context' }
     ],
-    contextFactors: ['Direct message question detected', 'Active milestone deliverable referenced', 'Read last 20 channel messages'],
+    contextFactors: ['Client DM inquiry', 'Waiting on response > 5 min', 'Milestone 2 active'],
     personaKey: 'friendly',
     personaLabel: 'Friendly & Warm',
-    combinedPrompt: '[ROLE: FRIENDLY]\n[PROJECT: Ashutosh-testing]\n[HISTORY: 3 messages]\n[INSTRUCTION]: Reply politely with timeline status.',
-    agentReply: 'Hi @Ankita Manna! Thanks for reaching out 😊 The client project settings update is completed and we have verified the build. Everything is running smoothly!',
+    combinedPrompt: '[ROLE: FRIENDLY & WARM]\n[PROJECT: Ashutosh-testing]\nContext: Staging build ready.\nReply to client politely.',
+    agentReply: 'Hi! Yes, the staging build is currently passing verification tests. We will have the full release link ready for you within the next 30 minutes!',
     model: 'Nemotron 3.5',
     status: 'delivered'
   },
@@ -78,18 +83,135 @@ const DEFAULT_MOCK_LOGS: AgentExecutionLog[] = [
   }
 ]
 
+const DEFAULT_DASHBOARD_LOGS: DashboardExecutionLog[] = [
+  {
+    id: 'dash-log-1',
+    timestamp: '2026-11-15 14:45:00',
+    category: 'blockers',
+    trigger: 'Periodic Dashboard Ingestion & Synthesis',
+    scrapedPlatforms: [
+      { platform: 'Slack', count: 14, channels: ['#all-agentwork', '@Ashutosh'] },
+      { platform: 'WhatsApp', count: 10, channels: ['Client Group Sync'] },
+      { platform: 'Teams', count: 8, channels: ['#general-dev'] }
+    ],
+    totalMessagesScraped: 32,
+    lookbackHours: 24,
+    ingestedMessages: [
+      { user: 'Utkarsh Barnwal', text: 'Blocker: Waiting on AWS production tokens', time: '14:15:38', platform: 'Slack', channel: '#all-agentwork' },
+      { user: 'Client Representative', text: 'When can we test the staging sandbox?', time: '14:32:05', platform: 'WhatsApp', channel: 'Client Group Sync' }
+    ],
+    cardKey: 'attention',
+    personaKey: 'risk_sentinel',
+    personaLabel: 'Risk & Blocker Sentinel',
+    dispatchedPrompt: '[ROLE: RISK SENTINEL]\n[TARGET: ATTENTION & BLOCKERS CARD]\nAnalyze scraped 32 messages across Slack, WhatsApp, and Teams. Extract unresolved technical blockers and overdue client inquiries.',
+    computedOutput: {
+      summary: 'Detected 2 high-priority blockers: AWS production credentials pending and client ETA requested on staging sync.',
+      extractedItems: [
+        'AWS production credentials pending from DevOps',
+        'Client ETA requested for staging sandbox in WhatsApp Sync'
+      ],
+      urgencyScore: 'High (Immediate Action Required)',
+      status: 'computed'
+    },
+    model: 'Nemotron 3.5'
+  },
+  {
+    id: 'dash-log-2',
+    timestamp: '2026-11-15 14:00:15',
+    category: 'decisions',
+    trigger: 'Manual Card Refresh Trigger',
+    scrapedPlatforms: [
+      { platform: 'Slack', count: 12, channels: ['#all-agentwork'] },
+      { platform: 'Teams', count: 9, channels: ['#milestone-deliveries'] }
+    ],
+    totalMessagesScraped: 21,
+    lookbackHours: 48,
+    ingestedMessages: [
+      { user: 'Client Lead', text: 'We officially approve the Milestone 1 UI architecture layout', time: '13:45:10', platform: 'Teams', channel: '#milestone-deliveries' }
+    ],
+    cardKey: 'decisionVault',
+    personaKey: 'milestone_auditor',
+    personaLabel: 'Milestone & Delivery Auditor',
+    dispatchedPrompt: '[ROLE: MILESTONE AUDITOR]\n[TARGET: DECISION VAULT CARD]\nExtract confirmed agreements, sign-offs, and critical technical approvals.',
+    computedOutput: {
+      summary: 'Verified 1 official agreement: Milestone 1 UI architecture officially approved by client lead.',
+      extractedItems: [
+        'Milestone 1 UI architecture formally approved (Client Lead)',
+        'Agreed delivery window for Milestone 2: 16:00 UTC'
+      ],
+      status: 'synced'
+    },
+    model: 'Nemotron 3.5'
+  },
+  {
+    id: 'dash-log-3',
+    timestamp: '2026-11-15 13:30:44',
+    category: 'tasks',
+    trigger: 'Inbound Cross-Platform Message Burst',
+    scrapedPlatforms: [
+      { platform: 'WhatsApp', count: 15, channels: ['Client Group Sync'] }
+    ],
+    totalMessagesScraped: 15,
+    lookbackHours: 12,
+    ingestedMessages: [
+      { user: 'Client Lead', text: 'Please send over the API documentation before tomorrow morning', time: '13:28:10', platform: 'WhatsApp', channel: 'Client Group Sync' }
+    ],
+    cardKey: 'clientAsk',
+    personaKey: 'task_synthesizer',
+    personaLabel: 'Actionable Task Synthesizer',
+    dispatchedPrompt: '[ROLE: TASK SYNTHESIZER]\n[TARGET: CLIENT INQUIRIES & TASKS CARD]\nSynthesize outstanding client requests and pending team action items.',
+    computedOutput: {
+      summary: 'Extracted 1 outstanding deliverable: API documentation package for client review.',
+      extractedItems: [
+        'Prepare and deliver API documentation before 09:00 AM'
+      ],
+      urgencyScore: 'Medium',
+      status: 'computed'
+    },
+    model: 'Nemotron 3.5'
+  }
+]
+
+const StageBox: React.FC<{
+  title: string
+  titleColor?: string
+  badge?: string
+  bg?: string
+  border?: string
+  children: React.ReactNode
+}> = ({ title, titleColor = '#60a5fa', badge, bg = '#090b10', border = 'rgba(255, 255, 255, 0.06)', children }) => (
+  <div style={{ background: bg, border: `1px solid ${border}`, borderRadius: 8, padding: '12px 14px' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+      <span style={{ fontSize: 11, fontWeight: 700, color: titleColor, textTransform: 'uppercase' }}>
+        {title}
+      </span>
+      {badge && <span style={{ fontSize: 10, color: '#94a3b8' }}>{badge}</span>}
+    </div>
+    {children}
+  </div>
+)
+
 export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
   open,
   onClose,
   projectName = 'Active Project',
   projectClient,
-  agentName = 'Slack Agent',
+  platform = 'slack',
+  agentName,
   agentModel = 'Nemotron 3.5',
-  logs = DEFAULT_MOCK_LOGS
+  logs = DEFAULT_CHAT_LOGS,
+  dashboardLogs = DEFAULT_DASHBOARD_LOGS
 }) => {
-  const [filterType, setFilterType] = useState<'all' | AgentTriggerType | AgentChannelType>('all')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [expandedLogId, setExpandedLogId] = useState<string | null>(logs[0]?.id || null)
+  const isDashboard = platform === 'dashboard'
+  const effectiveAgentName = agentName || (isDashboard ? 'Dashboard Analytical Copilot' : `${platform.toUpperCase()} Agent`)
+
+  const [chatFilterType, setChatFilterType] = useState<'all' | AgentTriggerType | AgentChannelType>('all')
+  const [dashFilterType, setDashFilterType] = useState<'all' | 'blockers' | 'decisions' | 'tasks' | 'timeline'>('all')
+  const [searchQuery, setSearchQuery] = useState<string>('')
+
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(() => {
+    return isDashboard ? (dashboardLogs[0]?.id || null) : (logs[0]?.id || null)
+  })
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
@@ -99,12 +221,12 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  const filteredLogs = useMemo(() => {
+  const filteredChatLogs = useMemo(() => {
     return logs.filter((log) => {
-      if (filterType === 'auto_reply' && log.triggerType !== 'auto_reply') return false
-      if (filterType === 'manual_send' && log.triggerType !== 'manual_send') return false
-      if (filterType === 'dm' && log.channelType !== 'dm') return false
-      if (filterType === 'channel' && log.channelType !== 'channel') return false
+      if (chatFilterType === 'auto_reply' && log.triggerType !== 'auto_reply') return false
+      if (chatFilterType === 'manual_send' && log.triggerType !== 'manual_send') return false
+      if (chatFilterType === 'dm' && log.channelType !== 'dm') return false
+      if (chatFilterType === 'channel' && log.channelType !== 'channel') return false
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase()
@@ -116,9 +238,50 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
       }
       return true
     })
-  }, [logs, filterType, searchQuery])
+  }, [logs, chatFilterType, searchQuery])
+
+  const filteredDashboardLogs = useMemo(() => {
+    return dashboardLogs.filter((log) => {
+      if (dashFilterType !== 'all' && log.category !== dashFilterType) return false
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase()
+        const summaryMatch = log.computedOutput.summary.toLowerCase().includes(q)
+        const itemsMatch = log.computedOutput.extractedItems.some((item) => item.toLowerCase().includes(q))
+        const triggerMatch = log.trigger.toLowerCase().includes(q)
+        if (!summaryMatch && !itemsMatch && !triggerMatch) return false
+      }
+      return true
+    })
+  }, [dashboardLogs, dashFilterType, searchQuery])
+
+  useEffect(() => {
+    if (isDashboard) {
+      if (!filteredDashboardLogs.some((l) => l.id === expandedLogId)) {
+        setExpandedLogId(filteredDashboardLogs[0]?.id || null)
+      }
+    } else {
+      if (!filteredChatLogs.some((l) => l.id === expandedLogId)) {
+        setExpandedLogId(filteredChatLogs[0]?.id || null)
+      }
+    }
+  }, [isDashboard, filteredDashboardLogs, filteredChatLogs, expandedLogId])
 
   if (!open) return null
+
+  const chatFilters = [
+    { key: 'all' as const, label: 'All Executions', icon: '📋', count: logs.length },
+    { key: 'auto_reply' as const, label: 'Real-Time Auto-Replies', icon: '⚡', count: logs.filter((l) => l.triggerType === 'auto_reply').length },
+    { key: 'manual_send' as const, label: 'Manual Dispatches', icon: '👤', count: logs.filter((l) => l.triggerType === 'manual_send').length },
+    { key: 'dm' as const, label: 'Direct Messages (DMs)', icon: '🔒', count: logs.filter((l) => l.channelType === 'dm').length },
+    { key: 'channel' as const, label: 'Public Channels', icon: '📢', count: logs.filter((l) => l.channelType === 'channel').length }
+  ]
+
+  const dashFilters = [
+    { key: 'all' as const, label: 'All Analytical Runs', icon: '📋', count: dashboardLogs.length },
+    { key: 'blockers' as const, label: 'Blockers & Attention', icon: '⚠️', count: dashboardLogs.filter((l) => l.category === 'blockers').length },
+    { key: 'decisions' as const, label: 'Confirmed Decisions', icon: '💎', count: dashboardLogs.filter((l) => l.category === 'decisions').length },
+    { key: 'tasks' as const, label: 'Client Inquiries & Asks', icon: '📬', count: dashboardLogs.filter((l) => l.category === 'tasks').length }
+  ]
 
   return (
     <div
@@ -135,9 +298,9 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
         aria-modal="true"
         aria-labelledby="agent-working-hub-title"
         style={{
-          width: 'min(1320px, 96vw)',
-          height: 'min(90vh, 840px)',
-          maxHeight: 'min(90vh, 840px)',
+          width: 'min(1280px, 96vw)',
+          height: 'min(88vh, 800px)',
+          maxHeight: 'min(88vh, 800px)',
           padding: 0,
           display: 'flex',
           flexDirection: 'column',
@@ -184,7 +347,7 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
                   id="agent-working-hub-title"
                   style={{ margin: 0, fontSize: 17, fontWeight: 600, color: '#f8fafc' }}
                 >
-                  Agent Working &amp; Execution Audit Trail
+                  {isDashboard ? 'Dashboard Ingestion & Card Generation Audit Trail' : 'Agent Working & Execution Audit Trail'}
                 </h2>
                 <span
                   style={{
@@ -206,14 +369,14 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
                   style={{
                     fontSize: 11,
                     fontWeight: 650,
-                    color: '#60a5fa',
-                    background: 'rgba(59, 130, 246, 0.15)',
-                    border: '1px solid rgba(59, 130, 246, 0.3)',
+                    color: isDashboard ? '#facc15' : '#60a5fa',
+                    background: isDashboard ? 'rgba(234, 179, 8, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                    border: `1px solid ${isDashboard ? 'rgba(234, 179, 8, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`,
                     padding: '2px 8px',
                     borderRadius: 4
                   }}
                 >
-                  {agentName} • {agentModel}
+                  {effectiveAgentName} • {agentModel}
                 </span>
               </div>
               <p style={{ margin: '3px 0 0', fontSize: 12, color: '#94a3b8' }}>
@@ -247,7 +410,7 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
 
         {/* 2-Column Main Workspace */}
         <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-          {/* Left Filter Rail (270px) */}
+          {/* Left Filter Rail */}
           <aside
             style={{
               width: 270,
@@ -260,12 +423,11 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
               overflowY: 'auto'
             }}
           >
-            {/* Search Input */}
             <input
               type="text"
-              placeholder="Search triggers or replies..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search triggers or replies..."
               style={{
                 width: '100%',
                 background: '#090b10',
@@ -288,296 +450,295 @@ export const AgentWorkingHubModal: React.FC<AgentWorkingHubModalProps> = ({
                 padding: '6px 8px 2px'
               }}
             >
-              Execution Categories
+              {isDashboard ? 'Analytical Categories' : 'Execution Categories'}
             </div>
 
-            {/* Filter buttons */}
-            {[
-              { key: 'all', label: 'All Executions', count: logs.length, icon: '📋' },
-              { key: 'auto_reply', label: 'Real-Time Auto-Replies', count: logs.filter((l) => l.triggerType === 'auto_reply').length, icon: '⚡' },
-              { key: 'manual_send', label: 'Manual Dispatches', count: logs.filter((l) => l.triggerType === 'manual_send').length, icon: '👤' },
-              { key: 'dm', label: 'Direct Messages (DMs)', count: logs.filter((l) => l.channelType === 'dm').length, icon: '💬' },
-              { key: 'channel', label: 'Public Channels', count: logs.filter((l) => l.channelType === 'channel').length, icon: '📢' }
-            ].map((f) => {
-              const isSelected = filterType === f.key
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  data-testid={`filter-${f.key}`}
-                  onClick={() => setFilterType(f.key as any)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: isSelected ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
-                    color: isSelected ? '#60a5fa' : '#cbd5e1',
-                    border: isSelected ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
-                    cursor: 'pointer',
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? 600 : 400,
-                    textAlign: 'left',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span>{f.icon}</span>
-                    <span>{f.label}</span>
-                  </div>
-                  <span
+            {isDashboard ? (
+              dashFilters.map((f) => {
+                const isSelected = dashFilterType === f.key
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    data-testid={`filter-${f.key}`}
+                    onClick={() => setDashFilterType(f.key)}
                     style={{
-                      fontSize: 10.5,
-                      color: isSelected ? '#60a5fa' : '#64748b',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      padding: '2px 6px',
-                      borderRadius: 4
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      background: isSelected ? 'rgba(234, 179, 8, 0.18)' : 'transparent',
+                      color: isSelected ? '#facc15' : '#cbd5e1',
+                      border: isSelected ? '1px solid rgba(234, 179, 8, 0.35)' : '1px solid transparent',
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? 600 : 400,
+                      textAlign: 'left',
+                      transition: 'all 0.15s ease'
                     }}
                   >
-                    {f.count}
-                  </span>
-                </button>
-              )
-            })}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{f.icon}</span>
+                      <span>{f.label}</span>
+                    </div>
+                    <span style={{ fontSize: 10.5, color: isSelected ? '#facc15' : '#64748b', background: 'rgba(255, 255, 255, 0.05)', padding: '2px 6px', borderRadius: 4 }}>
+                      {f.count}
+                    </span>
+                  </button>
+                )
+              })
+            ) : (
+              chatFilters.map((f) => {
+                const isSelected = chatFilterType === f.key
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    data-testid={`filter-${f.key}`}
+                    onClick={() => setChatFilterType(f.key)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      background: isSelected ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
+                      color: isSelected ? '#60a5fa' : '#cbd5e1',
+                      border: isSelected ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? 600 : 400,
+                      textAlign: 'left',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{f.icon}</span>
+                      <span>{f.label}</span>
+                    </div>
+                    <span style={{ fontSize: 10.5, color: isSelected ? '#60a5fa' : '#64748b', background: 'rgba(255, 255, 255, 0.05)', padding: '2px 6px', borderRadius: 4 }}>
+                      {f.count}
+                    </span>
+                  </button>
+                )
+              })
+            )}
           </aside>
 
-          {/* Right Main Panel: 4-Stage Execution Timeline */}
+          {/* Right Area */}
           <main
             style={{
               flex: 1,
+              padding: '20px 24px',
               overflowY: 'auto',
-              padding: '24px 32px',
-              background: 'var(--bg-page, #0b0d14)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 20
+              gap: 14,
+              background: 'var(--bg-page, #0b0d14)'
             }}
           >
-            {filteredLogs.length === 0 ? (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  minHeight: 300,
-                  color: '#64748b',
-                  fontSize: 13
-                }}
-              >
-                No execution logs match the selected filter.
-              </div>
-            ) : (
-              filteredLogs.map((log) => {
-                const isExpanded = expandedLogId === log.id
-                return (
-                  <div
-                    key={log.id}
-                    data-testid={`execution-log-card-${log.id}`}
-                    style={{
-                      background: 'rgba(15, 23, 42, 0.65)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: 12,
-                      padding: '18px 20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 14
-                    }}
-                  >
-                    {/* Log Card Summary Header */}
+            {isDashboard ? (
+              filteredDashboardLogs.length === 0 ? (
+                <div style={{ padding: '60px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+                  No dashboard ingestion logs match the current filter.
+                </div>
+              ) : (
+                filteredDashboardLogs.map((log) => {
+                  const isExpanded = expandedLogId === log.id
+                  return (
                     <div
+                      key={log.id}
+                      data-testid={`dashboard-execution-log-card-${log.id}`}
                       style={{
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: 12,
+                        padding: '18px 20px',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        cursor: 'pointer'
+                        flexDirection: 'column',
+                        gap: 14
                       }}
-                      onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            padding: '3px 8px',
-                            borderRadius: 4,
-                            background: log.triggerType === 'auto_reply' ? 'rgba(234, 179, 8, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                            color: log.triggerType === 'auto_reply' ? '#facc15' : '#60a5fa',
-                            border: `1px solid ${log.triggerType === 'auto_reply' ? 'rgba(234, 179, 8, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`
-                          }}
-                        >
-                          {log.triggerType === 'auto_reply' ? '⚡ Real-Time Auto-Reply' : '👤 Manual Dispatch'}
-                        </span>
-                        <span style={{ fontSize: 13, fontWeight: 650, color: '#f8fafc' }}>
-                          {log.channelName}
-                        </span>
-                        <span style={{ fontSize: 11, color: '#94a3b8' }}>by {log.sender}</span>
-                        <span style={{ fontSize: 11, color: '#64748b' }}>• {log.timestamp}</span>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: 650,
-                            color: '#4ade80',
-                            background: 'rgba(74, 222, 128, 0.1)',
-                            border: '1px solid rgba(74, 222, 128, 0.25)',
-                            padding: '2px 8px',
-                            borderRadius: 4
-                          }}
-                        >
-                          ✓ Delivered
-                        </span>
-                        <span style={{ fontSize: 12, color: '#94a3b8' }}>{isExpanded ? '▲' : '▼'}</span>
-                      </div>
-                    </div>
-
-                    {/* 4-Stage Pipeline Breakdown (Expanded) */}
-                    {isExpanded && (
+                      {/* Log Header */}
                       <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 12,
-                          marginTop: 6,
-                          paddingTop: 12,
-                          borderTop: '1px solid rgba(255, 255, 255, 0.06)'
-                        }}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                        onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
                       >
-                        {/* Stage 1: Inbound Message */}
-                        <div
-                          style={{
-                            background: '#090b10',
-                            border: '1px solid rgba(255, 255, 255, 0.06)',
-                            borderRadius: 8,
-                            padding: '12px 14px'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase' }}>
-                              Stage 1: Inbound Client Message
-                            </span>
-                            <span style={{ fontSize: 10, color: '#64748b' }}>({log.channelType.toUpperCase()})</span>
-                          </div>
-                          <div style={{ fontSize: 12.5, color: '#e2e8f0', lineHeight: 1.4 }}>
-                            &ldquo;{log.inboundText}&rdquo;
-                          </div>
-                        </div>
-
-                        {/* Stage 2: Ingested Context & Factors */}
-                        <div
-                          style={{
-                            background: '#090b10',
-                            border: '1px solid rgba(255, 255, 255, 0.06)',
-                            borderRadius: 8,
-                            padding: '12px 14px'
-                          }}
-                        >
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#c084fc', textTransform: 'uppercase', marginBottom: 6 }}>
-                            Stage 2: Context Factors &amp; Messages Ingested ({log.ingestedMessages.length} msgs)
-                          </div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                            {log.contextFactors.map((f, idx) => (
-                              <span
-                                key={idx}
-                                style={{
-                                  fontSize: 10.5,
-                                  color: '#cbd5e1',
-                                  background: 'rgba(255, 255, 255, 0.06)',
-                                  padding: '2px 8px',
-                                  borderRadius: 4,
-                                  border: '1px solid rgba(255, 255, 255, 0.08)'
-                                }}
-                              >
-                                🎯 {f}
-                              </span>
-                            ))}
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                            {log.ingestedMessages.map((msg, i) => (
-                              <div
-                                key={i}
-                                style={{
-                                  fontSize: 11.5,
-                                  color: '#94a3b8',
-                                  padding: '4px 8px',
-                                  background: 'rgba(0,0,0,0.2)',
-                                  borderRadius: 4,
-                                  display: 'flex',
-                                  justifyContent: 'space-between'
-                                }}
-                              >
-                                <span>
-                                  <strong style={{ color: '#cbd5e1' }}>{msg.user}:</strong> &ldquo;{msg.text}&rdquo;
-                                </span>
-                                {msg.reason && (
-                                  <span style={{ fontSize: 10, color: '#64748b', fontStyle: 'italic' }}>
-                                    {msg.reason}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Stage 3: Combined Dispatched Prompt */}
-                        <div
-                          style={{
-                            background: '#090b10',
-                            border: '1px solid rgba(255, 255, 255, 0.06)',
-                            borderRadius: 8,
-                            padding: '12px 14px'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', textTransform: 'uppercase' }}>
-                              Stage 3: Combined Dispatched Prompt
-                            </span>
-                            <span style={{ fontSize: 10.5, color: '#cbd5e1' }}>Model: {log.model} • Persona: {log.personaLabel}</span>
-                          </div>
-                          <pre
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <span
                             style={{
-                              margin: 0,
-                              fontSize: 11,
-                              color: '#a5b4fc',
-                              background: '#040608',
-                              padding: '8px 10px',
-                              borderRadius: 6,
-                              fontFamily: 'monospace',
-                              whiteSpace: 'pre-wrap',
-                              maxHeight: 120,
-                              overflowY: 'auto'
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: 4,
+                              background: 'rgba(234, 179, 8, 0.15)',
+                              color: '#facc15',
+                              border: '1px solid rgba(234, 179, 8, 0.3)'
                             }}
                           >
-                            {log.combinedPrompt}
-                          </pre>
+                            📊 {log.trigger}
+                          </span>
+                          <span style={{ fontSize: 13, fontWeight: 650, color: '#f8fafc' }}>
+                            Target: {log.cardKey.toUpperCase()}
+                          </span>
+                          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                            {log.totalMessagesScraped} msgs scraped across {log.scrapedPlatforms.length} platforms
+                          </span>
+                          <span style={{ fontSize: 11, color: '#64748b' }}>• {log.timestamp}</span>
                         </div>
 
-                        {/* Stage 4: Agent Generated Reply */}
-                        <div
-                          style={{
-                            background: 'rgba(74, 222, 128, 0.05)',
-                            border: '1px solid rgba(74, 222, 128, 0.2)',
-                            borderRadius: 8,
-                            padding: '12px 14px'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: '#4ade80', textTransform: 'uppercase' }}>
-                              Stage 4: Agent Response Sent
-                            </span>
-                            <span style={{ fontSize: 10.5, color: '#94a3b8' }}>• Delivered to {log.channelName}</span>
-                          </div>
-                          <div style={{ fontSize: 12.5, color: '#f8fafc', lineHeight: 1.45, fontWeight: 500 }}>
-                            {log.agentReply}
-                          </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 650, color: '#4ade80', background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.25)', padding: '2px 8px', borderRadius: 4 }}>
+                            ✓ {log.computedOutput.status.toUpperCase()}
+                          </span>
+                          <span style={{ fontSize: 12, color: '#94a3b8' }}>{isExpanded ? '▲' : '▼'}</span>
                         </div>
                       </div>
-                    )}
-                  </div>
-                )
-              })
+
+                      {/* 4-Stage Breakdown */}
+                      {isExpanded && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 6, paddingTop: 12, borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                          <StageBox title="Stage 1: Scraped Sources & Lookback Limits">
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              {log.scrapedPlatforms.map((p, idx) => (
+                                <span key={idx} style={{ fontSize: 11, background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '3px 8px', borderRadius: 4, color: '#cbd5e1' }}>
+                                  🌐 {p.platform}: {p.count} msgs ({p.channels.join(', ')})
+                                </span>
+                              ))}
+                              <span style={{ fontSize: 11, color: '#94a3b8', padding: '3px 6px' }}>Lookback: Last {log.lookbackHours}h</span>
+                            </div>
+                          </StageBox>
+
+                          <StageBox title={`Stage 2: Filtered Raw Ingestion per Channel (${log.ingestedMessages.length} sample items)`} titleColor="#c084fc">
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              {log.ingestedMessages.map((msg, i) => (
+                                <div key={i} style={{ fontSize: 11.5, color: '#94a3b8', padding: '4px 8px', background: 'rgba(0,0,0,0.2)', borderRadius: 4, display: 'flex', justifyContent: 'space-between' }}>
+                                  <span><strong style={{ color: '#cbd5e1' }}>[{msg.platform || 'Slack'}] {msg.user}:</strong> &ldquo;{msg.text}&rdquo;</span>
+                                  <span style={{ fontSize: 10, color: '#64748b' }}>{msg.time}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </StageBox>
+
+                          <StageBox title="Stage 3: Card-Specific Analysis Prompts Dispatched" titleColor="#f59e0b" badge={`Persona: ${log.personaLabel}`}>
+                            <pre style={{ margin: 0, fontSize: 11, color: '#a5b4fc', background: '#040608', padding: '8px 10px', borderRadius: 6, fontFamily: 'monospace', whiteSpace: 'pre-wrap', maxHeight: 120, overflowY: 'auto' }}>
+                              {log.dispatchedPrompt}
+                            </pre>
+                          </StageBox>
+
+                          <StageBox
+                            title="Stage 4: Computed Dashboard Output & Extracted Items"
+                            titleColor="#4ade80"
+                            bg="rgba(74, 222, 128, 0.05)"
+                            border="rgba(74, 222, 128, 0.2)"
+                            badge={log.computedOutput.urgencyScore ? `⚠️ ${log.computedOutput.urgencyScore}` : undefined}
+                          >
+                            <div style={{ fontSize: 12.5, color: '#f8fafc', marginBottom: 6 }}>{log.computedOutput.summary}</div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                              {log.computedOutput.extractedItems.map((item, idx) => (
+                                <div key={idx} style={{ fontSize: 11.5, color: '#86efac' }}>• {item}</div>
+                              ))}
+                            </div>
+                          </StageBox>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
+              )
+            ) : (
+              filteredChatLogs.length === 0 ? (
+                <div style={{ padding: '60px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+                  No execution logs match the current filter.
+                </div>
+              ) : (
+                filteredChatLogs.map((log) => {
+                  const isExpanded = expandedLogId === log.id
+                  return (
+                    <div
+                      key={log.id}
+                      data-testid={`execution-log-card-${log.id}`}
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: 12,
+                        padding: '18px 20px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 14
+                      }}
+                    >
+                      <div
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                        onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: 4,
+                              background: log.triggerType === 'auto_reply' ? 'rgba(234, 179, 8, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                              color: log.triggerType === 'auto_reply' ? '#facc15' : '#60a5fa',
+                              border: `1px solid ${log.triggerType === 'auto_reply' ? 'rgba(234, 179, 8, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`
+                            }}
+                          >
+                            {log.triggerType === 'auto_reply' ? '⚡ Real-Time Auto-Reply' : '👤 Manual Dispatch'}
+                          </span>
+                          <span style={{ fontSize: 13, fontWeight: 650, color: '#f8fafc' }}>{log.channelName}</span>
+                          <span style={{ fontSize: 11, color: '#94a3b8' }}>by {log.sender}</span>
+                          <span style={{ fontSize: 11, color: '#64748b' }}>• {log.timestamp}</span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 650, color: '#4ade80', background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.25)', padding: '2px 8px', borderRadius: 4 }}>
+                            ✓ Delivered
+                          </span>
+                          <span style={{ fontSize: 12, color: '#94a3b8' }}>{isExpanded ? '▲' : '▼'}</span>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 6, paddingTop: 12, borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                          <StageBox title="Stage 1: Inbound Client Message" badge={`(${log.channelType.toUpperCase()})`}>
+                            <div style={{ fontSize: 12.5, color: '#e2e8f0', lineHeight: 1.4 }}>&ldquo;{log.inboundText}&rdquo;</div>
+                          </StageBox>
+
+                          <StageBox title={`Stage 2: Context Factors & Messages Ingested (${log.ingestedMessages.length} msgs)`} titleColor="#c084fc">
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                              {log.contextFactors.map((f, idx) => (
+                                <span key={idx} style={{ fontSize: 10.5, color: '#cbd5e1', background: 'rgba(255, 255, 255, 0.06)', padding: '2px 8px', borderRadius: 4, border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                                  🎯 {f}
+                                </span>
+                              ))}
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              {log.ingestedMessages.map((msg, i) => (
+                                <div key={i} style={{ fontSize: 11.5, color: '#94a3b8', padding: '4px 8px', background: 'rgba(0,0,0,0.2)', borderRadius: 4, display: 'flex', justifyContent: 'space-between' }}>
+                                  <span><strong style={{ color: '#cbd5e1' }}>{msg.user}:</strong> &ldquo;{msg.text}&rdquo;</span>
+                                  {msg.reason && <span style={{ fontSize: 10, color: '#64748b', fontStyle: 'italic' }}>{msg.reason}</span>}
+                                </div>
+                              ))}
+                            </div>
+                          </StageBox>
+
+                          <StageBox title="Stage 3: Combined Dispatched Prompt" titleColor="#f59e0b" badge={`Model: ${log.model} • Persona: ${log.personaLabel}`}>
+                            <pre style={{ margin: 0, fontSize: 11, color: '#a5b4fc', background: '#040608', padding: '8px 10px', borderRadius: 6, fontFamily: 'monospace', whiteSpace: 'pre-wrap', maxHeight: 120, overflowY: 'auto' }}>
+                              {log.combinedPrompt}
+                            </pre>
+                          </StageBox>
+
+                          <StageBox title="Stage 4: Agent Response Sent" titleColor="#4ade80" bg="rgba(74, 222, 128, 0.05)" border="rgba(74, 222, 128, 0.2)" badge={`• Delivered to ${log.channelName}`}>
+                            <div style={{ fontSize: 12.5, color: '#f8fafc', lineHeight: 1.4 }}>&ldquo;{log.agentReply}&rdquo;</div>
+                          </StageBox>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
+              )
             )}
           </main>
         </div>

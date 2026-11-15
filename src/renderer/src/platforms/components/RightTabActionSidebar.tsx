@@ -102,12 +102,22 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   }, [width, onWidthChange])
 
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : ''
-  const resolvedPlatform = (platform || 'slack').toLowerCase()
-  const platformLabel =
-    resolvedPlatform === 'teams' ? 'Teams' : resolvedPlatform === 'whatsapp' ? 'WhatsApp' : 'Slack'
-  const platformIcon =
-    resolvedPlatform === 'teams' ? '👥' : resolvedPlatform === 'whatsapp' ? '📱' : '⚡'
-  const resolvedAgentTitle = agentName || `${platformLabel} Agent`
+  const resolvedPlatform = (platform || (isDashboard ? 'dashboard' : 'slack')).toLowerCase()
+  const platformLabel = isDashboard
+    ? 'Dashboard Analytics'
+    : resolvedPlatform === 'teams'
+      ? 'Teams'
+      : resolvedPlatform === 'whatsapp'
+        ? 'WhatsApp'
+        : 'Slack'
+  const platformIcon = isDashboard
+    ? '📊'
+    : resolvedPlatform === 'teams'
+      ? '👥'
+      : resolvedPlatform === 'whatsapp'
+        ? '📱'
+        : '⚡'
+  const resolvedAgentTitle = agentName || (isDashboard ? 'Dashboard Analytical Copilot' : `${platformLabel} Agent`)
   const resolvedShortModel = formatShortModelName(agentModel || 'nvidia/nemotron-3.5')
 
   // Collapsed Mode: 44px Slim Vertical Rail (Symmetrical to Left Sidebar Rail)
@@ -485,9 +495,9 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                       width: '100%',
                       padding: '9px 14px',
                       borderRadius: 8,
-                      background: 'rgba(99, 102, 241, 0.15)',
-                      border: '1px solid rgba(99, 102, 241, 0.35)',
-                      color: '#a5b4fc',
+                      background: isDashboard ? 'rgba(234, 179, 8, 0.15)' : 'rgba(99, 102, 241, 0.15)',
+                      border: `1px solid ${isDashboard ? 'rgba(234, 179, 8, 0.35)' : 'rgba(99, 102, 241, 0.35)'}`,
+                      color: isDashboard ? '#fde047' : '#a5b4fc',
                       cursor: 'pointer',
                       fontSize: 12.5,
                       fontWeight: 650,
@@ -498,8 +508,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    <span>📝</span>
-                    <span>Agent Prompt &amp; Personas</span>
+                    <span>{isDashboard ? '📊' : '📝'}</span>
+                    <span>{isDashboard ? 'Dashboard AI Prompts & Personas' : 'Agent Prompt & Personas'}</span>
                   </button>
 
                   <button
@@ -524,7 +534,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                     }}
                   >
                     <span>⚡</span>
-                    <span>Agent Working &amp; Execution Logs</span>
+                    <span>{isDashboard ? 'Dashboard Ingestion & Analysis Audit' : 'Agent Working & Execution Logs'}</span>
                   </button>
                 </div>
               </div>

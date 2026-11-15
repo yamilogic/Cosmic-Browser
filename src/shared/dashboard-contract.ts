@@ -3,6 +3,7 @@
  * See docs/adr/0007-dashboard-module.md and docs/tickets/dashboard-v2.md.
  */
 import type { AppId } from './types'
+import type { ProjectAgentPromptSettings } from './agent-audit-types'
 
 export type DashboardAppId = 'slack'
 export type DashboardTokenSource = 'oauth' | 'manual'
@@ -452,6 +453,7 @@ export interface ProjectDashboardRules {
     decisionVault?: DashboardRuleSetting
     clientAsk?: DashboardRuleSetting
   }
+  agentPrompts?: Record<string, ProjectAgentPromptSettings>
   hideFromDashboard?: boolean
 }
 

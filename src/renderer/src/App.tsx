@@ -36,6 +36,7 @@ import { ProfileHubView } from './components/hubs/ProfileHubView'
 import { DashboardSettingsHubView } from './components/hubs/DashboardSettingsHubView'
 import { AgentPromptHubModal } from './components/hubs/AgentPromptHubModal'
 import { AgentWorkingHubModal } from './components/hubs/AgentWorkingHubModal'
+import type { AgentPromptConfig } from '../../shared/agent-audit-types'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
 import { PlatformControlModal } from './platforms/components/PlatformControlModal'
@@ -1573,6 +1574,76 @@ function App(): React.JSX.Element {
     setSidebarCollapsed
   ])
 
+  const activeAgentPlatform = useMemo(() => {
+    if (isDashboardActive) return 'dashboard'
+    return activePlatformControl?.platform || activePlatformSource?.platform || 'slack'
+  }, [isDashboardActive, activePlatformControl, activePlatformSource])
+
+  const activeAgentName = useMemo(() => {
+    if (activeAgentPlatform === 'dashboard') return 'Dashboard Analytical Copilot'
+    if (activeAgentPlatform === 'teams') return 'Teams Agent'
+    if (activeAgentPlatform === 'whatsapp') return 'WhatsApp Agent'
+    return 'Slack Agent'
+  }, [activeAgentPlatform])
+
+  const activeProjectAgentSettings = useMemo(() => {
+    if (!activeCardProject?.dashboardRules?.agentPrompts) return undefined
+    return activeCardProject.dashboardRules.agentPrompts[activeAgentPlatform]
+  }, [activeCardProject, activeAgentPlatform])
+
+  const handleSaveAgentPrompt = useCallback(
+    async (config: AgentPromptConfig): Promise<void> => {
+      if (!activeCardProject) {
+        setToast('No active project selected')
+        return
+      }
+      const currentRules = activeCardProject.dashboardRules || {}
+      const currentPrompts = currentRules.agentPrompts || {}
+      const nextPrompts = {
+        ...currentPrompts,
+        [config.platform]: {
+          activePersona: config.activePersona,
+          customInstructions: config.customInstructions,
+          ingestRecentCount: config.ingestRecentCount,
+          injectBlockers: config.injectBlockers,
+          injectDeliverables: config.injectDeliverables,
+          cardPrompts: config.cardPrompts,
+          scrapeLimits: config.scrapeLimits
+        }
+      }
+      await useDashboardStore.getState().upsertProject({
+        ...activeCardProject,
+        dashboardRules: {
+          ...currentRules,
+          agentPrompts: nextPrompts
+        }
+      })
+      await useDashboardStore.getState().loadSnapshot()
+      const platformLabel =
+        config.platform === 'dashboard' ? 'Dashboard AI' : `${config.platform.toUpperCase()} Agent`
+      setToast(`${platformLabel} prompt & persona saved for ${activeCardProject.name}`)
+    },
+    [activeCardProject, setToast]
+  )
+
+  const handleResetAgentPrompt = useCallback(async (): Promise<void> => {
+    if (!activeCardProject) return
+    const currentRules = activeCardProject.dashboardRules || {}
+    const currentPrompts = { ...(currentRules.agentPrompts || {}) }
+    delete currentPrompts[activeAgentPlatform]
+    await useDashboardStore.getState().upsertProject({
+      ...activeCardProject,
+      dashboardRules: {
+        ...currentRules,
+        agentPrompts: Object.keys(currentPrompts).length > 0 ? currentPrompts : undefined
+      }
+    })
+    await useDashboardStore.getState().loadSnapshot()
+    const platformLabel =
+      activeAgentPlatform === 'dashboard' ? 'Dashboard AI' : `${activeAgentPlatform.toUpperCase()} Agent`
+    setToast(`Reset ${platformLabel} settings to defaults for ${activeCardProject.name}`)
+  }, [activeCardProject, activeAgentPlatform, setToast])
+
   if (!adminReady) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#0A0B0E] text-slate-300 text-sm font-sans select-none">
@@ -2068,14 +2139,10 @@ function App(): React.JSX.Element {
             projectName={activeCardProject?.name || activeCardProject?.teamName}
             projectClient={activeCardProject?.clientName}
             projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
-            platform={activePlatformControl?.platform || activePlatformSource?.platform}
+            platform={activeAgentPlatform}
             connectionStatus="Connected"
             cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
-            agentName={
-              activePlatformSource?.platform
-                ? `${activePlatformSource.platform === 'teams' ? 'Teams' : activePlatformSource.platform === 'whatsapp' ? 'WhatsApp' : 'Slack'} Agent`
-                : 'Cosmic Master Supervisor'
-            }
+            agentName={activeAgentName}
             agentModel="Nemotron 3.5"
             agentWriteEnabled={activePlatformSource?.channels?.some((c) => c.agentWrite) ?? true}
             isSplitMode={splitMode === 'split'}
@@ -2186,16 +2253,12 @@ function App(): React.JSX.Element {
         onClose={() => setShowAgentPromptHub(false)}
         projectName={activeCardProject?.name || activeCardProject?.teamName || 'Active Project'}
         projectClient={activeCardProject?.clientName}
-        platform={activePlatformControl?.platform || activePlatformSource?.platform || 'slack'}
-        agentName={
-          activePlatformSource?.platform
-            ? `${activePlatformSource.platform === 'teams' ? 'Teams' : activePlatformSource.platform === 'whatsapp' ? 'WhatsApp' : 'Slack'} Agent`
-            : 'Cosmic Master Supervisor'
-        }
+        platform={activeAgentPlatform}
+        agentName={activeAgentName}
         agentModel="Nemotron 3.5"
-        onSavePrompt={() => {
-          setToast('Agent prompt & persona updated successfully')
-        }}
+        initialSettings={activeProjectAgentSettings}
+        onSavePrompt={handleSaveAgentPrompt}
+        onResetPrompt={handleResetAgentPrompt}
       />
 
       {/* Centered Agent Working & Execution Logs Hub Modal */}
@@ -2204,11 +2267,8 @@ function App(): React.JSX.Element {
         onClose={() => setShowAgentWorkingHub(false)}
         projectName={activeCardProject?.name || activeCardProject?.teamName || 'Active Project'}
         projectClient={activeCardProject?.clientName}
-        agentName={
-          activePlatformSource?.platform
-            ? `${activePlatformSource.platform === 'teams' ? 'Teams' : activePlatformSource.platform === 'whatsapp' ? 'WhatsApp' : 'Slack'} Agent`
-            : 'Cosmic Master Supervisor'
-        }
+        platform={activeAgentPlatform}
+        agentName={activeAgentName}
         agentModel="Nemotron 3.5"
       />
 
