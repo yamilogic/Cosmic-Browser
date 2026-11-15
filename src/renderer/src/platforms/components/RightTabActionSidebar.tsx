@@ -33,6 +33,8 @@ export interface RightTabActionSidebarProps {
   defaultView?: 'tab' | 'agent'
   isDashboard?: boolean
   onOpenDashboardSettings?: () => void
+  onOpenAgentPrompt?: () => void
+  onOpenAgentWorking?: () => void
 }
 
 export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
@@ -60,7 +62,9 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   onToggleSplitView: _onToggleSplitView,
   defaultView = 'tab',
   isDashboard = false,
-  onOpenDashboardSettings
+  onOpenDashboardSettings,
+  onOpenAgentPrompt,
+  onOpenAgentWorking
 }) => {
   const [width, setWidth] = useState(initialWidth)
   const [activeView, setActiveView] = useState<'tab' | 'agent'>(defaultView)
@@ -469,6 +473,59 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                       🧠 {resolvedShortModel}
                     </div>
                   </div>
+                </div>
+
+                {/* Agent Action Buttons: Agent Prompt & Agent Working */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+                  <button
+                    type="button"
+                    data-testid="right-sidebar-agent-prompt-btn"
+                    onClick={onOpenAgentPrompt}
+                    style={{
+                      width: '100%',
+                      padding: '9px 14px',
+                      borderRadius: 8,
+                      background: 'rgba(99, 102, 241, 0.15)',
+                      border: '1px solid rgba(99, 102, 241, 0.35)',
+                      color: '#a5b4fc',
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: 650,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span>📝</span>
+                    <span>Agent Prompt &amp; Personas</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="right-sidebar-agent-working-btn"
+                    onClick={onOpenAgentWorking}
+                    style={{
+                      width: '100%',
+                      padding: '9px 14px',
+                      borderRadius: 8,
+                      background: 'rgba(234, 179, 8, 0.12)',
+                      border: '1px solid rgba(234, 179, 8, 0.3)',
+                      color: '#fde047',
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: 650,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span>⚡</span>
+                    <span>Agent Working &amp; Execution Logs</span>
+                  </button>
                 </div>
               </div>
             </div>

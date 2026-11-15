@@ -34,6 +34,8 @@ import { UniversalApiMonitorDrawer } from './components/network/UniversalApiMoni
 import { CompanyObservabilityView } from './components/observability/CompanyObservabilityView'
 import { ProfileHubView } from './components/hubs/ProfileHubView'
 import { DashboardSettingsHubView } from './components/hubs/DashboardSettingsHubView'
+import { AgentPromptHubModal } from './components/hubs/AgentPromptHubModal'
+import { AgentWorkingHubModal } from './components/hubs/AgentWorkingHubModal'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
 import { PlatformControlModal } from './platforms/components/PlatformControlModal'
@@ -148,6 +150,8 @@ function App(): React.JSX.Element {
   const [activeTabId, setActiveTabId] = useState('tab_start')
   const [showCompanyObservability, setShowCompanyObservability] = useState(false)
   const [showDashboardSettingsHub, setShowDashboardSettingsHub] = useState(false)
+  const [showAgentPromptHub, setShowAgentPromptHub] = useState(false)
+  const [showAgentWorkingHub, setShowAgentWorkingHub] = useState(false)
   const [activeHub, setActiveHub] = useState<ProfileHub | null>(null)
   const [createCardModalOpen, setCreateCardModalOpen] = useState(false)
   const [apiDrawerState, setApiDrawerState] = useState<{
@@ -1123,6 +1127,8 @@ function App(): React.JSX.Element {
     accountsModalOpen ||
     showOnboarding ||
     showDashboardSettingsHub ||
+    showAgentPromptHub ||
+    showAgentWorkingHub ||
     newProjectModalOpen ||
     newProfileModalOpen ||
     cardPickerOpen ||
@@ -2079,6 +2085,8 @@ function App(): React.JSX.Element {
             }}
             isDashboard={isDashboardActive}
             onOpenDashboardSettings={() => setShowDashboardSettingsHub(true)}
+            onOpenAgentPrompt={() => setShowAgentPromptHub(true)}
+            onOpenAgentWorking={() => setShowAgentWorkingHub(true)}
             onWidthChange={() => {
               const bounds = viewportBounds()
               if (topbarMode === 'browser' && activeCustomLinkId) {
@@ -2171,6 +2179,38 @@ function App(): React.JSX.Element {
           }}
         />
       ) : null}
+
+      {/* Centered Agent Prompt & Persona Hub Modal */}
+      <AgentPromptHubModal
+        open={showAgentPromptHub}
+        onClose={() => setShowAgentPromptHub(false)}
+        projectName={activeCardProject?.name || activeCardProject?.teamName || 'Active Project'}
+        projectClient={activeCardProject?.clientName}
+        platform={activePlatformControl?.platform || activePlatformSource?.platform || 'slack'}
+        agentName={
+          activePlatformSource?.platform
+            ? `${activePlatformSource.platform === 'teams' ? 'Teams' : activePlatformSource.platform === 'whatsapp' ? 'WhatsApp' : 'Slack'} Agent`
+            : 'Cosmic Master Supervisor'
+        }
+        agentModel="Nemotron 3.5"
+        onSavePrompt={() => {
+          setToast('Agent prompt & persona updated successfully')
+        }}
+      />
+
+      {/* Centered Agent Working & Execution Logs Hub Modal */}
+      <AgentWorkingHubModal
+        open={showAgentWorkingHub}
+        onClose={() => setShowAgentWorkingHub(false)}
+        projectName={activeCardProject?.name || activeCardProject?.teamName || 'Active Project'}
+        projectClient={activeCardProject?.clientName}
+        agentName={
+          activePlatformSource?.platform
+            ? `${activePlatformSource.platform === 'teams' ? 'Teams' : activePlatformSource.platform === 'whatsapp' ? 'WhatsApp' : 'Slack'} Agent`
+            : 'Cosmic Master Supervisor'
+        }
+        agentModel="Nemotron 3.5"
+      />
 
       <CommandPalette
         open={cmdkOpen && !locked}

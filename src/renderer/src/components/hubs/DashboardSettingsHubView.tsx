@@ -94,6 +94,63 @@ const RuleControl: React.FC<RuleControlProps> = ({ value, onChange, testId }) =>
   )
 }
 
+interface SettingCardRowProps {
+  icon?: string
+  iconBg?: string
+  iconBorder?: string
+  title: string
+  description: string
+  action: React.ReactNode
+}
+
+const SettingCardRow: React.FC<SettingCardRowProps> = ({
+  icon,
+  iconBg,
+  iconBorder,
+  title,
+  description,
+  action
+}) => (
+  <div
+    style={{
+      background: 'rgba(15, 23, 42, 0.65)',
+      border: '1px solid rgba(255, 255, 255, 0.08)',
+      borderRadius: '10px',
+      padding: '16px 20px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: '16px'
+    }}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      {icon && (
+        <div
+          style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '8px',
+            background: iconBg || 'rgba(255, 255, 255, 0.05)',
+            border: `1px solid ${iconBorder || 'rgba(255, 255, 255, 0.1)'}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '16px',
+            flexShrink: 0
+          }}
+        >
+          <span>{icon}</span>
+        </div>
+      )}
+      <div>
+        <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>{title}</h4>
+        <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94a3b8' }}>{description}</p>
+      </div>
+    </div>
+    <div>{action}</div>
+  </div>
+)
+
 export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> = ({
   open = true,
   onClose,
@@ -105,7 +162,6 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
 }) => {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>('cards')
 
-  // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
@@ -116,7 +172,6 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  // Strictly scoped to the currently active project dashboard
   const currentProject = useMemo(() => {
     return activeProject || projects[0] || null
   }, [activeProject, projects])
@@ -156,6 +211,13 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
       cards: nextCards
     })
   }
+
+  const navCategories = [
+    { id: 'cards' as const, label: 'Dashboard Cards', sub: 'Metrics, Alerts, Vault', count: '4 Cards', icon: '📁' },
+    { id: 'chats' as const, label: 'Chats & Streams', sub: 'Slack, Teams, WhatsApp', count: '3 Feeds', icon: '💬' },
+    { id: 'agents' as const, label: 'Copilots & Agents', sub: 'Cockpit, Digest, Drafts', count: '3 Agents', icon: '🤖' },
+    { id: 'rules' as const, label: 'General Rules', sub: 'Card Visibility & Sync', count: 'Global', icon: '⚙️' }
+  ]
 
   return (
     <div
@@ -256,7 +318,6 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
             </div>
           </div>
 
-          {/* Right Header Actions */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             {currentProject?.dashboardRules && (
               <button
@@ -300,9 +361,9 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
           </div>
         </header>
 
-        {/* Modal Body: Left Categorized Sidebar + Right Options Panel */}
+        {/* Modal Body */}
         <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-          {/* Inner Sidebar: Categories */}
+          {/* Inner Sidebar */}
           <aside
             style={{
               width: '260px',
@@ -328,180 +389,54 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
               Settings Categories
             </div>
 
-            {/* 1. Cards */}
-            <button
-              type="button"
-              data-testid="category-tab-cards"
-              onClick={() => setActiveCategory('cards')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                background: activeCategory === 'cards' ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
-                color: activeCategory === 'cards' ? '#60a5fa' : '#cbd5e1',
-                border: activeCategory === 'cards' ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: activeCategory === 'cards' ? 600 : 400,
-                textAlign: 'left',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '16px' }}>📁</span>
-                <div>
-                  <div style={{ lineHeight: 1.2 }}>Dashboard Cards</div>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                    Metrics, Alerts, Vault
+            {navCategories.map((cat) => {
+              const isSelected = activeCategory === cat.id
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  data-testid={`category-tab-${cat.id}`}
+                  onClick={() => setActiveCategory(cat.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    background: isSelected ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
+                    color: isSelected ? '#60a5fa' : '#cbd5e1',
+                    border: isSelected ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    fontWeight: isSelected ? 600 : 400,
+                    textAlign: 'left',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ fontSize: '16px' }}>{cat.icon}</span>
+                    <div>
+                      <div style={{ lineHeight: 1.2 }}>{cat.label}</div>
+                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{cat.sub}</div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: activeCategory === 'cards' ? '#60a5fa' : '#64748b',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  padding: '2px 6px',
-                  borderRadius: '4px'
-                }}
-              >
-                4 Cards
-              </span>
-            </button>
-
-            {/* 2. Chats */}
-            <button
-              type="button"
-              data-testid="category-tab-chats"
-              onClick={() => setActiveCategory('chats')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                background: activeCategory === 'chats' ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
-                color: activeCategory === 'chats' ? '#60a5fa' : '#cbd5e1',
-                border: activeCategory === 'chats' ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: activeCategory === 'chats' ? 600 : 400,
-                textAlign: 'left',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '16px' }}>💬</span>
-                <div>
-                  <div style={{ lineHeight: 1.2 }}>Chats &amp; Streams</div>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                    Slack, Teams, WhatsApp
-                  </div>
-                </div>
-              </div>
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: activeCategory === 'chats' ? '#60a5fa' : '#64748b',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  padding: '2px 6px',
-                  borderRadius: '4px'
-                }}
-              >
-                3 Feeds
-              </span>
-            </button>
-
-            {/* 3. Agents */}
-            <button
-              type="button"
-              data-testid="category-tab-agents"
-              onClick={() => setActiveCategory('agents')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                background: activeCategory === 'agents' ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
-                color: activeCategory === 'agents' ? '#60a5fa' : '#cbd5e1',
-                border: activeCategory === 'agents' ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: activeCategory === 'agents' ? 600 : 400,
-                textAlign: 'left',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '16px' }}>🤖</span>
-                <div>
-                  <div style={{ lineHeight: 1.2 }}>Copilots &amp; Agents</div>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                    Cockpit, Digest, Drafts
-                  </div>
-                </div>
-              </div>
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: activeCategory === 'agents' ? '#60a5fa' : '#64748b',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  padding: '2px 6px',
-                  borderRadius: '4px'
-                }}
-              >
-                3 Agents
-              </span>
-            </button>
-
-            {/* 4. Rules */}
-            <button
-              type="button"
-              data-testid="category-tab-rules"
-              onClick={() => setActiveCategory('rules')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                background: activeCategory === 'rules' ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
-                color: activeCategory === 'rules' ? '#60a5fa' : '#cbd5e1',
-                border: activeCategory === 'rules' ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: activeCategory === 'rules' ? 600 : 400,
-                textAlign: 'left',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '16px' }}>⚙️</span>
-                <div>
-                  <div style={{ lineHeight: 1.2 }}>General Rules</div>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                    Card Visibility &amp; Sync
-                  </div>
-                </div>
-              </div>
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: activeCategory === 'rules' ? '#60a5fa' : '#64748b',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  padding: '2px 6px',
-                  borderRadius: '4px'
-                }}
-              >
-                Global
-              </span>
-            </button>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      color: isSelected ? '#60a5fa' : '#64748b',
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      padding: '2px 6px',
+                      borderRadius: '4px'
+                    }}
+                  >
+                    {cat.count}
+                  </span>
+                </button>
+              )
+            })}
           </aside>
 
-          {/* Right Panel: Content for Selected Category */}
+          {/* Right Panel */}
           <main
             style={{
               flex: 1,
@@ -532,17 +467,7 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                 {activeCategory === 'cards' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <header>
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontSize: '16px',
-                          fontWeight: 600,
-                          color: '#f8fafc',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px'
-                        }}
-                      >
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span>📁</span> Dashboard Cards &amp; Modules
                       </h3>
                       <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
@@ -551,157 +476,54 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                     </header>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {/* Activity Stream Feed */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
-                            style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
-                            }}
-                          >
-                            <span>📜</span> Activity Stream &amp; Timeline Feed
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Displays real-time platform events, messages, and timeline updates.
-                          </p>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.cards?.activityFeed ?? 'inherit'}
-                          onChange={(val) => handleUpdateComponentCardRule('activityFeed', val)}
-                          testId="card-rule-activityFeed"
-                        />
-                      </div>
-
-                      {/* Attention & Blockers */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
-                            style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
-                            }}
-                          >
-                            <span>⚠️</span> Attention &amp; Urgent Blockers
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Highlights urgent client questions, blockers, and overdue replies.
-                          </p>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.cards?.attention ?? 'inherit'}
-                          onChange={(val) => handleUpdateComponentCardRule('attention', val)}
-                          testId="card-rule-attention"
-                        />
-                      </div>
-
-                      {/* Decision Vault */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
-                            style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
-                            }}
-                          >
-                            <span>💎</span> Decision Vault &amp; Milestones
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Logs confirmed agreements, client sign-offs, and critical decisions.
-                          </p>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.cards?.decisionVault ?? 'inherit'}
-                          onChange={(val) => handleUpdateComponentCardRule('decisionVault', val)}
-                          testId="card-rule-decisionVault"
-                        />
-                      </div>
-
-                      {/* Client Ask */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
-                            style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
-                            }}
-                          >
-                            <span>📬</span> Client Inquiries &amp; Tasks
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Tracks pending client requests, deliverables, and outstanding queries.
-                          </p>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.cards?.clientAsk ?? 'inherit'}
-                          onChange={(val) => handleUpdateComponentCardRule('clientAsk', val)}
-                          testId="card-rule-clientAsk"
-                        />
-                      </div>
+                      <SettingCardRow
+                        icon="📜"
+                        title="Activity Stream & Timeline Feed"
+                        description="Displays real-time platform events, messages, and timeline updates."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.cards?.activityFeed ?? 'inherit'}
+                            onChange={(val) => handleUpdateComponentCardRule('activityFeed', val)}
+                            testId="card-rule-activityFeed"
+                          />
+                        }
+                      />
+                      <SettingCardRow
+                        icon="⚠️"
+                        title="Attention & Urgent Blockers"
+                        description="Highlights urgent client questions, blockers, and overdue replies."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.cards?.attention ?? 'inherit'}
+                            onChange={(val) => handleUpdateComponentCardRule('attention', val)}
+                            testId="card-rule-attention"
+                          />
+                        }
+                      />
+                      <SettingCardRow
+                        icon="💎"
+                        title="Decision Vault & Milestones"
+                        description="Logs confirmed agreements, client sign-offs, and critical decisions."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.cards?.decisionVault ?? 'inherit'}
+                            onChange={(val) => handleUpdateComponentCardRule('decisionVault', val)}
+                            testId="card-rule-decisionVault"
+                          />
+                        }
+                      />
+                      <SettingCardRow
+                        icon="📬"
+                        title="Client Inquiries & Tasks"
+                        description="Tracks pending client requests, deliverables, and outstanding queries."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.cards?.clientAsk ?? 'inherit'}
+                            onChange={(val) => handleUpdateComponentCardRule('clientAsk', val)}
+                            testId="card-rule-clientAsk"
+                          />
+                        }
+                      />
                     </div>
                   </div>
                 )}
@@ -710,17 +532,7 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                 {activeCategory === 'chats' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <header>
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontSize: '16px',
-                          fontWeight: 600,
-                          color: '#f8fafc',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px'
-                        }}
-                      >
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span>💬</span> Chat Activity Streams
                       </h3>
                       <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
@@ -729,140 +541,48 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                     </header>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {/* Slack */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div
-                            style={{
-                              width: '36px',
-                              height: '36px',
-                              borderRadius: '8px',
-                              background: 'rgba(74, 21, 75, 0.25)',
-                              border: '1px solid rgba(74, 21, 75, 0.5)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '16px'
-                            }}
-                          >
-                            <span>💬</span>
-                          </div>
-                          <div>
-                            <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
-                              Slack Stream Ingestion
-                            </h4>
-                            <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                              Stream messages, threads, and alerts from connected Slack channels.
-                            </p>
-                          </div>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.platforms?.slack ?? 'inherit'}
-                          onChange={(val) => handleUpdatePlatformRule('slack', val)}
-                          testId="platform-rule-slack"
-                        />
-                      </div>
-
-                      {/* Microsoft Teams */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div
-                            style={{
-                              width: '36px',
-                              height: '36px',
-                              borderRadius: '8px',
-                              background: 'rgba(70, 78, 184, 0.25)',
-                              border: '1px solid rgba(70, 78, 184, 0.5)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '16px'
-                            }}
-                          >
-                            <span>👥</span>
-                          </div>
-                          <div>
-                            <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
-                              Microsoft Teams Ingestion
-                            </h4>
-                            <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                              Stream team announcements, group chats, and direct messages.
-                            </p>
-                          </div>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.platforms?.teams ?? 'inherit'}
-                          onChange={(val) => handleUpdatePlatformRule('teams', val)}
-                          testId="platform-rule-teams"
-                        />
-                      </div>
-
-                      {/* WhatsApp Web */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div
-                            style={{
-                              width: '36px',
-                              height: '36px',
-                              borderRadius: '8px',
-                              background: 'rgba(37, 211, 102, 0.25)',
-                              border: '1px solid rgba(37, 211, 102, 0.5)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '16px'
-                            }}
-                          >
-                            <span>📱</span>
-                          </div>
-                          <div>
-                            <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
-                              WhatsApp Web Ingestion
-                            </h4>
-                            <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                              Stream client WhatsApp group messages, media notifications, and chats.
-                            </p>
-                          </div>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.platforms?.whatsapp ?? 'inherit'}
-                          onChange={(val) => handleUpdatePlatformRule('whatsapp', val)}
-                          testId="platform-rule-whatsapp"
-                        />
-                      </div>
+                      <SettingCardRow
+                        icon="💬"
+                        iconBg="rgba(74, 21, 75, 0.25)"
+                        iconBorder="rgba(74, 21, 75, 0.5)"
+                        title="Slack Stream Ingestion"
+                        description="Stream messages, threads, and alerts from connected Slack channels."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.platforms?.slack ?? 'inherit'}
+                            onChange={(val) => handleUpdatePlatformRule('slack', val)}
+                            testId="platform-rule-slack"
+                          />
+                        }
+                      />
+                      <SettingCardRow
+                        icon="👥"
+                        iconBg="rgba(70, 78, 184, 0.25)"
+                        iconBorder="rgba(70, 78, 184, 0.5)"
+                        title="Microsoft Teams Ingestion"
+                        description="Stream team announcements, group chats, and direct messages."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.platforms?.teams ?? 'inherit'}
+                            onChange={(val) => handleUpdatePlatformRule('teams', val)}
+                            testId="platform-rule-teams"
+                          />
+                        }
+                      />
+                      <SettingCardRow
+                        icon="📱"
+                        iconBg="rgba(37, 211, 102, 0.25)"
+                        iconBorder="rgba(37, 211, 102, 0.5)"
+                        title="WhatsApp Web Ingestion"
+                        description="Stream client WhatsApp group messages, media notifications, and chats."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.platforms?.whatsapp ?? 'inherit'}
+                            onChange={(val) => handleUpdatePlatformRule('whatsapp', val)}
+                            testId="platform-rule-whatsapp"
+                          />
+                        }
+                      />
                     </div>
                   </div>
                 )}
@@ -871,17 +591,7 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                 {activeCategory === 'agents' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <header>
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontSize: '16px',
-                          fontWeight: 600,
-                          color: '#f8fafc',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px'
-                        }}
-                      >
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span>🤖</span> Copilots &amp; Autonomous Agents
                       </h3>
                       <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
@@ -890,135 +600,58 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                     </header>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {/* Autonomous Cockpit */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
+                      <SettingCardRow
+                        icon="🤖"
+                        title="Autonomous Agent Cockpit"
+                        description="Display autonomous agent status, execution controls, and real-time logs."
+                        action={
+                          <RuleControl
+                            value={currentProject.dashboardRules?.cards?.agentControl ?? 'inherit'}
+                            onChange={(val) => handleUpdateComponentCardRule('agentControl', val)}
+                            testId="card-rule-agentControl"
+                          />
+                        }
+                      />
+                      <SettingCardRow
+                        icon="🧠"
+                        title="Supervisor AI Digest"
+                        description="Synthesize daily communication threads into actionable executive summaries."
+                        action={
+                          <div
                             style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
+                              padding: '4px 10px',
+                              borderRadius: '6px',
+                              background: 'rgba(74, 222, 128, 0.12)',
+                              border: '1px solid rgba(74, 222, 128, 0.25)',
+                              color: '#4ade80',
+                              fontSize: '12px',
+                              fontWeight: 600
                             }}
                           >
-                            <span>🤖</span> Autonomous Agent Cockpit
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Display autonomous agent status, execution controls, and real-time logs.
-                          </p>
-                        </div>
-                        <RuleControl
-                          value={currentProject.dashboardRules?.cards?.agentControl ?? 'inherit'}
-                          onChange={(val) => handleUpdateComponentCardRule('agentControl', val)}
-                          testId="card-rule-agentControl"
-                        />
-                      </div>
-
-                      {/* Supervisor Proactive Digest */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
+                            Active Copilot
+                          </div>
+                        }
+                      />
+                      <SettingCardRow
+                        icon="✍️"
+                        title="Response Drafting Assistant"
+                        description="Proactively generate contextual response suggestions for inbound client inquiries."
+                        action={
+                          <div
                             style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
+                              padding: '4px 10px',
+                              borderRadius: '6px',
+                              background: 'rgba(59, 130, 246, 0.12)',
+                              border: '1px solid rgba(59, 130, 246, 0.25)',
+                              color: '#60a5fa',
+                              fontSize: '12px',
+                              fontWeight: 600
                             }}
                           >
-                            <span>🧠</span> Supervisor AI Digest
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Synthesize daily communication threads into actionable executive summaries.
-                          </p>
-                        </div>
-                        <div
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            background: 'rgba(74, 222, 128, 0.12)',
-                            border: '1px solid rgba(74, 222, 128, 0.25)',
-                            color: '#4ade80',
-                            fontSize: '12px',
-                            fontWeight: 600
-                          }}
-                        >
-                          Active Copilot
-                        </div>
-                      </div>
-
-                      {/* Draft Copilot */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '16px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4
-                            style={{
-                              margin: 0,
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              color: '#f8fafc',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px'
-                            }}
-                          >
-                            <span>✍️</span> Response Drafting Assistant
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Proactively generate client-ready reply drafts based on project context.
-                          </p>
-                        </div>
-                        <div
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            background: 'rgba(59, 130, 246, 0.15)',
-                            border: '1px solid rgba(59, 130, 246, 0.3)',
-                            color: '#60a5fa',
-                            fontSize: '12px',
-                            fontWeight: 600
-                          }}
-                        >
-                          Enabled
-                        </div>
-                      </div>
+                            Enabled
+                          </div>
+                        }
+                      />
                     </div>
                   </div>
                 )}
@@ -1027,140 +660,80 @@ export const DashboardSettingsHubView: React.FC<DashboardSettingsHubViewProps> =
                 {activeCategory === 'rules' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <header>
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontSize: '16px',
-                          fontWeight: 600,
-                          color: '#f8fafc',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px'
-                        }}
-                      >
-                        <span>⚙️</span> General Rules &amp; Master Visibility
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span>⚙️</span> Card Rules &amp; Visibility Overrides
                       </h3>
                       <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                        Control master card visibility in the dashboard grid and reset overrides.
+                        Manage visibility and overrides for this specific project card across all views.
                       </p>
                     </header>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {/* Master Card Visibility */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '18px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
-                              {isCurrentHidden ? 'Card Hidden on Dashboard' : 'Card Visible on Dashboard'}
-                            </h4>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: 650,
-                                color: isCurrentHidden ? '#f87171' : '#4ade80',
-                                background: isCurrentHidden ? 'rgba(239, 68, 68, 0.12)' : 'rgba(74, 222, 128, 0.12)',
-                                border: isCurrentHidden
-                                  ? '1px solid rgba(239, 68, 68, 0.25)'
-                                  : '1px solid rgba(74, 222, 128, 0.25)',
-                                padding: '2px 8px',
-                                borderRadius: '4px'
-                              }}
-                            >
-                              {isCurrentHidden ? 'Excluded' : 'Displayed'}
-                            </span>
-                          </div>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            {isCurrentHidden
-                              ? 'This card is currently excluded from the main dashboard grid.'
-                              : 'This card is actively displayed in the project dashboard grid.'}
-                          </p>
-                        </div>
-
-                        {/* Big iOS-style Toggle */}
-                        <button
-                          type="button"
-                          data-testid={`toggle-card-visibility-${currentProject.id}`}
-                          onClick={handleToggleCurrentVisibility}
-                          aria-label="Toggle Card Visibility on Dashboard"
-                          style={{
-                            width: '48px',
-                            height: '26px',
-                            borderRadius: '13px',
-                            background: !isCurrentHidden ? '#16a34a' : '#334155',
-                            border: 'none',
-                            cursor: 'pointer',
-                            padding: '3px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            transition: 'background 0.2s ease',
-                            flexShrink: 0
-                          }}
-                        >
-                          <div
+                      <SettingCardRow
+                        title="Card Visibility in Dashboard Grid"
+                        description={
+                          isCurrentHidden
+                            ? 'This card is currently excluded from the main dashboard grid.'
+                            : 'This card is actively displayed in the project dashboard grid.'
+                        }
+                        action={
+                          <button
+                            type="button"
+                            data-testid={`toggle-card-visibility-${currentProject.id}`}
+                            onClick={handleToggleCurrentVisibility}
+                            aria-label="Toggle Card Visibility on Dashboard"
                             style={{
-                              width: '20px',
-                              height: '20px',
-                              borderRadius: '50%',
-                              background: '#ffffff',
-                              boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
-                              transform: !isCurrentHidden ? 'translateX(22px)' : 'translateX(0)',
-                              transition: 'transform 0.2s ease'
+                              width: '48px',
+                              height: '26px',
+                              borderRadius: '13px',
+                              background: !isCurrentHidden ? '#16a34a' : '#334155',
+                              border: 'none',
+                              cursor: 'pointer',
+                              padding: '3px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              transition: 'background 0.2s ease',
+                              flexShrink: 0
                             }}
-                          />
-                        </button>
-                      </div>
-
-                      {/* Reset Rules */}
-                      <div
-                        style={{
-                          background: 'rgba(15, 23, 42, 0.65)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: '10px',
-                          padding: '18px 20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '16px'
-                        }}
-                      >
-                        <div>
-                          <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
-                            Reset Rules to Global Defaults
-                          </h4>
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
-                            Revert all platform and card overrides for this project to follow global workspace defaults.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onResetProjectRules?.(currentProject.id)}
-                          style={{
-                            fontSize: '12px',
-                            padding: '7px 16px',
-                            borderRadius: '8px',
-                            background: 'rgba(255, 255, 255, 0.06)',
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                            color: '#cbd5e1',
-                            cursor: 'pointer',
-                            fontWeight: 500,
-                            flexShrink: 0,
-                            transition: 'all 0.15s ease'
-                          }}
-                        >
-                          Reset Card to Global
-                        </button>
-                      </div>
+                          >
+                            <div
+                              style={{
+                                width: '20px',
+                                height: '20px',
+                                borderRadius: '50%',
+                                background: '#ffffff',
+                                boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                                transform: !isCurrentHidden ? 'translateX(22px)' : 'translateX(0)',
+                                transition: 'transform 0.2s ease'
+                              }}
+                            />
+                          </button>
+                        }
+                      />
+                      <SettingCardRow
+                        title="Reset Rules to Global Defaults"
+                        description="Revert all platform and card overrides for this project to follow global workspace defaults."
+                        action={
+                          <button
+                            type="button"
+                            onClick={() => onResetProjectRules?.(currentProject.id)}
+                            style={{
+                              fontSize: '12px',
+                              padding: '7px 16px',
+                              borderRadius: '8px',
+                              background: 'rgba(255, 255, 255, 0.06)',
+                              border: '1px solid rgba(255, 255, 255, 0.12)',
+                              color: '#cbd5e1',
+                              cursor: 'pointer',
+                              fontWeight: 500,
+                              flexShrink: 0,
+                              transition: 'all 0.15s ease'
+                            }}
+                          >
+                            Reset Card to Global
+                          </button>
+                        }
+                      />
                     </div>
                   </div>
                 )}
