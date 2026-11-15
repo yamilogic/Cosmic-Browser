@@ -251,6 +251,8 @@ export const IpcChannels = {
   NetworkGetRequests: 'network:get-requests',
   NetworkGetTokens: 'network:get-tokens',
   NetworkClear: 'network:clear',
+  NetworkGetCookies: 'network:get-cookies',
+  NetworkExecuteRequest: 'network:execute-request',
 
   WindowMinimize: 'window:minimize',
   WindowMaximize: 'window:maximize',
@@ -404,6 +406,13 @@ export interface IpcApi {
     onOpenDrawer: (
       callback: (payload: { partitionKey: string; tab: 'apis' | 'logs' | 'auth' }) => void
     ) => () => void
+    getCookies: (
+      partitionKey: string
+    ) => Promise<import('./tab-observability-types').TabCookieRecord[]>
+    executeRequest: (
+      partitionKey: string,
+      request: import('./tab-observability-types').LiveApiExecuteRequest
+    ) => Promise<import('./tab-observability-types').LiveApiExecuteResult>
   }
   profiles: {
     list: () => Promise<Profile[]>

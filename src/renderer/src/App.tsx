@@ -36,6 +36,7 @@ import { ProfileHubView } from './components/hubs/ProfileHubView'
 import { DashboardSettingsHubView } from './components/hubs/DashboardSettingsHubView'
 import { AgentPromptHubModal } from './components/hubs/AgentPromptHubModal'
 import { AgentWorkingHubModal } from './components/hubs/AgentWorkingHubModal'
+import { TabObservabilityHubModal } from './components/hubs/TabObservabilityHubModal'
 import type { AgentPromptConfig } from '../../shared/agent-audit-types'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
@@ -153,6 +154,8 @@ function App(): React.JSX.Element {
   const [showDashboardSettingsHub, setShowDashboardSettingsHub] = useState(false)
   const [showAgentPromptHub, setShowAgentPromptHub] = useState(false)
   const [showAgentWorkingHub, setShowAgentWorkingHub] = useState(false)
+  const [tabObservabilityOpen, setTabObservabilityOpen] = useState(false)
+  const [tabObservabilityTab, setTabObservabilityTab] = useState<'apis' | 'storage' | 'security'>('apis')
   const [activeHub, setActiveHub] = useState<ProfileHub | null>(null)
   const [createCardModalOpen, setCreateCardModalOpen] = useState(false)
   const [apiDrawerState, setApiDrawerState] = useState<{
@@ -1096,6 +1099,7 @@ function App(): React.JSX.Element {
     !isNewTab &&
     !showCompanyObservability &&
     !showDashboardSettingsHub &&
+    !tabObservabilityOpen &&
     !activeHub &&
     !apiDrawerState.isOpen &&
     !showDashboard &&
@@ -1130,6 +1134,7 @@ function App(): React.JSX.Element {
     showDashboardSettingsHub ||
     showAgentPromptHub ||
     showAgentWorkingHub ||
+    tabObservabilityOpen ||
     newProjectModalOpen ||
     newProfileModalOpen ||
     cardPickerOpen ||
@@ -2154,6 +2159,10 @@ function App(): React.JSX.Element {
             onOpenDashboardSettings={() => setShowDashboardSettingsHub(true)}
             onOpenAgentPrompt={() => setShowAgentPromptHub(true)}
             onOpenAgentWorking={() => setShowAgentWorkingHub(true)}
+            onOpenTabObservability={(initialTab = 'apis') => {
+              setTabObservabilityTab(initialTab)
+              setTabObservabilityOpen(true)
+            }}
             onWidthChange={() => {
               const bounds = viewportBounds()
               if (topbarMode === 'browser' && activeCustomLinkId) {
@@ -2271,6 +2280,21 @@ function App(): React.JSX.Element {
         agentName={activeAgentName}
         agentModel="Nemotron 3.5"
       />
+
+      {/* Centered Tab Observability, APIs & Security Hub Modal */}
+      {tabObservabilityOpen && (
+        <TabObservabilityHubModal
+          open={tabObservabilityOpen}
+          initialTab={tabObservabilityTab}
+          onClose={() => setTabObservabilityOpen(false)}
+          platform={activeAgentPlatform}
+          currentUrl={activeViewUrl}
+          tabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
+          partitionKey={activePartitionKey}
+          projectName={activeCardProject?.name || activeCardProject?.teamName}
+          companyName={activeCompany?.name}
+        />
+      )}
 
       <CommandPalette
         open={cmdkOpen && !locked}

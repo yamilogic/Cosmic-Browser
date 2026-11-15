@@ -35,6 +35,7 @@ export interface RightTabActionSidebarProps {
   onOpenDashboardSettings?: () => void
   onOpenAgentPrompt?: () => void
   onOpenAgentWorking?: () => void
+  onOpenTabObservability?: (initialTab?: 'apis' | 'storage' | 'security') => void
 }
 
 export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
@@ -64,7 +65,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   isDashboard = false,
   onOpenDashboardSettings,
   onOpenAgentPrompt,
-  onOpenAgentWorking
+  onOpenAgentWorking,
+  onOpenTabObservability
 }) => {
   const [width, setWidth] = useState(initialWidth)
   const [activeView, setActiveView] = useState<'tab' | 'agent'>(defaultView)
@@ -200,8 +202,45 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           <span>🤖</span>
         </button>
 
-        {/* Button 3 (Dashboard Only): Settings Button at Bottom */}
-        {isDashboard && onOpenDashboardSettings && (
+        {/* Button 3: Bottom Button (Dashboard Settings on Dashboard, Observability on Any Other Tab) */}
+        {isDashboard ? (
+          onOpenDashboardSettings && (
+            <div
+              style={{
+                marginTop: 'auto',
+                paddingTop: 8,
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center'
+              }}
+            >
+              <button
+                type="button"
+                className="right-rail-icon-btn right-rail-settings-btn"
+                data-testid="right-rail-dashboard-settings-btn"
+                onClick={onOpenDashboardSettings}
+                title="Dashboard Settings: Manage visible cards & rule overrides"
+                aria-label="Open Dashboard Settings"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  background: 'transparent',
+                  border: '1px solid transparent',
+                  color: '#94a3b8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  fontSize: 16
+                }}
+              >
+                <span>⚙️</span>
+              </button>
+            </div>
+          )
+        ) : (
           <div
             style={{
               marginTop: 'auto',
@@ -214,11 +253,11 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           >
             <button
               type="button"
-              className="right-rail-icon-btn right-rail-settings-btn"
-              data-testid="right-rail-dashboard-settings-btn"
-              onClick={onOpenDashboardSettings}
-              title="Dashboard Settings: Manage visible cards & rule overrides"
-              aria-label="Open Dashboard Settings"
+              className="right-rail-icon-btn right-rail-observability-btn"
+              data-testid="right-rail-observability-btn"
+              onClick={() => onOpenTabObservability?.('security')}
+              title="Current Tab Observability & Security (Ban risk radar, live APIs & cookies)"
+              aria-label="Open Current Tab Observability & Security"
               style={{
                 width: 32,
                 height: 32,
@@ -233,7 +272,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 fontSize: 16
               }}
             >
-              <span>⚙️</span>
+              <span>🛡️</span>
             </button>
           </div>
         )}
@@ -723,24 +762,57 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               )}
             </div>
 
-            {/* Action Buttons Section */}
-            {platformControl && (
+            {/* Available Actions Section */}
+            {!isDashboard && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
                   Available Actions
                 </div>
 
-                {/* Platform Control Suite Button */}
+                {/* 1. Platform Control Suite Button (if available) */}
+                {platformControl && (
+                  <button
+                    type="button"
+                    onClick={platformControl.onClick}
+                    data-testid="right-sidebar-platform-control-btn"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 12,
+                      padding: '12px 14px',
+                      background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(30, 58, 138, 0.2) 100%)',
+                      border: '1px solid rgba(59, 130, 246, 0.4)',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      color: '#f8fafc',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span style={{ fontSize: 20 }}>⚙️</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 650, fontSize: 13, color: '#60a5fa' }}>
+                        {platformControl.label}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                        Manage channel matrix, scraping intervals, and live audit logs
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {/* 2. All APIs & Endpoints Button */}
                 <button
                   type="button"
-                  onClick={platformControl.onClick}
+                  data-testid="right-sidebar-all-apis-btn"
+                  onClick={() => onOpenTabObservability?.('apis')}
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
                     gap: 12,
                     padding: '12px 14px',
-                    background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(30, 58, 138, 0.2) 100%)',
-                    border: '1px solid rgba(59, 130, 246, 0.4)',
+                    background: 'rgba(59, 130, 246, 0.08)',
+                    border: '1px solid rgba(59, 130, 246, 0.25)',
                     borderRadius: 8,
                     cursor: 'pointer',
                     textAlign: 'left',
@@ -748,13 +820,73 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                     transition: 'all 0.15s ease'
                   }}
                 >
-                  <span style={{ fontSize: 20 }}>⚙️</span>
+                  <span style={{ fontSize: 20 }}>🌐</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 650, fontSize: 13, color: '#60a5fa' }}>
-                      {platformControl.label}
+                    <div style={{ fontWeight: 650, fontSize: 13, color: '#93c5fd' }}>
+                      All APIs & Endpoints
                     </div>
                     <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
-                      Manage channel matrix, scraping intervals, and live audit logs
+                      Inspect live endpoints, cURL syntax, headers & in-browser replay runner
+                    </div>
+                  </div>
+                </button>
+
+                {/* 3. All Caches & Storage Values Button */}
+                <button
+                  type="button"
+                  data-testid="right-sidebar-all-caches-btn"
+                  onClick={() => onOpenTabObservability?.('storage')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 12,
+                    padding: '12px 14px',
+                    background: 'rgba(168, 85, 247, 0.08)',
+                    border: '1px solid rgba(168, 85, 247, 0.25)',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    color: '#f8fafc',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span style={{ fontSize: 20 }}>🍪</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 650, fontSize: 13, color: '#c084fc' }}>
+                      All Caches & Storage Values
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                      Live cookie flags, local storage tokens, and access frequency hit counters
+                    </div>
+                  </div>
+                </button>
+
+                {/* 4. Current Tab Observability & Security Button */}
+                <button
+                  type="button"
+                  data-testid="right-sidebar-tab-security-btn"
+                  onClick={() => onOpenTabObservability?.('security')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 12,
+                    padding: '12px 14px',
+                    background: 'rgba(34, 197, 94, 0.08)',
+                    border: '1px solid rgba(34, 197, 94, 0.25)',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    color: '#f8fafc',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span style={{ fontSize: 20 }}>🛡️</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 650, fontSize: 13, color: '#4ade80' }}>
+                      Current Tab Observability & Security
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                      4-factor ban detection radar, polling pacing, and agent write velocity
                     </div>
                   </div>
                 </button>

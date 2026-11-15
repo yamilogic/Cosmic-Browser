@@ -64,19 +64,25 @@ describe('Right Rail Scoping, Clean Header, and Centered Dashboard Settings Hub'
       expect(screen.getByRole('button', { name: /close sidebar/i })).toBeTruthy()
     })
 
-    it('when collapsed on standard page or Slack/Teams (isDashboard=false), shows exactly 2 buttons', () => {
+    it('when collapsed on standard page or Slack/Teams (isDashboard=false), shows exactly 3 buttons with observability at bottom', () => {
+      const onOpenTabObservability = vi.fn()
       render(
         <RightTabActionSidebar
           open={false}
           onClose={vi.fn()}
           isDashboard={false}
           platform="slack"
+          onOpenTabObservability={onOpenTabObservability}
         />
       )
 
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
       expect(screen.queryByTestId('right-rail-dashboard-settings-btn')).toBeNull()
+      const obsBtn = screen.getByTestId('right-rail-observability-btn')
+      expect(obsBtn).toBeTruthy()
+      fireEvent.click(obsBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
     })
 
     it('when collapsed on Dashboard (isDashboard=true), shows 3 buttons including settings button at bottom', () => {

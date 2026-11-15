@@ -65,7 +65,11 @@ const api: IpcApi = {
       ) => callback(payload)
       ipcRenderer.on('open-live-api-drawer', listener)
       return () => ipcRenderer.removeListener('open-live-api-drawer', listener)
-    }
+    },
+    getCookies: (partitionKey) =>
+      ipcRenderer.invoke(IpcChannels.NetworkGetCookies, { partitionKey }),
+    executeRequest: (partitionKey, request) =>
+      ipcRenderer.invoke(IpcChannels.NetworkExecuteRequest, { partitionKey, request })
   },
   profiles: {
     list: () => ipcRenderer.invoke(IpcChannels.ProfileList),

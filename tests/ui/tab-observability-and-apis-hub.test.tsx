@@ -1,0 +1,344 @@
+// @vitest-environment jsdom
+import { render, fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { RightTabActionSidebar } from '../../src/renderer/src/platforms/components/RightTabActionSidebar'
+import { TabObservabilityHubModal } from '../../src/renderer/src/components/hubs/TabObservabilityHubModal'
+import { TabApisSection } from '../../src/renderer/src/components/hubs/tab-observability/TabApisSection'
+import { TabStorageSection } from '../../src/renderer/src/components/hubs/tab-observability/TabStorageSection'
+import { TabSecurityRadarSection } from '../../src/renderer/src/components/hubs/tab-observability/TabSecurityRadarSection'
+
+describe('Tab Observability, APIs & Security Hub Suite', () => {
+  afterEach(cleanup)
+
+  beforeEach(() => {
+    // Mock navigator.clipboard
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: vi.fn().mockResolvedValue(undefined)
+      }
+    })
+
+    // Mock window.api.network
+    ;(window as any).api = {
+      network: {
+        getRequests: vi.fn().mockResolvedValue([
+          {
+            id: 'req-1',
+            partitionKey: 'persist:slack-test',
+            method: 'GET',
+            url: 'https://slack.com/api/client.counts',
+            hostname: 'slack.com',
+            pathname: '/api/client.counts',
+            statusCode: 200,
+            requestHeaders: {},
+            durationMs: 110,
+            timestamp: Date.now(),
+            isPolling: true,
+            pollIntervalSeconds: 30
+          },
+          {
+            id: 'req-2',
+            partitionKey: 'persist:slack-test',
+            method: 'POST',
+            url: 'https://slack.com/api/chat.postMessage',
+            hostname: 'slack.com',
+            pathname: '/api/chat.postMessage',
+            statusCode: 200,
+            requestHeaders: {},
+            durationMs: 145,
+            timestamp: Date.now(),
+            isPolling: false
+          }
+        ]),
+        getTokens: vi.fn().mockResolvedValue({
+          partitionKey: 'persist:slack-test',
+          bearerToken: 'xoxc-mock-token-12345',
+          slackClientToken: 'xoxc-client-67890',
+          slackCookie: 'xoxd-cookie-abcde',
+          detectedAt: Date.now()
+        }),
+        getCookies: vi.fn().mockResolvedValue([
+          {
+            name: 'd',
+            value: 'xoxd-cookie-abcde',
+            domain: '.slack.com',
+            path: '/',
+            secure: true,
+            httpOnly: true,
+            session: true,
+            accessCount: 88,
+            lastAccessed: Date.now()
+          },
+          {
+            name: 'bcookie',
+            value: 'v=2&123456789',
+            domain: '.slack.com',
+            path: '/',
+            secure: true,
+            httpOnly: false,
+            accessCount: 24,
+            lastAccessed: Date.now()
+          }
+        ]),
+        executeRequest: vi.fn().mockResolvedValue({
+          ok: true,
+          statusCode: 200,
+          durationMs: 125,
+          responseHeaders: { 'content-type': 'application/json' },
+          bodyPreview: JSON.stringify({ ok: true, channel: 'C0123456789' }, null, 2)
+        }),
+        clear: vi.fn().mockResolvedValue(undefined),
+        onOpenDrawer: vi.fn().mockReturnValue(() => {})
+      }
+    }
+  })
+
+  describe('Collapsed Right Rail (Symmetrical 3-Logo Invariant)', () => {
+    it('on Dashboard (isDashboard=true), shows exactly 3 logos (Tab, Agent, Settings at bottom)', () => {
+      const onOpenDashboardSettings = vi.fn()
+      render(
+        <RightTabActionSidebar
+          open={false}
+          onClose={vi.fn()}
+          isDashboard={true}
+          onOpenDashboardSettings={onOpenDashboardSettings}
+          platform="dashboard"
+        />
+      )
+
+      expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-rail-dashboard-settings-btn')).toBeTruthy()
+      expect(screen.queryByTestId('right-rail-observability-btn')).toBeNull()
+
+      fireEvent.click(screen.getByTestId('right-rail-dashboard-settings-btn'))
+      expect(onOpenDashboardSettings).toHaveBeenCalledTimes(1)
+    })
+
+    it('on Non-Dashboard tab (isDashboard=false), shows exactly 3 logos (Tab, Agent, Observability at bottom)', () => {
+      const onOpenTabObservability = vi.fn()
+      render(
+        <RightTabActionSidebar
+          open={false}
+          onClose={vi.fn()}
+          isDashboard={false}
+          platform="slack"
+          onOpenTabObservability={onOpenTabObservability}
+        />
+      )
+
+      expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
+      expect(screen.queryByTestId('right-rail-dashboard-settings-btn')).toBeNull()
+      const obsBtn = screen.getByTestId('right-rail-observability-btn')
+      expect(obsBtn).toBeTruthy()
+
+      fireEvent.click(obsBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+    })
+  })
+
+  describe('Expanded Right Sidebar: Available Actions Placement', () => {
+    it('when platformControl is present (Slack), shows Platform Control followed by the 3 Observability buttons', () => {
+      const onOpenTabObservability = vi.fn()
+      const onPlatformControlClick = vi.fn()
+
+      render(
+        <RightTabActionSidebar
+          open={true}
+          onClose={vi.fn()}
+          isDashboard={false}
+          platform="slack"
+          platformControl={{
+            platform: 'slack',
+            label: '⚙️ Slack Control Suite',
+            onClick: onPlatformControlClick
+          }}
+          onOpenTabObservability={onOpenTabObservability}
+        />
+      )
+
+      // 1. Platform Control
+      const controlBtn = screen.getByTestId('right-sidebar-platform-control-btn')
+      expect(controlBtn).toBeTruthy()
+      expect(controlBtn.textContent).toContain('Slack Control Suite')
+      fireEvent.click(controlBtn)
+      expect(onPlatformControlClick).toHaveBeenCalledTimes(1)
+
+      // 2. All APIs & Endpoints
+      const apisBtn = screen.getByTestId('right-sidebar-all-apis-btn')
+      expect(apisBtn).toBeTruthy()
+      fireEvent.click(apisBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('apis')
+
+      // 3. All Caches & Storage Values
+      const cachesBtn = screen.getByTestId('right-sidebar-all-caches-btn')
+      expect(cachesBtn).toBeTruthy()
+      fireEvent.click(cachesBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('storage')
+
+      // 4. Current Tab Observability & Security
+      const secBtn = screen.getByTestId('right-sidebar-tab-security-btn')
+      expect(secBtn).toBeTruthy()
+      fireEvent.click(secBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+    })
+
+    it('when NO platformControl is present (generic website), renders Available Actions with the 3 buttons directly below Info card', () => {
+      const onOpenTabObservability = vi.fn()
+
+      render(
+        <RightTabActionSidebar
+          open={true}
+          onClose={vi.fn()}
+          isDashboard={false}
+          platform={null}
+          currentUrl="https://github.com/trending"
+          activeTabTitle="GitHub Trending"
+          onOpenTabObservability={onOpenTabObservability}
+        />
+      )
+
+      expect(screen.queryByTestId('right-sidebar-platform-control-btn')).toBeNull()
+      expect(screen.getByTestId('right-sidebar-all-apis-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-sidebar-all-caches-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-sidebar-tab-security-btn')).toBeTruthy()
+    })
+  })
+
+  describe('Centered TabObservabilityHubModal', () => {
+    it('renders centered modal with 3 sidebar tabs and opens to specified initialTab', () => {
+      const onClose = vi.fn()
+      render(
+        <TabObservabilityHubModal
+          open={true}
+          initialTab="storage"
+          onClose={onClose}
+          platform="slack"
+          tabTitle="Acme Corp Workspace"
+          partitionKey="persist:slack-test"
+        />
+      )
+
+      expect(screen.getByTestId('tab-observability-hub-modal')).toBeTruthy()
+      expect(screen.getByTestId('category-tab-apis')).toBeTruthy()
+      expect(screen.getByTestId('category-tab-storage')).toBeTruthy()
+      expect(screen.getByTestId('category-tab-security')).toBeTruthy()
+
+      // Active subcomponent is storage
+      expect(screen.getByTestId('tab-storage-section')).toBeTruthy()
+
+      // Switch to apis
+      fireEvent.click(screen.getByTestId('category-tab-apis'))
+      expect(screen.getByTestId('tab-apis-section')).toBeTruthy()
+
+      // Switch to security
+      fireEvent.click(screen.getByTestId('category-tab-security'))
+      expect(screen.getByTestId('tab-security-radar-section')).toBeTruthy()
+
+      // Close button
+      fireEvent.click(screen.getByTestId('close-tab-observability-btn'))
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('TabApisSection: Live cURL & Test Runner', () => {
+    it('filters endpoints, generates cURL, and executes in-browser API test call', async () => {
+      render(
+        <TabApisSection
+          platform="slack"
+          tabTitle="Engineering Slack"
+          partitionKey="persist:slack-test"
+        />
+      )
+
+      // Shows endpoint list
+      expect(screen.getByTestId('tab-apis-section')).toBeTruthy()
+      const searchInput = screen.getByTestId('apis-search-input')
+      expect(searchInput).toBeTruthy()
+
+      // cURL preview container
+      const curlPreview = screen.getByTestId('curl-command-preview')
+      expect(curlPreview).toBeTruthy()
+      expect(curlPreview.textContent).toContain('curl -X')
+
+      // Copy cURL
+      const copyBtn = screen.getByTestId('copy-curl-btn')
+      fireEvent.click(copyBtn)
+      expect(navigator.clipboard.writeText).toHaveBeenCalled()
+
+      // Run / Replay API
+      const runBtn = screen.getByTestId('execute-api-btn')
+      expect(runBtn).toBeTruthy()
+      fireEvent.click(runBtn)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('api-execution-result')).toBeTruthy()
+      })
+      expect(screen.getByTestId('api-execution-result').textContent).toContain('HTTP 200')
+    })
+  })
+
+  describe('TabStorageSection: Live Cookies & Hit Counters', () => {
+    it('displays live cookies with security badges, hit counts, and masked toggle', async () => {
+      render(
+        <TabStorageSection
+          platform="slack"
+          tabTitle="Engineering Slack"
+          partitionKey="persist:slack-test"
+        />
+      )
+
+      expect(screen.getByTestId('tab-storage-section')).toBeTruthy()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('storage-row-d')).toBeTruthy()
+      })
+
+      const row = screen.getByTestId('storage-row-d')
+      expect(row.textContent).toContain('Secure')
+      expect(row.textContent).toContain('HttpOnly')
+      expect(row.textContent).toContain('hits')
+
+      // Toggle reveal
+      const revealBtn = screen.getByTestId('toggle-visibility-d')
+      expect(revealBtn.textContent).toBe('Reveal')
+      fireEvent.click(revealBtn)
+      expect(revealBtn.textContent).toBe('Hide')
+
+      // Copy storage
+      const copyBtn = screen.getByTestId('copy-storage-d')
+      fireEvent.click(copyBtn)
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('xoxd-cookie-abcde')
+    })
+  })
+
+  describe('TabSecurityRadarSection: 4-Factor Ban Risk Radar', () => {
+    it('computes 4-factor ban risk analysis and call volume breakdown', async () => {
+      render(
+        <TabSecurityRadarSection
+          platform="slack"
+          tabTitle="Engineering Slack"
+          partitionKey="persist:slack-test"
+        />
+      )
+
+      expect(screen.getByTestId('tab-security-radar-section')).toBeTruthy()
+      expect(screen.getByTestId('radar-risk-level-badge')).toBeTruthy()
+      expect(screen.getByTestId('radar-risk-level-badge').textContent).toContain('Safe & Undetected')
+      expect(screen.getByTestId('radar-score-pill').textContent).toContain('/ 100')
+
+      // 4 Metrics
+      expect(screen.getByTestId('metric-total-calls')).toBeTruthy()
+      expect(screen.getByTestId('metric-polling-calls')).toBeTruthy()
+      expect(screen.getByTestId('metric-agent-writes')).toBeTruthy()
+      expect(screen.getByTestId('metric-user-reads')).toBeTruthy()
+
+      // 4 Factors
+      expect(screen.getByTestId('risk-factor-row-0')).toBeTruthy()
+      expect(screen.getByTestId('risk-factor-row-1')).toBeTruthy()
+      expect(screen.getByTestId('risk-factor-row-2')).toBeTruthy()
+      expect(screen.getByTestId('risk-factor-row-3')).toBeTruthy()
+    })
+  })
+})
