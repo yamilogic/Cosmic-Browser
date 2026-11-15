@@ -385,8 +385,9 @@ export default function DashboardView(): React.ReactElement | null {
     return false
   }
 
-  const profileScopedPinned = pinnedEntries.filter(matchesProfile)
-  const profileScopedUnpinned = unpinnedEntries.filter(matchesProfile)
+  const isCardVisible = (entry: ProjectEntry): boolean => !entry.snapshot.project.dashboardRules?.hideFromDashboard
+  const profileScopedPinned = pinnedEntries.filter(matchesProfile).filter(isCardVisible)
+  const profileScopedUnpinned = unpinnedEntries.filter(matchesProfile).filter(isCardVisible)
   const counts = filterCounts(profileScopedUnpinned)
   const filteredEntries = profileScopedUnpinned.filter((entry) => matchesFilter(filter, entry))
   const syncingAll = Boolean(syncRun) || Boolean(progress?.syncing) || syncingProjectIds.length > 0

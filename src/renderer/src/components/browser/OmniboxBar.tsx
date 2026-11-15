@@ -189,11 +189,20 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
         setCardDropdownOpen(false)
       }
     }
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setLookDropdownOpen(false)
+        setProfileDropdownOpen(false)
+        setCardDropdownOpen(false)
+      }
+    }
     if (lookDropdownOpen || profileDropdownOpen || cardDropdownOpen) {
       document.addEventListener('mousedown', handleOutsideClick)
+      document.addEventListener('keydown', handleKeyDown)
     }
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [lookDropdownOpen, profileDropdownOpen, cardDropdownOpen])
 
@@ -287,128 +296,137 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
     <header className="cosmic-topbar" aria-label="Browser navigation and tabs">
       {/* Row 1: Chrome Tab Strip (Card Workspaces + Standard Browser Tabs + Card Settings + New Tab) */}
       <div className="cosmic-tab-strip" role="tablist">
+        {/* Top Navbar Selectors: 1. Profile Dropdown, 2. Respective Project Card Dropdown */}
+        <div className="cosmic-navbar-selectors-group">
+          {/* 1. Profile Selector Dropdown */}
+          <div className="cosmic-navbar-selector-container" ref={profileDropdownRef}>
+            <button
+              type="button"
+              className={`cosmic-navbar-selector-btn cosmic-profile-selector-btn ${activeProfile ? 'is-active' : ''}`}
+              onClick={() => {
+                setProfileDropdownOpen((prev) => !prev)
+                setCardDropdownOpen(false)
+              }}
+              title="Filter by Profile"
+              aria-label="Profile selector"
+              aria-expanded={profileDropdownOpen}
+            >
+              <span className="cosmic-navbar-selector-icon">👤</span>
+              <span className="cosmic-navbar-selector-label">
+                {activeProfile ? (activeProfile.customName || activeProfile.displayName) : 'All Profiles'}
+              </span>
+              <span className="cosmic-navbar-selector-arrow">▾</span>
+            </button>
+
+            {profileDropdownOpen && (
+              <div className="cosmic-navbar-dropdown-menu" role="menu">
+                {activeCompany && (
+                  <div className="cosmic-navbar-dropdown-header">
+                    <span className="cosmic-navbar-company-badge">🏢 {activeCompany.name}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className={`cosmic-navbar-dropdown-item ${!activeProfile ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    onSelectProfile(null)
+                    setProfileDropdownOpen(false)
+                  }}
+                  role="menuitem"
+                >
+                  <span>▦ All Profiles</span>
+                  {!activeProfile && <span className="cosmic-navbar-check">✓</span>}
+                </button>
+                {profiles
+                  .filter((p) => p.id !== 'global-account-profile')
+                  .map((p) => {
+                    const label = p.customName || p.displayName
+                    const isSelected = activeProfile?.id === p.id
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`cosmic-navbar-dropdown-item ${isSelected ? 'is-selected' : ''}`}
+                        onClick={() => {
+                          onSelectProfile(p)
+                          setProfileDropdownOpen(false)
+                        }}
+                        role="menuitem"
+                      >
+                        <span>👤 {label}</span>
+                        {isSelected && <span className="cosmic-navbar-check">✓</span>}
+                      </button>
+                    )
+                  })}
+              </div>
+            )}
+          </div>
+
+          {/* 2. Project Card Selector Dropdown */}
+          <div className="cosmic-navbar-selector-container" ref={cardDropdownRef}>
+            <button
+              type="button"
+              className={`cosmic-navbar-selector-btn cosmic-card-selector-btn ${activeProjectName ? 'has-card' : ''}`}
+              onClick={() => {
+                setCardDropdownOpen((prev) => !prev)
+                setProfileDropdownOpen(false)
+              }}
+              title={activeProjectName ? `Active Card: ${activeProjectName}` : 'Select Project Card'}
+              aria-label="Project card selector"
+              aria-expanded={cardDropdownOpen}
+            >
+              <span className="cosmic-navbar-selector-icon">📁</span>
+              <span className="cosmic-navbar-selector-label">
+                {activeProjectName || 'Select Card'}
+              </span>
+              <span className="cosmic-navbar-selector-arrow">▾</span>
+            </button>
+
+            {cardDropdownOpen && (
+              <div className="cosmic-navbar-dropdown-menu" role="menu">
+                <div className="cosmic-navbar-dropdown-header">
+                  <span className="cosmic-navbar-header-title">Freelancer Project Cards</span>
+                </div>
+                {availableProjects.length === 0 ? (
+                  <div className="cosmic-navbar-dropdown-empty">
+                    No project cards available
+                  </div>
+                ) : (
+                  availableProjects.map((p) => {
+                    const isSelected = activeProjectId === p.id
+                    const name = p.name || p.teamName || 'Project'
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`cosmic-navbar-dropdown-item ${isSelected ? 'is-selected' : ''}`}
+                        onClick={() => {
+                          onSelectProject?.(p.id)
+                          setCardDropdownOpen(false)
+                        }}
+                        role="menuitem"
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span>📁</span>
+                          <span style={{ fontWeight: 600 }}>{name}</span>
+                          {p.clientName && (
+                            <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                              [{p.clientName}]
+                            </span>
+                          )}
+                        </span>
+                        {isSelected && <span className="cosmic-navbar-check">✓</span>}
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Scrollable Tabs Container with Chrome/Brave-style flex shrinking & wheel scroll */}
         <div className="cosmic-tabs-scroll-area" ref={tabsScrollRef} onWheel={handleTabsWheel}>
-          {/* Top Navbar Selectors: 1. Profile Dropdown, 2. Respective Project Card Dropdown */}
-          <div className="cosmic-navbar-selectors-group">
-            {/* 1. Profile Selector Dropdown */}
-            <div className="cosmic-navbar-selector-container" ref={profileDropdownRef}>
-              <button
-                type="button"
-                className={`cosmic-navbar-selector-btn cosmic-profile-selector-btn ${activeProfile ? 'is-active' : ''}`}
-                onClick={() => {
-                  setProfileDropdownOpen((prev) => !prev)
-                  setCardDropdownOpen(false)
-                }}
-                title="Filter by Profile"
-                aria-label="Profile selector"
-                aria-expanded={profileDropdownOpen}
-              >
-                <span className="cosmic-navbar-selector-icon">👤</span>
-                <span className="cosmic-navbar-selector-label">
-                  {activeProfile ? (activeProfile.customName || activeProfile.displayName) : 'All Profiles'}
-                </span>
-                <span className="cosmic-navbar-selector-arrow">▾</span>
-              </button>
-
-              {profileDropdownOpen && (
-                <div className="cosmic-navbar-dropdown-menu" role="menu">
-                  <button
-                    type="button"
-                    className={`cosmic-navbar-dropdown-item ${!activeProfile ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      onSelectProfile(null)
-                      setProfileDropdownOpen(false)
-                    }}
-                    role="menuitem"
-                  >
-                    <span>▦ All Profiles</span>
-                    {!activeProfile && <span className="cosmic-navbar-check">✓</span>}
-                  </button>
-                  {profiles
-                    .filter((p) => p.id !== 'global-account-profile')
-                    .map((p) => {
-                      const label = p.customName || p.displayName
-                      const isSelected = activeProfile?.id === p.id
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          className={`cosmic-navbar-dropdown-item ${isSelected ? 'is-selected' : ''}`}
-                          onClick={() => {
-                            onSelectProfile(p)
-                            setProfileDropdownOpen(false)
-                          }}
-                          role="menuitem"
-                        >
-                          <span>👤 {label}</span>
-                          {isSelected && <span className="cosmic-navbar-check">✓</span>}
-                        </button>
-                      )
-                    })}
-                </div>
-              )}
-            </div>
-
-            {/* 2. Project Card Selector Dropdown */}
-            <div className="cosmic-navbar-selector-container" ref={cardDropdownRef}>
-              <button
-                type="button"
-                className={`cosmic-navbar-selector-btn cosmic-card-selector-btn ${activeProjectName ? 'has-card' : ''}`}
-                onClick={() => {
-                  setCardDropdownOpen((prev) => !prev)
-                  setProfileDropdownOpen(false)
-                }}
-                title={activeProjectName ? `Active Card: ${activeProjectName}` : 'Select Project Card'}
-                aria-label="Project card selector"
-                aria-expanded={cardDropdownOpen}
-              >
-                <span className="cosmic-navbar-selector-icon">📁</span>
-                <span className="cosmic-navbar-selector-label">
-                  {activeProjectName || 'Select Card'}
-                </span>
-                <span className="cosmic-navbar-selector-arrow">▾</span>
-              </button>
-
-              {cardDropdownOpen && (
-                <div className="cosmic-navbar-dropdown-menu" role="menu">
-                  {availableProjects.length === 0 ? (
-                    <div className="cosmic-navbar-dropdown-empty">
-                      No project cards available
-                    </div>
-                  ) : (
-                    availableProjects.map((p) => {
-                      const isSelected = activeProjectId === p.id
-                      const name = p.name || p.teamName || 'Project'
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          className={`cosmic-navbar-dropdown-item ${isSelected ? 'is-selected' : ''}`}
-                          onClick={() => {
-                            onSelectProject?.(p.id)
-                            setCardDropdownOpen(false)
-                          }}
-                          role="menuitem"
-                        >
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span>📁</span>
-                            <span style={{ fontWeight: 600 }}>{name}</span>
-                            {p.clientName && (
-                              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-                                [{p.clientName}]
-                              </span>
-                            )}
-                          </span>
-                          {isSelected && <span className="cosmic-navbar-check">✓</span>}
-                        </button>
-                      )
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
 
           {/* If an active project is selected, project its inner workspace sections as tabs */}
           {cardTabs && cardTabs.length > 0 && (

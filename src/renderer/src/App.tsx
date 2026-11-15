@@ -33,6 +33,7 @@ import { CreateCardModal } from './components/cards/CreateCardModal'
 import { UniversalApiMonitorDrawer } from './components/network/UniversalApiMonitorDrawer'
 import { CompanyObservabilityView } from './components/observability/CompanyObservabilityView'
 import { ProfileHubView } from './components/hubs/ProfileHubView'
+import { DashboardSettingsHubView } from './components/hubs/DashboardSettingsHubView'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
 import { PlatformControlModal } from './platforms/components/PlatformControlModal'
@@ -146,6 +147,7 @@ function App(): React.JSX.Element {
   ])
   const [activeTabId, setActiveTabId] = useState('tab_start')
   const [showCompanyObservability, setShowCompanyObservability] = useState(false)
+  const [showDashboardSettingsHub, setShowDashboardSettingsHub] = useState(false)
   const [activeHub, setActiveHub] = useState<ProfileHub | null>(null)
   const [createCardModalOpen, setCreateCardModalOpen] = useState(false)
   const [apiDrawerState, setApiDrawerState] = useState<{
@@ -1021,6 +1023,14 @@ function App(): React.JSX.Element {
     [activeProfileId, profiles, activeTabId, activeCardProject, handleNewTab]
   )
 
+  const isDashboardActive = Boolean(
+    topbarMode !== 'browser' &&
+    !activeCustomLinkId &&
+    !showObserverView &&
+    (!basicActiveTab || basicActiveTab === 'dashboard') &&
+    (showDashboard || (topbarMode === 'card' && showCosmicCard))
+  )
+
   const activeViewUrl = useMemo(() => {
     if (topbarMode === 'browser') {
       const activeTab = tabs.find((t) => t.id === activeTabId)
@@ -1028,6 +1038,7 @@ function App(): React.JSX.Element {
     }
     if (isNewTab) return 'cosmic://newtab'
     if (showCompanyObservability) return 'cosmic://observability'
+    if (showDashboardSettingsHub) return 'cosmic://settings/dashboard'
     if (activeHub) return `cosmic://hub/${encodeURIComponent(activeHub.name || activeHub.id)}`
     if (topbarMode === 'card') {
       const pName = encodeURIComponent(activeCardProject?.name || activeCardProject?.teamName || 'project')
@@ -1065,6 +1076,7 @@ function App(): React.JSX.Element {
     activeTabId,
     isNewTab,
     showCompanyObservability,
+    showDashboardSettingsHub,
     activeHub,
     activeCardProject,
     basicActiveTab,
@@ -1078,6 +1090,7 @@ function App(): React.JSX.Element {
     (activeAppId || activeCustomLinkId) &&
     !isNewTab &&
     !showCompanyObservability &&
+    !showDashboardSettingsHub &&
     !activeHub &&
     !apiDrawerState.isOpen &&
     !showDashboard &&
@@ -1109,6 +1122,7 @@ function App(): React.JSX.Element {
     addPlatformOpen ||
     accountsModalOpen ||
     showOnboarding ||
+    showDashboardSettingsHub ||
     newProjectModalOpen ||
     newProfileModalOpen ||
     cardPickerOpen ||
@@ -1125,6 +1139,7 @@ function App(): React.JSX.Element {
         adminAuthenticated &&
         !isNewTab &&
         !showCompanyObservability &&
+        !showDashboardSettingsHub &&
         !activeHub &&
         !showDashboard &&
         !wizardOpen &&
@@ -1142,6 +1157,7 @@ function App(): React.JSX.Element {
     adminAuthenticated,
     isNewTab,
     showCompanyObservability,
+    showDashboardSettingsHub,
     activeHub,
     showDashboard,
     wizardOpen,
@@ -2061,6 +2077,8 @@ function App(): React.JSX.Element {
               const current = useDashboardStore.getState().splitMode
               useDashboardStore.getState().setSplitMode(current === 'split' ? 'normal' : 'split')
             }}
+            isDashboard={isDashboardActive}
+            onOpenDashboardSettings={() => setShowDashboardSettingsHub(true)}
             onWidthChange={() => {
               const bounds = viewportBounds()
               if (topbarMode === 'browser' && activeCustomLinkId) {
@@ -2107,6 +2125,52 @@ function App(): React.JSX.Element {
           setToast('New Project Card created.')
         }}
       />
+
+      {/* Centered Dashboard Settings & Card Visibility Hub Modal */}
+      {showDashboardSettingsHub ? (
+        <DashboardSettingsHubView
+          open={true}
+          onClose={() => setShowDashboardSettingsHub(false)}
+          projects={allProjectsList}
+          activeProject={activeCardProject}
+          onToggleCardVisibility={async (projectId, hide) => {
+            const project = snapshot?.projects.find((p) => p.project.id === projectId)?.project
+            if (!project) return
+            await useDashboardStore.getState().upsertProject({
+              ...project,
+              dashboardRules: {
+                ...(project.dashboardRules || {}),
+                hideFromDashboard: hide
+              }
+            })
+            await useDashboardStore.getState().loadSnapshot()
+            setToast(hide ? 'Card hidden from dashboard' : 'Card visible on dashboard')
+          }}
+          onUpdateProjectRules={async (projectId, rules) => {
+            const project = snapshot?.projects.find((p) => p.project.id === projectId)?.project
+            if (!project) return
+            await useDashboardStore.getState().upsertProject({
+              ...project,
+              dashboardRules: {
+                ...(project.dashboardRules || {}),
+                ...rules
+              }
+            })
+            await useDashboardStore.getState().loadSnapshot()
+            setToast('Dashboard rule updated')
+          }}
+          onResetProjectRules={async (projectId) => {
+            const project = snapshot?.projects.find((p) => p.project.id === projectId)?.project
+            if (!project) return
+            await useDashboardStore.getState().upsertProject({
+              ...project,
+              dashboardRules: undefined
+            })
+            await useDashboardStore.getState().loadSnapshot()
+            setToast('Reset card rules to global defaults')
+          }}
+        />
+      ) : null}
 
       <CommandPalette
         open={cmdkOpen && !locked}

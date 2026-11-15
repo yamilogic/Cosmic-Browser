@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react'
+import React, { useState, useRef, useCallback, useEffect } from 'react'
 import { formatShortModelName } from '../../components/dashboard/AgentChatPanel'
 
 export interface RightTabActionSidebarProps {
@@ -31,6 +31,8 @@ export interface RightTabActionSidebarProps {
   isSplitMode?: boolean
   onToggleSplitView?: () => void
   defaultView?: 'tab' | 'agent'
+  isDashboard?: boolean
+  onOpenDashboardSettings?: () => void
 }
 
 export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
@@ -56,10 +58,17 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   agentWriteEnabled = true,
   isSplitMode: _isSplitMode = false,
   onToggleSplitView: _onToggleSplitView,
-  defaultView = 'tab'
+  defaultView = 'tab',
+  isDashboard = false,
+  onOpenDashboardSettings
 }) => {
   const [width, setWidth] = useState(initialWidth)
   const [activeView, setActiveView] = useState<'tab' | 'agent'>(defaultView)
+
+  useEffect(() => {
+    setActiveView(defaultView)
+  }, [defaultView])
+
   const isDragging = useRef(false)
   const startX = useRef(0)
   const startWidth = useRef(initialWidth)
@@ -176,6 +185,44 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         >
           <span>🤖</span>
         </button>
+
+        {/* Button 3 (Dashboard Only): Settings Button at Bottom */}
+        {isDashboard && onOpenDashboardSettings && (
+          <div
+            style={{
+              marginTop: 'auto',
+              paddingTop: 8,
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center'
+            }}
+          >
+            <button
+              type="button"
+              className="right-rail-icon-btn right-rail-settings-btn"
+              data-testid="right-rail-dashboard-settings-btn"
+              onClick={onOpenDashboardSettings}
+              title="Dashboard Settings: Manage visible cards & rule overrides"
+              aria-label="Open Dashboard Settings"
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                background: 'transparent',
+                border: '1px solid transparent',
+                color: '#94a3b8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                fontSize: 16
+              }}
+            >
+              <span>⚙️</span>
+            </button>
+          </div>
+        )}
       </aside>
     )
   }
@@ -217,7 +264,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         title="Drag to resize sidebar"
       />
 
-      {/* Header with Dual-Panel Switcher & Close Button */}
+      {/* Header with Active View Title, Optional Settings Link & Close Button */}
       <div
         style={{
           display: 'flex',
@@ -230,81 +277,67 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         }}
       >
         <div
-          className="right-sidebar-tab-pills"
+          className="right-sidebar-header-title"
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
-            background: 'rgba(0, 0, 0, 0.35)',
-            padding: 3,
-            borderRadius: 8,
-            border: '1px solid rgba(255, 255, 255, 0.06)'
+            gap: 8,
+            fontSize: 13,
+            fontWeight: 650,
+            color: '#f8fafc'
           }}
         >
-          <button
-            type="button"
-            className={`right-sidebar-tab-pill ${activeView === 'tab' ? 'is-active' : ''}`}
-            data-testid="right-sidebar-tab-view-btn"
-            onClick={() => setActiveView('tab')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '4px 9px',
-              borderRadius: 6,
-              border: activeView === 'tab' ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid transparent',
-              background: activeView === 'tab' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-              color: activeView === 'tab' ? '#f8fafc' : '#94a3b8',
-              fontSize: 11.5,
-              fontWeight: 650,
-              cursor: 'pointer'
-            }}
-          >
-            <span>{platformIcon}</span>
-            <span>Current Tab</span>
-          </button>
-          <button
-            type="button"
-            className={`right-sidebar-tab-pill ${activeView === 'agent' ? 'is-active' : ''}`}
-            data-testid="right-sidebar-agent-view-btn"
-            onClick={() => setActiveView('agent')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '4px 9px',
-              borderRadius: 6,
-              border: activeView === 'agent' ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid transparent',
-              background: activeView === 'agent' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-              color: activeView === 'agent' ? '#f8fafc' : '#94a3b8',
-              fontSize: 11.5,
-              fontWeight: 650,
-              cursor: 'pointer'
-            }}
-          >
-            <span>🤖</span>
-            <span>Current Agent</span>
-          </button>
+          <span style={{ fontSize: 15 }}>
+            {activeView === 'tab' ? platformIcon : '🤖'}
+          </span>
+          <span>
+            {activeView === 'tab' ? (activeTabTitle || 'Current Tab') : resolvedAgentTitle}
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#94a3b8',
-            cursor: 'pointer',
-            padding: 4,
-            borderRadius: 4,
-            fontSize: 16,
-            lineHeight: 1
-          }}
-          title="Collapse sidebar to rail"
-          aria-label="Close sidebar"
-        >
-          ×
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {isDashboard && onOpenDashboardSettings && (
+            <button
+              type="button"
+              onClick={onOpenDashboardSettings}
+              className="right-sidebar-settings-btn"
+              data-testid="right-sidebar-dashboard-settings-btn"
+              title="Dashboard Settings: Manage visible cards & rule overrides"
+              aria-label="Open Dashboard Settings"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: '4px 6px',
+                borderRadius: 4,
+                fontSize: 14,
+                lineHeight: 1
+              }}
+            >
+              ⚙️
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#94a3b8',
+              cursor: 'pointer',
+              padding: 4,
+              borderRadius: 4,
+              fontSize: 16,
+              lineHeight: 1
+            }}
+            title="Collapse sidebar to rail"
+            aria-label="Close sidebar"
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       {/* Content Area */}

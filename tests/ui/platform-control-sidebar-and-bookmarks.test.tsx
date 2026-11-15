@@ -125,7 +125,7 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     )
 
     // Verify inline info card displays all details
-    expect(screen.getByText('agentworkprojecttesting')).toBeDefined()
+    expect(screen.getAllByText('agentworkprojecttesting').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/Acme Corp/i)).toBeDefined()
     expect(screen.getByText(/Personal/i)).toBeDefined()
     expect(screen.getByText(/Ashutosh-testing/i)).toBeDefined()
@@ -497,10 +497,10 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     expect(handleToggleOpen).toHaveBeenCalledTimes(1)
   })
 
-  it('renders expanded dual-panel with tab pills and clean agent info (without duplicate split button)', () => {
+  it('renders expanded panel with clean header title and clean agent info (without duplicate switcher pills or split button)', () => {
     const handleClose = vi.fn()
 
-    render(
+    const { rerender } = render(
       <RightTabActionSidebar
         open={true}
         onClose={handleClose}
@@ -517,17 +517,29 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
       />
     )
 
-    // Header has dual tab pills
-    const tabViewBtn = screen.getByTestId('right-sidebar-tab-view-btn')
-    const agentViewBtn = screen.getByTestId('right-sidebar-agent-view-btn')
-    expect(tabViewBtn).toBeDefined()
-    expect(agentViewBtn).toBeDefined()
+    // Header does NOT have dual tab pills (streamlined per user request)
+    expect(screen.queryByTestId('right-sidebar-tab-view-btn')).toBeNull()
+    expect(screen.queryByTestId('right-sidebar-agent-view-btn')).toBeNull()
 
-    // Switch to Current Agent view
-    fireEvent.click(agentViewBtn)
+    // When opened in Agent view, Current Agent card displays agent title, project card, and model
+    rerender(
+      <RightTabActionSidebar
+        open={true}
+        onClose={handleClose}
+        currentUrl="https://app.slack.com/client/T123"
+        activeTabTitle="agentworkprojecttesting"
+        companyName="Ashutosh2.0"
+        projectName="Ashutosh-testing"
+        projectClient="client-01"
+        platform="slack"
+        agentName="Slack Agent"
+        agentModel="nvidia/nemotron-3.5-super-vl-120b-a12b"
+        agentWriteEnabled={true}
+        defaultView="agent"
+      />
+    )
 
-    // Current Agent card displays agent title, project card, and model
-    expect(screen.getByText('Slack Agent')).toBeDefined()
+    expect(screen.getAllByText('Slack Agent').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/Ashutosh-testing/)).toBeDefined()
     expect(screen.getByText(/Nemotron 3.5/)).toBeDefined()
     expect(screen.getByText(/Write Enabled/)).toBeDefined()

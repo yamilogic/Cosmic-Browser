@@ -452,6 +452,7 @@ export interface ProjectDashboardRules {
     decisionVault?: DashboardRuleSetting
     clientAsk?: DashboardRuleSetting
   }
+  hideFromDashboard?: boolean
 }
 
 export interface ProjectDocument {
