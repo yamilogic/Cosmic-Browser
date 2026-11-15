@@ -37,7 +37,8 @@ export interface RightTabActionSidebarProps {
   onOpenProjectSettings?: () => void
   onOpenAgentPrompt?: () => void
   onOpenAgentWorking?: () => void
-  onOpenTabObservability?: (initialTab?: 'apis' | 'storage' | 'security') => void
+  onOpenProjectObservability?: () => void
+  onOpenTabObservability?: (initialTab?: 'apis' | 'storage' | 'security', scope?: 'tab' | 'project') => void
 }
 
 export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
@@ -70,10 +71,15 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   onOpenProjectSettings,
   onOpenAgentPrompt,
   onOpenAgentWorking,
+  onOpenProjectObservability,
   onOpenTabObservability
 }) => {
   const [width, setWidth] = useState(initialWidth)
   const [activeView, setActiveView] = useState<'tab' | 'agent'>(defaultView)
+
+  const triggerTabObservability = (tab: 'apis' | 'storage' | 'security') => {
+    onOpenTabObservability?.(tab, 'tab')
+  }
 
   useEffect(() => {
     setActiveView(defaultView)
@@ -288,13 +294,23 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             gap: 8
           }}
         >
-          {onOpenTabObservability && (
+          {(onOpenProjectObservability || onOpenTabObservability) && (
             <button
               type="button"
               className="right-rail-icon-btn right-rail-observability-btn"
               data-testid="right-rail-observability-btn"
-              onClick={() => onOpenTabObservability('security')}
-              title="Project Observability & Security (Ban risk radar, live APIs & cookies)"
+              onClick={() => {
+                if (onOpenProjectObservability) {
+                  onOpenProjectObservability()
+                } else {
+                  onOpenTabObservability?.('security')
+                }
+              }}
+              title={
+                projectName
+                  ? `Project Observability & Security (Project Level): Multiplatform metrics for ${projectName}`
+                  : 'Project Observability & Security (Project Level)'
+              }
               aria-label="Open Project Observability & Security"
               style={railBtnStyle}
             >
@@ -308,7 +324,11 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               className="right-rail-icon-btn right-rail-settings-btn right-rail-project-settings-btn"
               data-testid="right-rail-project-settings-btn"
               onClick={onOpenProjectSettings || onOpenDashboardSettings}
-              title="Project Card Settings: Manage active card schedules, channels & rules"
+              title={
+                projectName
+                  ? `Project Card Settings: Manage active card schedules, channels & rules for ${projectName}`
+                  : 'Project Card Settings'
+              }
               aria-label="Open Project Card Settings"
               style={railBtnStyle}
             >
@@ -403,13 +423,21 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             </button>
           )}
 
-          {onOpenTabObservability && (
+          {(onOpenTabObservability || onOpenProjectObservability) && (
             <button
               type="button"
-              onClick={() => onOpenTabObservability('security')}
+              onClick={() => {
+                if (!isDashboard && activeView === 'tab' && onOpenTabObservability) {
+                  triggerTabObservability('security')
+                } else if (onOpenProjectObservability) {
+                  onOpenProjectObservability()
+                } else {
+                  onOpenTabObservability?.('security', 'tab')
+                }
+              }}
               className="right-sidebar-observability-btn"
               data-testid="right-sidebar-observability-btn"
-              title="Observability & Ban Risk Radar"
+              title={(!isDashboard && activeView === 'tab') ? 'Current Tab Observability & Security' : 'Project Observability & Security'}
               aria-label="Open Observability & Security"
               style={headerBtnStyle}
             >
@@ -766,7 +794,13 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 <button
                   type="button"
                   data-testid="right-sidebar-project-observability-btn"
-                  onClick={() => onOpenTabObservability?.('security')}
+                  onClick={() => {
+                    if (onOpenProjectObservability) {
+                      onOpenProjectObservability()
+                    } else {
+                      onOpenTabObservability?.('security')
+                    }
+                  }}
                   style={actionBtnStyle('rgba(34, 197, 94, 0.08)', 'rgba(34, 197, 94, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🛡️</span>
@@ -830,7 +864,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 <button
                   type="button"
                   data-testid="right-sidebar-all-apis-btn"
-                  onClick={() => onOpenTabObservability?.('apis')}
+                  onClick={() => triggerTabObservability('apis')}
                   style={actionBtnStyle('rgba(59, 130, 246, 0.08)', 'rgba(59, 130, 246, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🌐</span>
@@ -848,7 +882,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 <button
                   type="button"
                   data-testid="right-sidebar-all-caches-btn"
-                  onClick={() => onOpenTabObservability?.('storage')}
+                  onClick={() => triggerTabObservability('storage')}
                   style={actionBtnStyle('rgba(168, 85, 247, 0.08)', 'rgba(168, 85, 247, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🍪</span>
@@ -866,7 +900,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 <button
                   type="button"
                   data-testid="right-sidebar-tab-security-btn"
-                  onClick={() => onOpenTabObservability?.('security')}
+                  onClick={() => triggerTabObservability('security')}
                   style={actionBtnStyle('rgba(34, 197, 94, 0.08)', 'rgba(34, 197, 94, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🛡️</span>

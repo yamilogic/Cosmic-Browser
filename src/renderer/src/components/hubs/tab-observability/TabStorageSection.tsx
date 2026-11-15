@@ -6,6 +6,7 @@ export interface TabStorageSectionProps {
   platform?: string | null
   currentUrl?: string
   partitionKey?: string
+  partitionKeys?: string[]
   tabTitle?: string
 }
 
@@ -14,7 +15,8 @@ type StorageTabFilter = 'ALL' | 'COOKIES' | 'LOCAL_STORAGE' | 'SESSION_STORAGE'
 export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
   platform,
   currentUrl,
-  partitionKey
+  partitionKey,
+  partitionKeys
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<StorageTabFilter>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -31,21 +33,31 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
     setIsLoading(true)
     setCookies([])
     setTokens(null)
+    const keys =
+      partitionKeys && partitionKeys.length > 0
+        ? partitionKeys
+        : partitionKey
+          ? [partitionKey]
+          : []
+
     try {
-      if (partitionKey && window.api?.network?.getCookies) {
-        const liveCookies = await window.api.network.getCookies(partitionKey)
-        setCookies(liveCookies || [])
+      if (keys.length > 0 && window.api?.network?.getCookies) {
+        const results = await Promise.all(keys.map((k) => window.api.network.getCookies(k)))
+        setCookies(results.flat().filter(Boolean))
       }
-      if (partitionKey && window.api?.network?.getTokens) {
-        const tok = await window.api.network.getTokens(partitionKey)
-        setTokens(tok || null)
+      if (keys.length > 0 && window.api?.network?.getTokens) {
+        const tokResults = await Promise.all(keys.map((k) => window.api.network.getTokens(k)))
+        const validTok = tokResults.find((t) =>
+          Boolean(t?.bearerToken || t?.slackCookie || t?.slackClientToken)
+        )
+        setTokens(validTok || tokResults[0] || null)
       }
     } catch {
       // IPC fallback will supply defaults below
     } finally {
       setIsLoading(false)
     }
-  }, [partitionKey])
+  }, [partitionKey, partitionKeys?.join(',')])
 
   useEffect(() => {
     void loadStorage()

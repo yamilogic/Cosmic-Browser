@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { TabApisSection } from './tab-observability/TabApisSection'
 import { TabStorageSection } from './tab-observability/TabStorageSection'
 import { TabSecurityRadarSection } from './tab-observability/TabSecurityRadarSection'
+import type { ProjectSource } from '../../../../shared/dashboard-contract'
+import type { TabObservabilityScope } from '../../../../shared/tab-observability-types'
 
 export interface TabObservabilityHubModalProps {
   open?: boolean
   initialTab?: 'apis' | 'storage' | 'security'
+  scope?: TabObservabilityScope
   onClose: () => void
   platform?: string | null
   currentUrl?: string
@@ -15,11 +18,14 @@ export interface TabObservabilityHubModalProps {
   companyName?: string | null
   connectionStatus?: string | null
   scheduleIntervalMinutes?: number | null
+  projectSources?: ProjectSource[]
+  projectCardId?: string | null
 }
 
 export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> = ({
   open = true,
   initialTab = 'apis',
+  scope = 'tab',
   onClose,
   platform,
   currentUrl,
@@ -28,15 +34,81 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
   projectName,
   companyName,
   connectionStatus,
-  scheduleIntervalMinutes
+  scheduleIntervalMinutes,
+  projectSources,
+  projectCardId
 }) => {
   const [activeCategory, setActiveCategory] = useState<'apis' | 'storage' | 'security'>(initialTab)
+  const [selectedSourcePlatform, setSelectedSourcePlatform] = useState<string>('all')
 
   useEffect(() => {
     setActiveCategory(initialTab)
   }, [initialTab])
 
+  const availableSources = useMemo(() => {
+    if (!projectSources || projectSources.length === 0) {
+      if (platform) {
+        const p = platform.toLowerCase()
+        const icon = p === 'whatsapp' ? '📱' : p === 'teams' ? '👥' : p === 'slack' ? '⚡' : '🌐'
+        const label =
+          p === 'whatsapp'
+            ? 'WhatsApp'
+            : p === 'teams'
+              ? 'Microsoft Teams'
+              : p === 'slack'
+                ? 'Slack'
+                : p.toUpperCase()
+        const partKey = partitionKey || `persist:${p}`
+        return [{ platform: p, label, icon, partitionKey: partKey }]
+      }
+      return [
+        {
+          platform: 'slack',
+          label: 'Slack',
+          icon: '⚡',
+          partitionKey: projectCardId ? `persist:card-${projectCardId}-slack` : 'persist:slack'
+        },
+        {
+          platform: 'whatsapp',
+          label: 'WhatsApp',
+          icon: '📱',
+          partitionKey: projectCardId ? `persist:card-${projectCardId}-whatsapp` : 'persist:whatsapp'
+        },
+        {
+          platform: 'teams',
+          label: 'Teams',
+          icon: '👥',
+          partitionKey: projectCardId ? `persist:card-${projectCardId}-teams` : 'persist:teams'
+        }
+      ]
+    }
+    const seen = new Set<string>()
+    const list: { platform: string; label: string; icon: string; partitionKey: string }[] = []
+    for (const src of projectSources) {
+      const p = (src.platform || 'slack').toLowerCase()
+      if (!seen.has(p)) {
+        seen.add(p)
+        const icon = p === 'whatsapp' ? '📱' : p === 'teams' ? '👥' : p === 'slack' ? '⚡' : '🌐'
+        const label =
+          p === 'whatsapp'
+            ? 'WhatsApp'
+            : p === 'teams'
+              ? 'Microsoft Teams'
+              : p === 'slack'
+                ? 'Slack'
+                : p.toUpperCase()
+        const partKey = projectCardId
+          ? `persist:card-${projectCardId}-${p}`
+          : (partitionKey || `persist:${p}`)
+        list.push({ platform: p, label, icon, partitionKey: partKey })
+      }
+    }
+    return list
+  }, [projectSources, platform, partitionKey, projectCardId])
+
   if (!open) return null
+
+  const isProjectScope = scope === 'project'
 
   const resolvedPlatform = (platform || 'web').toLowerCase()
   const platformIcon =
@@ -56,6 +128,35 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
         : resolvedPlatform === 'slack'
           ? 'Slack'
           : 'Web Platform'
+
+  // Determine active section parameters based on scope and source switcher
+  const activeSectionPlatform = isProjectScope
+    ? selectedSourcePlatform === 'all'
+      ? availableSources[0]?.platform || 'web'
+      : selectedSourcePlatform
+    : platform
+
+  const activeSectionPartitionKey = isProjectScope
+    ? selectedSourcePlatform === 'all'
+      ? availableSources[0]?.partitionKey || partitionKey
+      : availableSources.find((s) => s.platform === selectedSourcePlatform)?.partitionKey || partitionKey
+    : partitionKey
+
+  const activeSectionPartitionKeys = isProjectScope
+    ? selectedSourcePlatform === 'all'
+      ? availableSources.map((s) => s.partitionKey).filter(Boolean)
+      : activeSectionPartitionKey
+        ? [activeSectionPartitionKey]
+        : undefined
+    : partitionKey
+      ? [partitionKey]
+      : undefined
+
+  const activeSectionTitle = isProjectScope
+    ? selectedSourcePlatform === 'all'
+      ? `${projectName || 'Project'} (All Sources)`
+      : `${projectName || 'Project'} · ${availableSources.find((s) => s.platform === selectedSourcePlatform)?.label || selectedSourcePlatform}`
+    : tabTitle
 
   const navCategories = [
     {
@@ -77,6 +178,21 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
       description: '4-factor radar & pacing metrics'
     }
   ]
+
+  const pillBtnStyle = (isSelected: boolean): React.CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '4px 10px',
+    borderRadius: 6,
+    fontSize: 11.5,
+    fontWeight: isSelected ? 700 : 500,
+    background: isSelected ? 'rgba(59, 130, 246, 0.22)' : 'rgba(255, 255, 255, 0.04)',
+    color: isSelected ? '#93c5fd' : '#94a3b8',
+    border: isSelected ? '1px solid rgba(59, 130, 246, 0.45)' : '1px solid rgba(255, 255, 255, 0.08)',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease'
+  })
 
   return (
     <div
@@ -137,15 +253,15 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
                 width: 38,
                 height: 38,
                 borderRadius: 10,
-                background: 'rgba(59, 130, 246, 0.15)',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
+                background: isProjectScope ? 'rgba(167, 139, 250, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                border: isProjectScope ? '1px solid rgba(167, 139, 250, 0.3)' : '1px solid rgba(59, 130, 246, 0.3)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: 20
               }}
             >
-              <span>{platformIcon}</span>
+              <span>{isProjectScope ? '📁' : platformIcon}</span>
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -153,39 +269,78 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
                   id="tab-observability-title"
                   style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f8fafc' }}
                 >
-                  {tabTitle || platformLabel} · Observability & Developer Hub
+                  {isProjectScope
+                    ? `📁 ${projectName || 'Project'} · Project Observability & Developer Hub`
+                    : `${platformIcon} ${tabTitle || platformLabel} · Active Tab Observability & Network`}
                 </h2>
-                <span
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    color: '#60a5fa',
-                    background: 'rgba(59, 130, 246, 0.15)',
-                    border: '1px solid rgba(59, 130, 246, 0.3)',
-                    padding: '2px 8px',
-                    borderRadius: 4
-                  }}
-                >
-                  {platformLabel}
-                </span>
-                {projectName && (
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 650,
-                      color: '#a78bfa',
-                      background: 'rgba(167, 139, 250, 0.15)',
-                      border: '1px solid rgba(167, 139, 250, 0.3)',
-                      padding: '2px 8px',
-                      borderRadius: 4
-                    }}
-                  >
-                    📁 {projectName}
-                  </span>
+                {isProjectScope ? (
+                  <>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: '#a78bfa',
+                        background: 'rgba(167, 139, 250, 0.15)',
+                        border: '1px solid rgba(167, 139, 250, 0.3)',
+                        padding: '2px 8px',
+                        borderRadius: 4
+                      }}
+                    >
+                      PROJECT LEVEL
+                    </span>
+                    {projectName && (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 650,
+                          color: '#60a5fa',
+                          background: 'rgba(59, 130, 246, 0.15)',
+                          border: '1px solid rgba(59, 130, 246, 0.3)',
+                          padding: '2px 8px',
+                          borderRadius: 4
+                        }}
+                      >
+                        📁 {projectName}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: '#60a5fa',
+                        background: 'rgba(59, 130, 246, 0.15)',
+                        border: '1px solid rgba(59, 130, 246, 0.3)',
+                        padding: '2px 8px',
+                        borderRadius: 4
+                      }}
+                    >
+                      {platformLabel}
+                    </span>
+                    {projectName && (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 650,
+                          color: '#a78bfa',
+                          background: 'rgba(167, 139, 250, 0.15)',
+                          border: '1px solid rgba(167, 139, 250, 0.3)',
+                          padding: '2px 8px',
+                          borderRadius: 4
+                        }}
+                      >
+                        📁 {projectName}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
               <p style={{ margin: '3px 0 0', fontSize: 11.5, color: '#94a3b8' }}>
-                Live API endpoints, cURL generation, cookies & caches, and 4-factor bot detection risk analysis
+                {isProjectScope
+                  ? 'Multiplatform developer observability across all sources configured on this project card'
+                  : 'Live API endpoints, cURL generation, cookies, and bot detection for this active webview'}
               </p>
             </div>
           </div>
@@ -215,6 +370,59 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
             ×
           </button>
         </header>
+
+        {/* Multiplatform Source Switcher Pills (Project Scope Only) */}
+        {isProjectScope && (
+          <div
+            data-testid="project-multiplatform-switcher"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 20px',
+              background: '#10121b',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              overflowX: 'auto'
+            }}
+          >
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#64748b',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginRight: 4
+              }}
+            >
+              Project Sources:
+            </span>
+            <button
+              type="button"
+              data-testid="source-pill-all"
+              onClick={() => setSelectedSourcePlatform('all')}
+              style={pillBtnStyle(selectedSourcePlatform === 'all')}
+            >
+              <span>🌐</span>
+              <span>All Project Sources</span>
+            </button>
+            {availableSources.map((src) => {
+              const isSelected = selectedSourcePlatform === src.platform
+              return (
+                <button
+                  key={src.platform}
+                  type="button"
+                  data-testid={`source-pill-${src.platform}`}
+                  onClick={() => setSelectedSourcePlatform(src.platform)}
+                  style={pillBtnStyle(isSelected)}
+                >
+                  <span>{src.icon}</span>
+                  <span>{src.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Modal Body: Left Navigation Sidebar + Content Area */}
         <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
@@ -279,7 +487,7 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
               )
             })}
 
-            {companyName && (
+            {isProjectScope ? (
               <div
                 style={{
                   marginTop: 'auto',
@@ -291,13 +499,35 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
                   color: '#94a3b8'
                 }}
               >
-                <div>🏢 Company: <strong style={{ color: '#cbd5e1' }}>{companyName}</strong></div>
-                {partitionKey && (
-                  <div style={{ fontSize: 9.5, color: '#64748b', fontFamily: 'monospace', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    Partition: {partitionKey}
-                  </div>
+                <div>📁 Project: <strong style={{ color: '#cbd5e1' }}>{projectName || 'Active Project Card'}</strong></div>
+                {companyName && (
+                  <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>🏢 Company: {companyName}</div>
                 )}
+                <div style={{ fontSize: 9.5, color: '#64748b', marginTop: 4 }}>
+                  Sources: {availableSources.map((s) => s.label).join(', ') || 'Slack, WhatsApp, Teams'}
+                </div>
               </div>
+            ) : (
+              companyName && (
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    borderRadius: 6,
+                    padding: '8px 10px',
+                    fontSize: 11,
+                    color: '#94a3b8'
+                  }}
+                >
+                  <div>🏢 Company: <strong style={{ color: '#cbd5e1' }}>{companyName}</strong></div>
+                  {partitionKey && (
+                    <div style={{ fontSize: 9.5, color: '#64748b', fontFamily: 'monospace', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      Partition: {partitionKey}
+                    </div>
+                  )}
+                </div>
+              )
             )}
           </aside>
 
@@ -315,28 +545,31 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
           >
             {activeCategory === 'apis' && (
               <TabApisSection
-                platform={platform}
+                platform={activeSectionPlatform}
                 currentUrl={currentUrl}
-                partitionKey={partitionKey}
-                tabTitle={tabTitle}
+                partitionKey={activeSectionPartitionKey}
+                partitionKeys={activeSectionPartitionKeys}
+                tabTitle={activeSectionTitle}
               />
             )}
 
             {activeCategory === 'storage' && (
               <TabStorageSection
-                platform={platform}
+                platform={activeSectionPlatform}
                 currentUrl={currentUrl}
-                partitionKey={partitionKey}
-                tabTitle={tabTitle}
+                partitionKey={activeSectionPartitionKey}
+                partitionKeys={activeSectionPartitionKeys}
+                tabTitle={activeSectionTitle}
               />
             )}
 
             {activeCategory === 'security' && (
               <TabSecurityRadarSection
-                platform={platform}
+                platform={activeSectionPlatform}
                 currentUrl={currentUrl}
-                partitionKey={partitionKey}
-                tabTitle={tabTitle}
+                partitionKey={activeSectionPartitionKey}
+                partitionKeys={activeSectionPartitionKeys}
+                tabTitle={activeSectionTitle}
                 connectionStatus={connectionStatus}
                 scheduleIntervalMinutes={scheduleIntervalMinutes}
               />

@@ -6,6 +6,7 @@ export interface TabSecurityRadarSectionProps {
   platform?: string | null
   currentUrl?: string
   partitionKey?: string
+  partitionKeys?: string[]
   tabTitle?: string
   connectionStatus?: string | null
   scheduleIntervalMinutes?: number | null
@@ -23,6 +24,7 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
   platform,
   currentUrl,
   partitionKey,
+  partitionKeys,
   tabTitle,
   connectionStatus,
   scheduleIntervalMinutes
@@ -32,32 +34,48 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : 'workspace.local'
   const normalizedPlatform = (platform || '').toLowerCase()
 
-  // Load intercepted calls & auth tokens from IPC for this specific partition
+  // Load intercepted calls & auth tokens from IPC for this specific partition (or multiple partitions)
   useEffect(() => {
     let mounted = true
     setInterceptedCalls([])
     setTokens(null)
 
-    if (partitionKey) {
+    const keys =
+      partitionKeys && partitionKeys.length > 0
+        ? partitionKeys
+        : partitionKey
+          ? [partitionKey]
+          : []
+
+    if (keys.length > 0) {
       if (window.api?.network?.getRequests) {
-        window.api.network.getRequests(partitionKey).then((reqs) => {
-          if (mounted) {
-            setInterceptedCalls(reqs || [])
-          }
-        }).catch(() => {})
+        Promise.all(keys.map((k) => window.api.network.getRequests(k)))
+          .then((responses) => {
+            if (mounted) {
+              const merged = responses.flat().filter(Boolean)
+              merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+              setInterceptedCalls(merged)
+            }
+          })
+          .catch(() => {})
       }
       if (window.api?.network?.getTokens) {
-        window.api.network.getTokens(partitionKey).then((tok) => {
-          if (mounted) {
-            setTokens(tok || null)
-          }
-        }).catch(() => {})
+        Promise.all(keys.map((k) => window.api.network.getTokens(k)))
+          .then((results) => {
+            if (mounted) {
+              const found = results.find((t) =>
+                Boolean(t?.bearerToken || t?.slackCookie || t?.slackClientToken)
+              )
+              setTokens(found || results[0] || null)
+            }
+          })
+          .catch(() => {})
       }
     }
     return () => {
       mounted = false
     }
-  }, [partitionKey])
+  }, [partitionKey, partitionKeys?.join(',')])
 
   const isDisconnected = Boolean(
     connectionStatus &&
@@ -360,7 +378,11 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
               </span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
-              Scoped exclusively to active tab: <strong style={{ color: '#cbd5e1' }}>{tabTitle || domain}</strong> ({normalizedPlatform.toUpperCase() || 'WEBVIEW'})
+              {partitionKeys && partitionKeys.length > 1 ? (
+                <>Multiplatform Project Aggregation: <strong style={{ color: '#cbd5e1' }}>{tabTitle || domain}</strong> ({partitionKeys.length} active partitions)</>
+              ) : (
+                <>Scoped exclusively to partition: <strong style={{ color: '#cbd5e1' }}>{tabTitle || domain}</strong> ({normalizedPlatform.toUpperCase() || 'WEBVIEW'})</>
+              )}
             </div>
           </div>
         </div>

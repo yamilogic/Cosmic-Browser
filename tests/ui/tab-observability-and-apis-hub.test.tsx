@@ -195,7 +195,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       const headerObsBtn = screen.getByTestId('right-sidebar-observability-btn')
       expect(headerObsBtn).toBeTruthy()
       fireEvent.click(headerObsBtn)
-      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security', 'tab')
 
       // 1. Platform Control
       const controlBtn = screen.getByTestId('right-sidebar-platform-control-btn')
@@ -208,19 +208,19 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       const apisBtn = screen.getByTestId('right-sidebar-all-apis-btn')
       expect(apisBtn).toBeTruthy()
       fireEvent.click(apisBtn)
-      expect(onOpenTabObservability).toHaveBeenCalledWith('apis')
+      expect(onOpenTabObservability).toHaveBeenCalledWith('apis', 'tab')
 
       // 3. All Caches & Storage Values
       const cachesBtn = screen.getByTestId('right-sidebar-all-caches-btn')
       expect(cachesBtn).toBeTruthy()
       fireEvent.click(cachesBtn)
-      expect(onOpenTabObservability).toHaveBeenCalledWith('storage')
+      expect(onOpenTabObservability).toHaveBeenCalledWith('storage', 'tab')
 
       // 4. Current Tab Observability & Security
       const secBtn = screen.getByTestId('right-sidebar-tab-security-btn')
       expect(secBtn).toBeTruthy()
       fireEvent.click(secBtn)
-      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security', 'tab')
     })
 
     it('when NO platformControl is present (generic website), renders Available Actions with the 3 buttons directly below Info card', () => {
@@ -295,6 +295,217 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       const title = screen.getByTestId('tab-observability-hub-modal')
       expect(title.textContent).toContain('Web Platform')
       expect(title.textContent).toContain('🌐')
+    })
+  })
+
+  describe('Dual-Scope Architecture: Project Card Level vs Website/Tab Level', () => {
+    it('in RightTabActionSidebar, bottom rail 🛡️ button triggers onOpenProjectObservability when provided', () => {
+      const onOpenProjectObservability = vi.fn()
+      const onOpenTabObservability = vi.fn()
+      const onOpenProjectSettings = vi.fn()
+
+      render(
+        <RightTabActionSidebar
+          open={false}
+          onClose={vi.fn()}
+          isDashboard={false}
+          projectName="Ashutosh-testing"
+          platform="whatsapp"
+          onOpenProjectObservability={onOpenProjectObservability}
+          onOpenTabObservability={onOpenTabObservability}
+          onOpenProjectSettings={onOpenProjectSettings}
+        />
+      )
+
+      const obsBtn = screen.getByTestId('right-rail-observability-btn')
+      expect(obsBtn).toBeTruthy()
+      expect(obsBtn.getAttribute('title')).toContain('Project Observability & Security')
+      expect(obsBtn.getAttribute('title')).toContain('(Project Level)')
+      expect(obsBtn.getAttribute('title')).toContain('Ashutosh-testing')
+
+      const settingsBtn = screen.getByTestId('right-rail-project-settings-btn')
+      expect(settingsBtn).toBeTruthy()
+      expect(settingsBtn.getAttribute('title')).toContain('Project Card Settings')
+      expect(settingsBtn.getAttribute('title')).toContain('Ashutosh-testing')
+
+      fireEvent.click(obsBtn)
+      expect(onOpenProjectObservability).toHaveBeenCalledTimes(1)
+      expect(onOpenTabObservability).not.toHaveBeenCalled()
+    })
+
+    it('in TabObservabilityHubModal with scope="project", renders project header, subtitle and multiplatform source switcher pills', () => {
+      const mockSources = [
+        { id: 's1', kind: 'token' as const, platform: 'slack', workspaceId: 'ws-slack', role: 'client', status: 'connected' },
+        { id: 's2', kind: 'browser' as const, platform: 'whatsapp', workspaceId: 'ws-wa', role: 'client', status: 'connected' },
+        { id: 's3', kind: 'token' as const, platform: 'teams', workspaceId: 'ws-teams', role: 'client', status: 'connected' }
+      ]
+
+      render(
+        <TabObservabilityHubModal
+          open={true}
+          scope="project"
+          initialTab="apis"
+          onClose={vi.fn()}
+          projectName="Ashutosh-testing"
+          companyName="Orbit Corp"
+          projectSources={mockSources as any}
+          projectCardId="card-ashutosh-01"
+        />
+      )
+
+      const modal = screen.getByTestId('tab-observability-hub-modal')
+      expect(modal.textContent).toContain('Ashutosh-testing · Project Observability & Developer Hub')
+      expect(modal.textContent).toContain('Multiplatform developer observability across all sources configured on this project card')
+      expect(modal.textContent).toContain('PROJECT LEVEL')
+
+      // Multiplatform switcher pills
+      const switcher = screen.getByTestId('project-multiplatform-switcher')
+      expect(switcher).toBeTruthy()
+      expect(screen.getByTestId('source-pill-all')).toBeTruthy()
+      expect(screen.getByTestId('source-pill-slack')).toBeTruthy()
+      expect(screen.getByTestId('source-pill-whatsapp')).toBeTruthy()
+      expect(screen.getByTestId('source-pill-teams')).toBeTruthy()
+
+      // Click WhatsApp pill
+      fireEvent.click(screen.getByTestId('source-pill-whatsapp'))
+      expect(screen.getByTestId('source-pill-whatsapp')).toBeTruthy()
+    })
+
+    it('in TabObservabilityHubModal with scope="tab", renders active tab title, subtitle and NO project source switcher', () => {
+      render(
+        <TabObservabilityHubModal
+          open={true}
+          scope="tab"
+          initialTab="apis"
+          onClose={vi.fn()}
+          platform="whatsapp"
+          tabTitle="WhatsApp Web"
+          projectName="Ashutosh-testing"
+          partitionKey="persist:card-ashutosh-01-whatsapp"
+        />
+      )
+
+      const modal = screen.getByTestId('tab-observability-hub-modal')
+      expect(modal.textContent).toContain('WhatsApp Web · Active Tab Observability & Network')
+      expect(modal.textContent).toContain('Live API endpoints, cURL generation, cookies, and bot detection for this active webview')
+
+      // Confirm project multiplatform switcher is NOT rendered in tab scope
+      expect(screen.queryByTestId('project-multiplatform-switcher')).toBeNull()
+    })
+
+    it('pins the bottom 2 project-level buttons (🛡️ & ⚙️) across WhatsApp, Teams, Slack, Web, and Dashboard', () => {
+      const onOpenProjObs = vi.fn()
+      const onOpenProjSettings = vi.fn()
+
+      const platforms = [
+        { platform: 'whatsapp', isDashboard: false },
+        { platform: 'teams', isDashboard: false },
+        { platform: 'slack', isDashboard: false },
+        { platform: 'web', isDashboard: false },
+        { platform: 'dashboard', isDashboard: true }
+      ]
+
+      for (const { platform, isDashboard } of platforms) {
+        const { unmount } = render(
+          <RightTabActionSidebar
+            open={false}
+            onClose={vi.fn()}
+            isDashboard={isDashboard}
+            projectName="Ashutosh-testing"
+            platform={platform}
+            onOpenProjectObservability={onOpenProjObs}
+            onOpenProjectSettings={onOpenProjSettings}
+          />
+        )
+
+        const obsBtn = screen.getByTestId('right-rail-observability-btn')
+        const settingsBtn = screen.getByTestId('right-rail-project-settings-btn')
+        expect(obsBtn).toBeTruthy()
+        expect(settingsBtn).toBeTruthy()
+
+        fireEvent.click(obsBtn)
+        fireEvent.click(settingsBtn)
+
+        unmount()
+      }
+
+      expect(onOpenProjObs).toHaveBeenCalledTimes(5)
+      expect(onOpenProjSettings).toHaveBeenCalledTimes(5)
+    })
+
+    it('expanded drawer Available Actions triggers onOpenTabObservability with scope="tab"', () => {
+      const onOpenTabObs = vi.fn((_tab?: 'apis' | 'storage' | 'security', _scope?: 'tab' | 'project') => {})
+
+      render(
+        <RightTabActionSidebar
+          open={true}
+          onClose={vi.fn()}
+          isDashboard={false}
+          platform="whatsapp"
+          onOpenTabObservability={onOpenTabObs}
+        />
+      )
+
+      fireEvent.click(screen.getByTestId('right-sidebar-all-apis-btn'))
+      expect(onOpenTabObs).toHaveBeenCalledWith('apis', 'tab')
+
+      fireEvent.click(screen.getByTestId('right-sidebar-all-caches-btn'))
+      expect(onOpenTabObs).toHaveBeenCalledWith('storage', 'tab')
+
+      fireEvent.click(screen.getByTestId('right-sidebar-tab-security-btn'))
+      expect(onOpenTabObs).toHaveBeenCalledWith('security', 'tab')
+    })
+
+    it('on Dashboard (isDashboard=true), expanded drawer header 🛡️ button calls onOpenProjectObservability', () => {
+      const onOpenProjObs = vi.fn()
+      const onOpenTabObs = vi.fn()
+
+      render(
+        <RightTabActionSidebar
+          open={true}
+          onClose={vi.fn()}
+          isDashboard={true}
+          projectName="Ashutosh-testing"
+          onOpenProjectObservability={onOpenProjObs}
+          onOpenTabObservability={onOpenTabObs}
+        />
+      )
+
+      const headerObsBtn = screen.getByTestId('right-sidebar-observability-btn')
+      fireEvent.click(headerObsBtn)
+
+      expect(onOpenProjObs).toHaveBeenCalledTimes(1)
+      expect(onOpenTabObs).not.toHaveBeenCalled()
+    })
+
+    it('in project scope, switching source pill to WhatsApp re-selects the first WhatsApp endpoint cleanly', () => {
+      const mockSources = [
+        { platform: 'slack', label: 'Slack', status: 'connected' },
+        { platform: 'whatsapp', label: 'WhatsApp', status: 'connected' }
+      ]
+
+      render(
+        <TabObservabilityHubModal
+          open={true}
+          scope="project"
+          initialTab="apis"
+          onClose={vi.fn()}
+          projectName="Ashutosh-testing"
+          projectSources={mockSources as any}
+          projectCardId="card-ashutosh-01"
+        />
+      )
+
+      // Initially All Sources uses Slack, first item is slack-read-conversations
+      expect(screen.getByTestId('endpoint-item-slack-read-conversations')).toBeTruthy()
+
+      // Switch to WhatsApp
+      fireEvent.click(screen.getByTestId('source-pill-whatsapp'))
+
+      // WhatsApp endpoint wa-read-messages is rendered and selected as active
+      const waItem = screen.getByTestId('endpoint-item-wa-read-messages')
+      expect(waItem).toBeTruthy()
+      expect(waItem.getAttribute('style')).toContain('rgba(59, 130, 246, 0.18)')
     })
   })
 

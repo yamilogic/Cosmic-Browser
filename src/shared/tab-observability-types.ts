@@ -3,6 +3,8 @@
  * Models live endpoints, cURL generation, cookies/storage, and 4-factor risk analysis.
  */
 
+export type TabObservabilityScope = 'tab' | 'project'
+
 export type ApiMethodCategory = 'ALL' | 'READ' | 'WRITE' | 'UPDATE' | 'DELETE' | 'POLLING'
 
 export interface ApiEndpointSpec {

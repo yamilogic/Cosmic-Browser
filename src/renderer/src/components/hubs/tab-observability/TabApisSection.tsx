@@ -11,6 +11,7 @@ export interface TabApisSectionProps {
   platform?: string | null
   currentUrl?: string
   partitionKey?: string
+  partitionKeys?: string[]
   tabTitle?: string
 }
 
@@ -18,6 +19,7 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
   platform,
   currentUrl,
   partitionKey,
+  partitionKeys,
   tabTitle
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ApiMethodCategory>('ALL')
@@ -33,28 +35,48 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : 'workspace.local'
   const origin = currentUrl ? currentUrl.replace(/^(https?:\/\/[^/]+).*/i, '$1') : 'https://' + domain
 
-  // Load tokens & intercepted calls if partitionKey is available
+  // Load tokens & intercepted calls if partitionKey or partitionKeys are available
   useEffect(() => {
     let mounted = true
     setTokens(null)
     setInterceptedCalls([])
 
-    if (partitionKey) {
+    const keys =
+      partitionKeys && partitionKeys.length > 0
+        ? partitionKeys
+        : partitionKey
+          ? [partitionKey]
+          : []
+
+    if (keys.length > 0) {
       if (window.api?.network?.getTokens) {
-        window.api.network.getTokens(partitionKey).then((tok) => {
-          if (mounted) setTokens(tok || null)
-        }).catch(() => {})
+        Promise.all(keys.map((k) => window.api.network.getTokens(k)))
+          .then((tokResults) => {
+            if (mounted) {
+              const validTok = tokResults.find((t) =>
+                Boolean(t?.bearerToken || t?.slackCookie || t?.slackClientToken)
+              )
+              setTokens(validTok || tokResults[0] || null)
+            }
+          })
+          .catch(() => {})
       }
       if (window.api?.network?.getRequests) {
-        window.api.network.getRequests(partitionKey).then((reqs) => {
-          if (mounted) setInterceptedCalls(reqs || [])
-        }).catch(() => {})
+        Promise.all(keys.map((k) => window.api.network.getRequests(k)))
+          .then((reqResults) => {
+            if (mounted) {
+              const combined = reqResults.flat().filter(Boolean)
+              combined.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+              setInterceptedCalls(combined)
+            }
+          })
+          .catch(() => {})
       }
     }
     return () => {
       mounted = false
     }
-  }, [partitionKey])
+  }, [partitionKey, partitionKeys?.join(',')])
 
   // Generate platform-tailored default endpoints
   const defaultEndpoints = useMemo<ApiEndpointSpec[]>(() => {
@@ -73,10 +95,14 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
     })
   }, [defaultEndpoints, interceptedCalls])
 
-  // Select initial endpoint
+  // Select initial endpoint and validate when switching platform sources
   useEffect(() => {
-    if (!selectedEndpointId && endpointsWithCounts.length > 0) {
-      setSelectedEndpointId(endpointsWithCounts[0].id)
+    if (endpointsWithCounts.length > 0) {
+      const exists = endpointsWithCounts.some((ep) => ep.id === selectedEndpointId)
+      if (!exists) {
+        setSelectedEndpointId(endpointsWithCounts[0].id)
+        setExecutionResult(null)
+      }
     }
   }, [endpointsWithCounts, selectedEndpointId])
 

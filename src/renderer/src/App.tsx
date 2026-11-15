@@ -158,6 +158,7 @@ function App(): React.JSX.Element {
   const [showAgentWorkingHub, setShowAgentWorkingHub] = useState(false)
   const [tabObservabilityOpen, setTabObservabilityOpen] = useState(false)
   const [tabObservabilityTab, setTabObservabilityTab] = useState<'apis' | 'storage' | 'security'>('apis')
+  const [observabilityScope, setObservabilityScope] = useState<'tab' | 'project'>('project')
   const [activeHub, setActiveHub] = useState<ProfileHub | null>(null)
   const [createCardModalOpen, setCreateCardModalOpen] = useState(false)
   const [apiDrawerState, setApiDrawerState] = useState<{
@@ -1636,6 +1637,20 @@ function App(): React.JSX.Element {
     return 'Slack Agent'
   }, [activeAgentPlatform])
 
+  const resolvedActiveTabTitle = useMemo(() => {
+    if (topbarMode === 'browser') {
+      return tabs.find((t) => t.id === activeTabId)?.title || 'Browser Tab'
+    }
+    if (isDashboardActive) {
+      return 'Project Overview & Feeds'
+    }
+    const plat = (activeAgentPlatform || basicActiveTab || '').toLowerCase()
+    if (plat === 'whatsapp') return 'WhatsApp Web'
+    if (plat === 'teams') return 'Microsoft Teams'
+    if (plat === 'slack') return 'Slack Workspace'
+    return activeCardProject?.name || basicActiveTab || 'Platform Tab'
+  }, [topbarMode, tabs, activeTabId, isDashboardActive, activeAgentPlatform, basicActiveTab, activeCardProject?.name])
+
   const activeProjectAgentSettings = useMemo(() => {
     if (!activeCardProject?.dashboardRules?.agentPrompts) return undefined
     return activeCardProject.dashboardRules.agentPrompts[activeAgentPlatform]
@@ -2170,7 +2185,7 @@ function App(): React.JSX.Element {
               })
             }}
             currentUrl={activeViewUrl}
-            activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
+            activeTabTitle={resolvedActiveTabTitle}
             platformControl={activePlatformControl}
             onReauthenticate={activePlatformSource ? () => {
               if (activeCardProject && activePlatformSource) {
@@ -2186,9 +2201,9 @@ function App(): React.JSX.Element {
             } : undefined}
             companyName={activeCompany?.name}
             profileName={activeProfile?.displayName || activeProfile?.customName}
-            projectName={activeCardProject?.name || activeCardProject?.teamName}
-            projectClient={activeCardProject?.clientName}
-            projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
+            projectName={resolvedActiveCardProject?.name || resolvedActiveCardProject?.teamName || activeCardProject?.name || activeCardProject?.teamName}
+            projectClient={resolvedActiveCardProject?.clientName || activeCardProject?.clientName}
+            projectDescription={resolvedActiveCardProject?.workflowStatus ? `Workflow Status: ${resolvedActiveCardProject.workflowStatus}` : (activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined)}
             platform={activeAgentPlatform}
             connectionStatus={activeConnectionStatus}
             cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
@@ -2212,7 +2227,13 @@ function App(): React.JSX.Element {
             }}
             onOpenAgentPrompt={() => setShowAgentPromptHub(true)}
             onOpenAgentWorking={() => setShowAgentWorkingHub(true)}
-            onOpenTabObservability={(initialTab = 'apis') => {
+            onOpenProjectObservability={() => {
+              setObservabilityScope('project')
+              setTabObservabilityTab('security')
+              setTabObservabilityOpen(true)
+            }}
+            onOpenTabObservability={(initialTab = 'apis', scope = 'tab') => {
+              setObservabilityScope(scope)
               setTabObservabilityTab(initialTab)
               setTabObservabilityOpen(true)
             }}
@@ -2334,20 +2355,23 @@ function App(): React.JSX.Element {
         agentModel="Nemotron 3.5"
       />
 
-      {/* Centered Tab Observability, APIs & Security Hub Modal */}
+      {/* Centered Tab / Project Observability, APIs & Security Hub Modal */}
       {tabObservabilityOpen && (
         <TabObservabilityHubModal
           open={tabObservabilityOpen}
           initialTab={tabObservabilityTab}
+          scope={observabilityScope}
           onClose={() => setTabObservabilityOpen(false)}
-          platform={activeAgentPlatform}
+          platform={observabilityScope === 'project' ? undefined : activeAgentPlatform}
           currentUrl={activeViewUrl}
-          tabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
+          tabTitle={resolvedActiveTabTitle}
           partitionKey={activePartitionKey}
-          projectName={activeCardProject?.name || activeCardProject?.teamName}
+          projectName={resolvedActiveCardProject?.name || resolvedActiveCardProject?.teamName || activeCardProject?.name || activeCardProject?.teamName}
           companyName={activeCompany?.name}
           connectionStatus={activeConnectionStatus}
           scheduleIntervalMinutes={activePlatformSource?.scheduleIntervalMinutes ?? 0.5}
+          projectSources={resolvedActiveCardProject?.sources || []}
+          projectCardId={resolvedActiveCardProject?.id}
         />
       )}
 
