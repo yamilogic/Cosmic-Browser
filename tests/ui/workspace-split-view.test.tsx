@@ -456,8 +456,11 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
     )
 
     // Mode 1: Dedicated Social Agent (100% AgentChatPanel) with embedNode hidden in background
+    expect(container.querySelector('.ws-content.is-bare')).not.toBeNull()
+    expect(container.querySelector('.ws-content-title')).toBeNull()
+    expect(container.querySelector('.ws-content-eyebrow')).toBeNull()
     expect(container.querySelector('.cosmic-split-divider')).toBeNull()
-    expect(container.querySelector('.cosmic-split-container.is-agent-only')).toBeDefined()
+    expect(container.querySelector('.cosmic-split-container.is-agent-only')).not.toBeNull()
     expect(screen.getByText('SLACK AGENT')).toBeDefined()
     expect(screen.getByText(/🤖 Slack Agent · Slack Workspace/i)).toBeDefined()
     expect(screen.getByText(/Autonomous AI agent managing your Slack channels, messages, and responses/i)).toBeDefined()

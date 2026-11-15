@@ -836,7 +836,7 @@ export default function WorkspaceContent({
           isSocialChat={true}
         />
       )
-      bare = false
+      bare = true
     } else {
       body = (
         <AgentChatPanel
