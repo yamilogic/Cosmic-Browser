@@ -232,6 +232,61 @@ describe('Project Settings Hub & Per-Project Telemetry Isolation Suite', () => {
       expect(onSaved).toHaveBeenCalledTimes(1)
       expect(onClose).toHaveBeenCalledTimes(1)
     })
+
+    it('supports multiplatform projects and allows configuring intervals per platform (Slack vs WhatsApp)', async () => {
+      const multiSourceProject: DashboardProject = {
+        ...mockProject,
+        sources: [
+          {
+            ...mockProject.sources![0],
+            platform: 'slack',
+            scheduleIntervalMinutes: 0.5
+          },
+          {
+            ...mockProject.sources![0],
+            id: 'src-wa',
+            platform: 'whatsapp',
+            scheduleIntervalMinutes: 5
+          }
+        ]
+      }
+
+      const upsertSpy = vi.spyOn(useDashboardStore.getState(), 'upsertProject').mockResolvedValue(undefined as any)
+
+      render(
+        <ProjectSettingsHubModal
+          open={true}
+          project={multiSourceProject}
+          activePlatform="whatsapp"
+          onClose={vi.fn()}
+        />
+      )
+
+      // Active interval for WhatsApp should initially be 5m
+      expect(screen.getByTestId('active-interval-badge').textContent).toContain('5m')
+
+      // Switch to Slack tab in modal
+      const slackPlatBtn = screen.getByTestId('project-settings-platform-slack')
+      expect(slackPlatBtn).toBeTruthy()
+      fireEvent.click(slackPlatBtn)
+
+      // Active interval for Slack should be 30s
+      expect(screen.getByTestId('active-interval-badge').textContent).toContain('30s')
+
+      // Change Slack interval to 20s and save
+      fireEvent.click(screen.getByTestId('schedule-interval-20s'))
+      fireEvent.click(screen.getByTestId('save-project-settings-btn'))
+
+      await waitFor(() => {
+        expect(upsertSpy).toHaveBeenCalled()
+      })
+
+      const saved = upsertSpy.mock.calls[0][0] as any
+      const slackSource = saved.sources.find((s: any) => s.platform === 'slack')
+      const waSource = saved.sources.find((s: any) => s.platform === 'whatsapp')
+      expect(slackSource.scheduleIntervalMinutes).toBe(0.333)
+      expect(waSource.scheduleIntervalMinutes).toBe(5)
+    })
   })
 
   describe('Telemetry Isolation & Complete Mock Elimination', () => {
@@ -351,6 +406,95 @@ describe('Project Settings Hub & Per-Project Telemetry Isolation Suite', () => {
 
       expect(screen.getByText(/No storage keys or cookies stored for teams in this partition/i)).toBeTruthy()
     })
+
+    it('clears state on partitionKey transition and does not leak traffic between project cards', async () => {
+      const getRequestsMock = vi.fn().mockImplementation((key: string) => {
+        if (key === 'persist:card-proj-1-slack') {
+          return Promise.resolve([
+            {
+              id: 'call-1',
+              partitionKey: 'persist:card-proj-1-slack',
+              method: 'GET',
+              url: 'https://slack.com/api/conversations.history',
+              pathname: '/api/conversations.history',
+              statusCode: 200,
+              timestamp: Date.now(),
+              isPolling: false
+            }
+          ])
+        }
+        return Promise.resolve([])
+      })
+      ;(window as any).api.network.getRequests = getRequestsMock
+
+      const { rerender } = render(
+        <TabSecurityRadarSection
+          platform="slack"
+          tabTitle="Active Project 1"
+          partitionKey="persist:card-proj-1-slack"
+          connectionStatus="Connected"
+          scheduleIntervalMinutes={0.5}
+        />
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('metric-total-calls').textContent).toBe('1')
+      })
+
+      // Switch to project card 2 (which has 0 calls and is disconnected)
+      rerender(
+        <TabSecurityRadarSection
+          platform="teams"
+          tabTitle="Idle Project 2"
+          partitionKey="persist:card-proj-2-teams"
+          connectionStatus="Disconnected / Awaiting Login"
+          scheduleIntervalMinutes={0.5}
+        />
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('metric-total-calls').textContent).toBe('0')
+      })
+      expect(screen.getByTestId('endpoint-frequencies-empty')).toBeTruthy()
+    })
+
+    it('clears cookies on partitionKey transition and does not leak session cookies between cards', async () => {
+      const getCookiesMock = vi.fn().mockImplementation((key: string) => {
+        if (key === 'persist:card-proj-1-slack') {
+          return Promise.resolve([
+            { name: 'd', value: 'xoxd-secret', domain: '.slack.com', path: '/', secure: true, httpOnly: true }
+          ])
+        }
+        return Promise.resolve([])
+      })
+      ;(window as any).api.network.getCookies = getCookiesMock
+
+      const { rerender } = render(
+        <TabStorageSection
+          platform="slack"
+          currentUrl="https://app.slack.com"
+          partitionKey="persist:card-proj-1-slack"
+        />
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('d')).toBeTruthy()
+      })
+
+      // Switch to card 2 (unauthenticated teams)
+      rerender(
+        <TabStorageSection
+          platform="teams"
+          currentUrl="https://teams.microsoft.com"
+          partitionKey="persist:card-proj-2-teams"
+        />
+      )
+
+      await waitFor(() => {
+        expect(screen.queryByText('d')).toBeNull()
+        expect(screen.getByText(/No storage keys or cookies stored for teams in this partition/i)).toBeTruthy()
+      })
+    })
   })
 
   describe('Right Rail Symmetrical Actions on Dashboard & Platform Tabs', () => {
@@ -387,6 +531,9 @@ describe('Project Settings Hub & Per-Project Telemetry Isolation Suite', () => {
 
       fireEvent.click(settingsActionBtn)
       expect(onOpenProjectSettings).toHaveBeenCalledTimes(1)
+
+      // Confirm sticky footer button is NOT rendered on Dashboard (avoids duplicate buttons)
+      expect(screen.queryByTestId('right-sidebar-sticky-project-settings-btn')).toBeNull()
     })
 
     it('on Platform Tab: sticky footer contains Project Card Settings and Workspace Re-auth', () => {

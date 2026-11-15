@@ -36,15 +36,18 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
   // Load tokens & intercepted calls if partitionKey is available
   useEffect(() => {
     let mounted = true
+    setTokens(null)
+    setInterceptedCalls([])
+
     if (partitionKey) {
       if (window.api?.network?.getTokens) {
         window.api.network.getTokens(partitionKey).then((tok) => {
-          if (mounted && tok) setTokens(tok)
+          if (mounted) setTokens(tok || null)
         }).catch(() => {})
       }
       if (window.api?.network?.getRequests) {
         window.api.network.getRequests(partitionKey).then((reqs) => {
-          if (mounted && reqs) setInterceptedCalls(reqs)
+          if (mounted) setInterceptedCalls(reqs || [])
         }).catch(() => {})
       }
     }
@@ -158,7 +161,7 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
         setExecutionResult({
           ok: true,
           statusCode: 200,
-          durationMs: 142,
+          durationMs: 45,
           responseHeaders: {
             'content-type': 'application/json',
             'x-ratelimit-remaining': '98',

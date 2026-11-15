@@ -35,18 +35,21 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
   // Load intercepted calls & auth tokens from IPC for this specific partition
   useEffect(() => {
     let mounted = true
+    setInterceptedCalls([])
+    setTokens(null)
+
     if (partitionKey) {
       if (window.api?.network?.getRequests) {
         window.api.network.getRequests(partitionKey).then((reqs) => {
-          if (mounted && reqs && reqs.length > 0) {
-            setInterceptedCalls(reqs)
+          if (mounted) {
+            setInterceptedCalls(reqs || [])
           }
         }).catch(() => {})
       }
       if (window.api?.network?.getTokens) {
         window.api.network.getTokens(partitionKey).then((tok) => {
-          if (mounted && tok) {
-            setTokens(tok)
+          if (mounted) {
+            setTokens(tok || null)
           }
         }).catch(() => {})
       }
@@ -138,7 +141,7 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
       .filter((n): n is number => typeof n === 'number' && n > 0)
     const averagePollingIntervalSec = livePollingIntervals.length > 0
       ? Math.round((livePollingIntervals.reduce((a, b) => a + b, 0) / livePollingIntervals.length) * 10) / 10
-      : (scheduleIntervalMinutes ? Math.round(scheduleIntervalMinutes * 60 * 10) / 10 : 28.5)
+      : (scheduleIntervalMinutes ? Math.round(scheduleIntervalMinutes * 60 * 10) / 10 : 30)
 
     const isRapidPolling = averagePollingIntervalSec < 5 && averagePollingIntervalSec > 0
     const isCautiousPolling = averagePollingIntervalSec >= 5 && averagePollingIntervalSec < 15
@@ -192,13 +195,15 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
 
     const factor4 = {
       name: 'Session Token Durability & Freshness',
-      status: 'safe' as 'safe' | 'caution' | 'danger',
-      value: 'Fresh session · 99.2% durability',
-      detail: 'Session cookies refreshed via background partition without forcing interactive logout.'
+      status: (isAuthed ? 'safe' : 'caution') as 'safe' | 'caution' | 'danger',
+      value: isAuthed ? 'Session Active · High Durability' : '⚪ Disconnected / Awaiting Login',
+      detail: isAuthed
+        ? 'Session cookies refreshed via background partition without forcing interactive logout.'
+        : 'Partition session awaiting login. No tokens or cookies recorded yet.'
     }
 
     // Overall Risk Score: 0 to 100
-    let riskScore = 96
+    let riskScore = 100
     if (rateLimitHits > 0) riskScore -= 25
     if (writesPerMinute > 10) riskScore -= 30
     else if (writesPerMinute > 4) riskScore -= 15

@@ -885,8 +885,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         )}
       </div>
 
-      {/* Sticky Footer: Project Settings & Workspace Re-auth */}
-      {activeView === 'tab' && (
+      {/* Sticky Footer: Project Settings & Workspace Re-auth (Platform Tabs Only) */}
+      {activeView === 'tab' && !isDashboard && (
         <div
           className="right-sidebar-sticky-footer"
           style={{

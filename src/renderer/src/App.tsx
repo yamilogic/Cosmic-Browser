@@ -490,8 +490,17 @@ function App(): React.JSX.Element {
     return found
   }, [snapshot, cosmicSelectedCardId, activeCompany, companies])
 
+  const resolvedActiveCardProject = useMemo(() => {
+    if (activeCardProject) return activeCardProject
+    if (snapshot?.projects && snapshot.projects.length > 0) {
+      return (snapshot.projects[0].project as DashboardProject) || null
+    }
+    return null
+  }, [activeCardProject, snapshot?.projects])
+
   const activePlatformSource = useMemo<ProjectSource | null>(() => {
-    if (!activeCardProject?.sources || activeCardProject.sources.length === 0) return null
+    const card = resolvedActiveCardProject
+    if (!card?.sources || card.sources.length === 0) return null
     const platform =
       basicActiveTab === 'slack'
         ? 'slack'
@@ -501,11 +510,11 @@ function App(): React.JSX.Element {
             ? 'whatsapp'
             : null
     if (platform) {
-      const match = activeCardProject.sources.find((s) => s.platform === platform)
-      if (match) return match
+      const match = card.sources.find((s) => s.platform === platform)
+      return match || null
     }
-    return activeCardProject.sources[0] || null
-  }, [activeCardProject, basicActiveTab])
+    return card.sources[0] || null
+  }, [resolvedActiveCardProject, basicActiveTab])
 
   const handleOpenPlatformControl = useCallback(() => {
     if (activePlatformSource) {
@@ -1587,16 +1596,37 @@ function App(): React.JSX.Element {
     return 'web'
   }, [isDashboardActive, topbarMode, activePlatformControl, activePlatformSource, basicActiveTab])
 
+  const isPlatformConnected = useMemo(() => {
+    if (isDashboardActive) return true
+    if (topbarMode === 'browser') return true
+    if (!resolvedActiveCardProject) return false
+    const platform =
+      basicActiveTab === 'slack'
+        ? 'slack'
+        : basicActiveTab === 'teams' || basicActiveTab === 'c:teams'
+          ? 'teams'
+          : basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp'
+            ? 'whatsapp'
+            : null
+    if (platform) {
+      if (!activePlatformSource) return false
+      return activePlatformSource.status === 'connected'
+    }
+    return true
+  }, [isDashboardActive, topbarMode, resolvedActiveCardProject, basicActiveTab, activePlatformSource])
+
+  const activeConnectionStatus = isPlatformConnected ? 'Connected' : 'Disconnected / Awaiting Login'
+
   const activePartitionKey = useMemo(() => {
-    if (activeCardProject?.id) {
+    if (resolvedActiveCardProject?.id) {
       const platform = (activeAgentPlatform && activeAgentPlatform !== 'dashboard')
         ? activeAgentPlatform
-        : (activeCardProject.sources?.[0]?.platform || 'slack')
-      return `persist:card-${activeCardProject.id}-${platform}`
+        : (resolvedActiveCardProject.sources?.[0]?.platform || 'slack')
+      return `persist:card-${resolvedActiveCardProject.id}-${platform}`
     }
     if (activeProfileId) return `persist:profile-${activeProfileId}`
     return 'persist:default'
-  }, [activeCardProject?.id, activeCardProject?.sources, activeAgentPlatform, activeProfileId])
+  }, [resolvedActiveCardProject?.id, resolvedActiveCardProject?.sources, activeAgentPlatform, activeProfileId])
 
   const activeAgentName = useMemo(() => {
     if (activeAgentPlatform === 'dashboard') return 'Dashboard Analytical Copilot'
@@ -2160,7 +2190,7 @@ function App(): React.JSX.Element {
             projectClient={activeCardProject?.clientName}
             projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
             platform={activeAgentPlatform}
-            connectionStatus={activePlatformSource?.status === 'needs-login' ? 'Disconnected / Awaiting Login' : 'Connected'}
+            connectionStatus={activeConnectionStatus}
             cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
             agentName={activeAgentName}
             agentModel="Nemotron 3.5"
@@ -2173,7 +2203,13 @@ function App(): React.JSX.Element {
             isDashboard={isDashboardActive}
             onOpenDashboardSettings={() => setShowDashboardSettingsHub(true)}
             onOpenDashboardEdit={() => setShowDashboardSettingsHub(true)}
-            onOpenProjectSettings={() => setShowProjectSettingsModal(true)}
+            onOpenProjectSettings={() => {
+              if (resolvedActiveCardProject) {
+                setShowProjectSettingsModal(true)
+              } else {
+                setShowDashboardSettingsHub(true)
+              }
+            }}
             onOpenAgentPrompt={() => setShowAgentPromptHub(true)}
             onOpenAgentWorking={() => setShowAgentWorkingHub(true)}
             onOpenTabObservability={(initialTab = 'apis') => {
@@ -2310,19 +2346,20 @@ function App(): React.JSX.Element {
           partitionKey={activePartitionKey}
           projectName={activeCardProject?.name || activeCardProject?.teamName}
           companyName={activeCompany?.name}
-          connectionStatus={activePlatformSource?.status === 'needs-login' ? 'Disconnected / Awaiting Login' : 'Connected'}
+          connectionStatus={activeConnectionStatus}
           scheduleIntervalMinutes={activePlatformSource?.scheduleIntervalMinutes ?? 0.5}
         />
       )}
 
       {/* Centered Project Card Settings Hub Modal */}
-      {showProjectSettingsModal && activeCardProject && (
+      {showProjectSettingsModal && resolvedActiveCardProject && (
         <ProjectSettingsHubModal
           open={showProjectSettingsModal}
-          project={activeCardProject}
+          project={resolvedActiveCardProject}
+          activePlatform={activeAgentPlatform}
           onClose={() => setShowProjectSettingsModal(false)}
           onSaved={() => {
-            setToast(`Settings updated for "${activeCardProject.name}"`)
+            setToast(`Settings updated for "${resolvedActiveCardProject.name}"`)
           }}
           onOpenDashboardRules={() => {
             setShowProjectSettingsModal(false)

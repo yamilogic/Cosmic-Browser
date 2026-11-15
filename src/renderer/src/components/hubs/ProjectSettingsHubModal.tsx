@@ -10,6 +10,7 @@ import { useDashboardStore } from '../../hooks/useDashboard'
 export interface ProjectSettingsHubModalProps {
   open?: boolean
   project: DashboardProject
+  activePlatform?: string | null
   onClose: () => void
   onSaved?: () => void
   onOpenDashboardRules?: () => void
@@ -39,6 +40,7 @@ const cardBoxStyle: React.CSSProperties = {
 export const ProjectSettingsHubModal: React.FC<ProjectSettingsHubModalProps> = ({
   open = true,
   project,
+  activePlatform,
   onClose,
   onSaved,
   onOpenDashboardRules
@@ -51,21 +53,43 @@ export const ProjectSettingsHubModal: React.FC<ProjectSettingsHubModalProps> = (
   const [clientName, setClientName] = useState(project.clientName || '')
   const [muted, setMuted] = useState(Boolean(project.muted))
 
-  const primarySource = useMemo<ProjectSource | null>(() => {
-    return project.sources && project.sources.length > 0 ? project.sources[0] : null
-  }, [project.sources])
+  const availablePlatforms = useMemo(() => {
+    const list: string[] = []
+    if (project.sources && project.sources.length > 0) {
+      project.sources.forEach((s) => {
+        if (s.platform && !list.includes(s.platform)) list.push(s.platform)
+      })
+    }
+    if (activePlatform && activePlatform !== 'dashboard' && !list.includes(activePlatform)) {
+      list.push(activePlatform)
+    }
+    if (list.length === 0) list.push('slack')
+    return list
+  }, [project.sources, activePlatform])
+
+  const [selectedPlatform, setSelectedPlatform] = useState<string>(
+    (activePlatform && activePlatform !== 'dashboard' && availablePlatforms.includes(activePlatform))
+      ? activePlatform
+      : availablePlatforms[0] || 'slack'
+  )
+
+  const activeSource = useMemo<ProjectSource | null>(() => {
+    if (!project.sources || project.sources.length === 0) return null
+    const match = project.sources.find((s) => s.platform === selectedPlatform)
+    return match || project.sources[0] || null
+  }, [project.sources, selectedPlatform])
 
   const [scheduleEnabled, setScheduleEnabled] = useState<boolean>(
-    primarySource?.scheduleEnabled ?? true
+    activeSource?.scheduleEnabled ?? true
   )
   const [scheduleInterval, setScheduleInterval] = useState<DashboardScheduleInterval>(
-    primarySource?.scheduleIntervalMinutes ?? 0.5
+    activeSource?.scheduleIntervalMinutes ?? 0.5
   )
   const [engineMode, setEngineMode] = useState<'direct_api' | 'browser'>(
-    primarySource?.engineMode || 'direct_api'
+    activeSource?.engineMode || 'direct_api'
   )
   const [allowDms, setAllowDms] = useState<'inherit' | 'on' | 'off'>(
-    primarySource?.allowDms || 'inherit'
+    activeSource?.allowDms || 'inherit'
   )
   const [hideFromDashboard, setHideFromDashboard] = useState<boolean>(
     Boolean(project.dashboardRules?.hideFromDashboard)
@@ -77,12 +101,12 @@ export const ProjectSettingsHubModal: React.FC<ProjectSettingsHubModalProps> = (
     setProjectName(project.name || '')
     setClientName(project.clientName || '')
     setMuted(Boolean(project.muted))
-    setScheduleEnabled(primarySource?.scheduleEnabled ?? true)
-    setScheduleInterval(primarySource?.scheduleIntervalMinutes ?? 0.5)
-    setEngineMode(primarySource?.engineMode || 'direct_api')
-    setAllowDms(primarySource?.allowDms || 'inherit')
+    setScheduleEnabled(activeSource?.scheduleEnabled ?? true)
+    setScheduleInterval(activeSource?.scheduleIntervalMinutes ?? 0.5)
+    setEngineMode(activeSource?.engineMode || 'direct_api')
+    setAllowDms(activeSource?.allowDms || 'inherit')
     setHideFromDashboard(Boolean(project.dashboardRules?.hideFromDashboard))
-  }, [project, primarySource])
+  }, [project, activeSource])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
@@ -95,20 +119,75 @@ export const ProjectSettingsHubModal: React.FC<ProjectSettingsHubModalProps> = (
   const handleSave = useCallback(async () => {
     setIsSaving(true)
     try {
-      const updatedSources = (project.sources || []).map((s, idx) => {
-        if (idx === 0) {
-          return {
-            ...s,
+      const existingSources = project.sources || []
+      let updatedSources: ProjectSource[]
+
+      if (existingSources.length === 0) {
+        updatedSources = [
+          {
+            id: `src-${project.id}-${selectedPlatform}`,
+            kind: 'token',
+            workspaceId: project.teamId || project.id,
+            workspaceName: project.name,
+            platform: selectedPlatform as any,
+            profileId: project.profileId,
             scheduleEnabled,
             scheduleIntervalMinutes: scheduleInterval,
             engineMode,
-            engine: (engineMode === 'browser' ? 'browser_dom' : 'direct_api') as 'direct_api' | 'browser_dom',
+            engine: engineMode === 'browser' ? 'browser_dom' : 'direct_api',
             allowDms,
-            updatedAt: new Date().toISOString()
+            status: 'connected',
+            role: 'client',
+            enabled: true,
+            backfillDays: 7,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            channels: []
           }
+        ]
+      } else {
+        const hasMatchingPlatform = existingSources.some((s) => s.platform === selectedPlatform)
+        if (hasMatchingPlatform) {
+          updatedSources = existingSources.map((s) => {
+            if (s.platform === selectedPlatform) {
+              return {
+                ...s,
+                scheduleEnabled,
+                scheduleIntervalMinutes: scheduleInterval,
+                engineMode,
+                engine: (engineMode === 'browser' ? 'browser_dom' : 'direct_api') as 'direct_api' | 'browser_dom',
+                allowDms,
+                updatedAt: new Date().toISOString()
+              }
+            }
+            return s
+          })
+        } else {
+          updatedSources = [
+            ...existingSources,
+            {
+              id: `src-${project.id}-${selectedPlatform}`,
+              kind: 'token',
+              workspaceId: existingSources[0]?.workspaceId || project.teamId || project.id,
+              workspaceName: existingSources[0]?.workspaceName || project.name,
+              platform: selectedPlatform as any,
+              profileId: project.profileId,
+              scheduleEnabled,
+              scheduleIntervalMinutes: scheduleInterval,
+              engineMode,
+              engine: (engineMode === 'browser' ? 'browser_dom' : 'direct_api') as 'direct_api' | 'browser_dom',
+              allowDms,
+              status: 'connected',
+              role: 'client',
+              enabled: true,
+              backfillDays: 7,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              channels: []
+            }
+          ]
         }
-        return s
-      })
+      }
 
       const updatedProject: DashboardProject = {
         ...project,
@@ -130,10 +209,10 @@ export const ProjectSettingsHubModal: React.FC<ProjectSettingsHubModalProps> = (
     } finally {
       setIsSaving(false)
     }
-  }, [project, projectName, clientName, workflowStatus, muted, scheduleEnabled, scheduleInterval, engineMode, allowDms, hideFromDashboard, onSaved, onClose])
+  }, [project, projectName, clientName, workflowStatus, muted, selectedPlatform, scheduleEnabled, scheduleInterval, engineMode, allowDms, hideFromDashboard, onSaved, onClose])
 
   if (!open) return null
-  const channelsList = primarySource?.channels || []
+  const channelsList = activeSource?.channels || []
 
   return (
     <div
@@ -329,6 +408,41 @@ export const ProjectSettingsHubModal: React.FC<ProjectSettingsHubModalProps> = (
           <main style={{ flex: 1, padding: 24, minWidth: 0, display: 'flex', flexDirection: 'column', overflowY: 'auto', background: '#0d0f17', gap: 18 }}>
             {activeTab === 'schedules' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Platform Selector (if multiplatform) */}
+                {availablePlatforms.length > 1 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+                      Configure Platform:
+                    </span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {availablePlatforms.map((plat) => {
+                        const isPlatActive = selectedPlatform === plat
+                        return (
+                          <button
+                            key={plat}
+                            type="button"
+                            data-testid={`project-settings-platform-${plat}`}
+                            onClick={() => setSelectedPlatform(plat)}
+                            style={{
+                              padding: '5px 12px',
+                              borderRadius: 6,
+                              fontSize: 11.5,
+                              fontWeight: 650,
+                              cursor: 'pointer',
+                              background: isPlatActive ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                              color: isPlatActive ? '#93c5fd' : '#94a3b8',
+                              border: isPlatActive ? '1px solid rgba(59, 130, 246, 0.5)' : '1px solid rgba(255, 255, 255, 0.08)',
+                              textTransform: 'capitalize'
+                            }}
+                          >
+                            {plat === 'slack' ? '⚡ Slack' : plat === 'whatsapp' ? '📱 WhatsApp' : plat === 'teams' ? '👥 Teams' : `🌐 ${plat}`}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* 1. Schedule Toggle */}
                 <div style={{ ...cardBoxStyle, alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>

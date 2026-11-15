@@ -29,16 +29,16 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
   // Load live cookies from IPC and fallback tokens
   const loadStorage = useCallback(async () => {
     setIsLoading(true)
+    setCookies([])
+    setTokens(null)
     try {
       if (partitionKey && window.api?.network?.getCookies) {
         const liveCookies = await window.api.network.getCookies(partitionKey)
-        if (liveCookies && liveCookies.length > 0) {
-          setCookies(liveCookies)
-        }
+        setCookies(liveCookies || [])
       }
       if (partitionKey && window.api?.network?.getTokens) {
         const tok = await window.api.network.getTokens(partitionKey)
-        if (tok) setTokens(tok)
+        setTokens(tok || null)
       }
     } catch {
       // IPC fallback will supply defaults below
