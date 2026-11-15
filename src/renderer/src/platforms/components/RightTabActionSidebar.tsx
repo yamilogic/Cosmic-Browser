@@ -54,8 +54,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   agentName,
   agentModel,
   agentWriteEnabled = true,
-  isSplitMode = false,
-  onToggleSplitView,
+  isSplitMode: _isSplitMode = false,
+  onToggleSplitView: _onToggleSplitView,
   defaultView = 'tab'
 }) => {
   const [width, setWidth] = useState(initialWidth)
@@ -97,23 +97,23 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   const resolvedAgentTitle = agentName || `${platformLabel} Agent`
   const resolvedShortModel = formatShortModelName(agentModel || 'nvidia/nemotron-3.5')
 
-  // Collapsed Mode: 48px Slim Vertical Rail (Symmetrical to Left Sidebar Rail)
+  // Collapsed Mode: 44px Slim Vertical Rail (Symmetrical to Left Sidebar Rail)
   if (!open) {
     return (
       <aside
         className="right-tab-action-sidebar is-collapsed"
         style={{
-          width: 48,
-          minWidth: 48,
-          maxWidth: 48,
+          width: 44,
+          minWidth: 44,
+          maxWidth: 44,
           height: '100%',
           background: '#16171d',
           borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          padding: '12px 0',
-          gap: 10,
+          padding: '10px 0',
+          gap: 8,
           position: 'relative',
           zIndex: 20,
           userSelect: 'none',
@@ -133,11 +133,11 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           title={`Current Tab: ${activeTabTitle || 'Platform Webview'} (Click to open Tab Tools)`}
           aria-label="Open Current Tab tools"
           style={{
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             borderRadius: 8,
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'transparent',
+            border: '1px solid transparent',
             color: '#94a3b8',
             display: 'flex',
             alignItems: 'center',
@@ -158,14 +158,14 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             setActiveView('agent')
             onToggleOpen?.()
           }}
-          title={`Current Agent: ${resolvedAgentTitle} · ${projectName || 'Project'} (Click to view Agent Info & Split Chat)`}
+          title={`Current Agent: ${resolvedAgentTitle} · ${projectName || 'Project'} (Click to view Agent Info)`}
           aria-label="Open Current Agent info"
           style={{
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             borderRadius: 8,
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'transparent',
+            border: '1px solid transparent',
             color: '#94a3b8',
             display: 'flex',
             alignItems: 'center',
@@ -175,35 +175,6 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           }}
         >
           <span>🤖</span>
-        </button>
-
-        {/* Divider */}
-        <div style={{ width: 24, height: 1, background: 'rgba(255, 255, 255, 0.08)', margin: '4px 0' }} />
-
-        {/* Button 3: Expand Toggle */}
-        <button
-          type="button"
-          className="right-rail-icon-btn"
-          data-testid="right-rail-expand-btn"
-          onClick={onToggleOpen || onClose}
-          title="Expand right sidebar"
-          aria-label="Expand right sidebar"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            color: '#94a3b8',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer'
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
         </button>
       </aside>
     )
@@ -468,50 +439,6 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Split View Launch Action */}
-            {onToggleSplitView && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Agent Split Screen Control
-                </div>
-                <button
-                  type="button"
-                  onClick={onToggleSplitView}
-                  className="right-sidebar-split-trigger-btn"
-                  data-testid="right-sidebar-split-trigger-btn"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '12px 14px',
-                    background: isSplitMode
-                      ? 'linear-gradient(135deg, rgba(168, 85, 247, 0.2) 0%, rgba(126, 34, 206, 0.25) 100%)'
-                      : 'linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(30, 58, 138, 0.2) 100%)',
-                    border: isSplitMode
-                      ? '1px solid rgba(168, 85, 247, 0.45)'
-                      : '1px solid rgba(59, 130, 246, 0.4)',
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    color: '#f8fafc',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <span style={{ fontSize: 22 }}>◫</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 650, fontSize: 13, color: isSplitMode ? '#c084fc' : '#60a5fa' }}>
-                      {isSplitMode ? 'Split View Active (50/50)' : 'Open in Split View (50/50)'}
-                    </div>
-                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
-                      {isSplitMode
-                        ? 'Click to restore full-screen platform webview (100%)'
-                        : 'Launch side-by-side view with live platform on left and agent on right'}
-                    </div>
-                  </div>
-                </button>
-              </div>
-            )}
           </div>
         ) : (
           /* =======================================================

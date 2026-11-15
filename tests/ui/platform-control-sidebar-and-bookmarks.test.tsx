@@ -474,7 +474,7 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
       />
     )
 
-    // Collapsed rail exists with 48px width class
+    // Collapsed rail exists with 44px width class
     const rail = container.querySelector('.right-tab-action-sidebar.is-collapsed')
     expect(rail).toBeDefined()
     expect(rail).not.toBeNull()
@@ -489,16 +489,18 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     expect(agentBtn).toBeDefined()
     expect(agentBtn.getAttribute('title')).toContain('Current Agent')
 
+    // No extra expand chevron button (<) exists in the collapsed rail
+    expect(screen.queryByTestId('right-rail-expand-btn')).toBeNull()
+
     // Clicking Current Agent opens the sidebar
     fireEvent.click(agentBtn)
     expect(handleToggleOpen).toHaveBeenCalledTimes(1)
   })
 
-  it('renders expanded dual-panel with tab pills, agent info, and one-click split view button', () => {
-    const handleToggleSplit = vi.fn()
+  it('renders expanded dual-panel with tab pills and clean agent info (without duplicate split button)', () => {
     const handleClose = vi.fn()
 
-    const { rerender } = render(
+    render(
       <RightTabActionSidebar
         open={true}
         onClose={handleClose}
@@ -511,8 +513,6 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
         agentName="Slack Agent"
         agentModel="nvidia/nemotron-3.5-super-vl-120b-a12b"
         agentWriteEnabled={true}
-        isSplitMode={false}
-        onToggleSplitView={handleToggleSplit}
         defaultView="tab"
       />
     )
@@ -532,35 +532,8 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     expect(screen.getByText(/Nemotron 3.5/)).toBeDefined()
     expect(screen.getByText(/Write Enabled/)).toBeDefined()
 
-    // Split View Action Button is present
-    const splitBtn = screen.getByTestId('right-sidebar-split-trigger-btn')
-    expect(splitBtn).toBeDefined()
-    expect(screen.getByText('Open in Split View (50/50)')).toBeDefined()
-
-    // Clicking triggers split view toggle
-    fireEvent.click(splitBtn)
-    expect(handleToggleSplit).toHaveBeenCalledTimes(1)
-
-    // Re-render in split mode active
-    rerender(
-      <RightTabActionSidebar
-        open={true}
-        onClose={handleClose}
-        currentUrl="https://app.slack.com/client/T123"
-        activeTabTitle="agentworkprojecttesting"
-        companyName="Ashutosh2.0"
-        projectName="Ashutosh-testing"
-        projectClient="client-01"
-        platform="slack"
-        agentName="Slack Agent"
-        agentModel="nvidia/nemotron-3.5-super-vl-120b-a12b"
-        agentWriteEnabled={true}
-        isSplitMode={true}
-        onToggleSplitView={handleToggleSplit}
-        defaultView="agent"
-      />
-    )
-
-    expect(screen.getByText('Split View Active (50/50)')).toBeDefined()
+    // Redundant Split View Action Button is NOT present in sidebar (handled by top omnibox bar)
+    expect(screen.queryByTestId('right-sidebar-split-trigger-btn')).toBeNull()
+    expect(screen.queryByText('Open in Split View (50/50)')).toBeNull()
   })
 })
