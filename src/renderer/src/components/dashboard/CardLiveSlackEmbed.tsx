@@ -95,24 +95,31 @@ export default function CardLiveSlackEmbed({
       const targetEl = embedRef.current ?? containerRef.current
       if (!targetEl) return
       const rect = targetEl.getBoundingClientRect()
-      if (rect.width >= 20 && rect.height >= 20) {
-        const bounds = {
-          x: Math.round(rect.left),
-          y: Math.round(rect.top),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height)
-        }
+      if (rect.width < 20 || rect.height < 20) {
+        const bounds = { x: 0, y: 0, width: 0, height: 0 }
         const last = lastBoundsRef.current
-        if (
-          !last ||
-          last.x !== bounds.x ||
-          last.y !== bounds.y ||
-          last.width !== bounds.width ||
-          last.height !== bounds.height
-        ) {
+        if (!last || last.width !== 0 || last.height !== 0) {
           lastBoundsRef.current = bounds
           void window.api.profiles.updateCardSlackEmbedBounds(bounds)
         }
+        return
+      }
+      const bounds = {
+        x: Math.round(rect.left),
+        y: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height)
+      }
+      const last = lastBoundsRef.current
+      if (
+        !last ||
+        last.x !== bounds.x ||
+        last.y !== bounds.y ||
+        last.width !== bounds.width ||
+        last.height !== bounds.height
+      ) {
+        lastBoundsRef.current = bounds
+        void window.api.profiles.updateCardSlackEmbedBounds(bounds)
       }
     }
 

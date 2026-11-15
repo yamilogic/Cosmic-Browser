@@ -296,13 +296,26 @@ export function detectAgentAction(
       const rawJson = actionMatch[0].startsWith('```') ? actionMatch[1] : actionMatch[0]
       const parsed = JSON.parse(rawJson)
       if (parsed && typeof parsed.action === 'string') {
+        const rawAction = parsed.action.toLowerCase()
+        const actionType: AgentAction['type'] =
+          rawAction === 'send_slack' ||
+          rawAction === 'send_message' ||
+          rawAction === 'send_whatsapp' ||
+          rawAction === 'send_teams' ||
+          rawAction === 'send_chat'
+            ? 'send_slack'
+            : rawAction === 'read_channel' ||
+              rawAction === 'read_messages' ||
+              rawAction === 'read_chat'
+              ? 'read_channel'
+              : (parsed.action as AgentAction['type'])
         const channels = Array.isArray(parsed.channels)
           ? parsed.channels
           : parsed.channel
             ? [parsed.channel]
             : undefined
         return {
-          type: parsed.action as AgentAction['type'],
+          type: actionType,
           channelNameOrId: parsed.channel || parsed.channelNameOrId,
           targetChannels: channels,
           text: parsed.text,

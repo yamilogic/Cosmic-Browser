@@ -1577,6 +1577,15 @@ function App(): React.JSX.Element {
         {/* Chrome Top Chrome: Omnibox & Bookmarks & Card Tabs Strip */}
         <OmniboxBar
           currentUrl={activeViewUrl}
+          isSocialChat={
+            Boolean(
+              (topbarMode === 'card' &&
+                (basicActiveTab?.startsWith('m:social:') ||
+                  basicActiveTab?.startsWith('social:') ||
+                  basicActiveTab?.startsWith('c:social:'))) ||
+                activeViewUrl?.includes('cosmic://social')
+            )
+          }
           activeCompany={activeCompany}
           companies={companies}
           activeProfile={activeProfile}

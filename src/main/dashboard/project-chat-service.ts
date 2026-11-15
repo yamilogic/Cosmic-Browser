@@ -447,13 +447,28 @@ export class ProjectChatService {
           // fallback silently
         }
       }
+      let platform: string | undefined
+      if (sourceId) {
+        const foundSource = project?.sources?.find((s) => s.id === sourceId)
+        if (foundSource?.platform) {
+          platform = foundSource.platform
+        } else if (sourceId.includes('whatsapp')) {
+          platform = 'whatsapp'
+        } else if (sourceId.includes('teams')) {
+          platform = 'teams'
+        } else if (sourceId.includes('slack')) {
+          platform = 'slack'
+        }
+      }
+
       const built = buildChatMessages({
         insight,
         manualCompletion,
         retrieval,
         history: contextHistory,
         question,
-        channelPermissionsContext
+        channelPermissionsContext,
+        platform
       })
 
       if (controller.signal.aborted) {

@@ -4,7 +4,12 @@ import type {
   ProjectInsight
 } from '../../shared/dashboard-contract'
 import type { NimChatMessage } from './ai-provider'
-import { PROJECT_CHAT_SYSTEM_PROMPT } from './chat-prompts'
+import {
+  PROJECT_CHAT_SYSTEM_PROMPT,
+  SLACK_AGENT_SYSTEM_PROMPT,
+  WHATSAPP_AGENT_SYSTEM_PROMPT,
+  TEAMS_AGENT_SYSTEM_PROMPT
+} from './chat-prompts'
 import type { ChatMessageCandidate, ChatRetrievalResult } from './chat-retrieval'
 
 export interface BuildChatContextInput {
@@ -14,6 +19,7 @@ export interface BuildChatContextInput {
   history: DashboardProjectChatMessage[]
   question: string
   channelPermissionsContext?: string
+  platform?: string
 }
 
 export interface BuiltChatContext {
@@ -157,8 +163,18 @@ export function buildChatMessages(input: BuildChatContextInput): BuiltChatContex
       return { role: message.role, content }
     })
 
+  const platform = input.platform?.toLowerCase()
+  const systemPrompt =
+    platform === 'whatsapp'
+      ? WHATSAPP_AGENT_SYSTEM_PROMPT
+      : platform === 'teams'
+        ? TEAMS_AGENT_SYSTEM_PROMPT
+        : platform === 'slack'
+          ? SLACK_AGENT_SYSTEM_PROMPT
+          : PROJECT_CHAT_SYSTEM_PROMPT
+
   const messages: NimChatMessage[] = [
-    { role: 'system', content: PROJECT_CHAT_SYSTEM_PROMPT },
+    { role: 'system', content: systemPrompt },
     { role: 'system', content: contextBlock },
     ...history,
     { role: 'user', content: input.question }

@@ -1466,10 +1466,16 @@ export class BrowserViewManager {
     this.cardEmbedBounds = bounds
 
     this.embedHidden = false
-    if (!mainWindow.contentView.children.includes(view)) {
-      mainWindow.contentView.addChildView(view)
+    if (bounds.width > 0 && bounds.height > 0) {
+      if (!mainWindow.contentView.children.includes(view)) {
+        mainWindow.contentView.addChildView(view)
+      }
+      view.setBounds(bounds)
+    } else {
+      if (mainWindow.contentView.children.includes(view)) {
+        mainWindow.contentView.removeChildView(view)
+      }
     }
-    view.setBounds(bounds)
 
     // Ensure we are navigated appropriately
     if (appId === 'slack') {
@@ -1577,10 +1583,16 @@ export class BrowserViewManager {
     this.cardEmbedBounds = bounds
 
     this.embedHidden = false
-    if (!mainWindow.contentView.children.includes(view)) {
-      mainWindow.contentView.addChildView(view)
+    if (bounds.width > 0 && bounds.height > 0) {
+      if (!mainWindow.contentView.children.includes(view)) {
+        mainWindow.contentView.addChildView(view)
+      }
+      view.setBounds(bounds)
+    } else {
+      if (mainWindow.contentView.children.includes(view)) {
+        mainWindow.contentView.removeChildView(view)
+      }
     }
-    view.setBounds(bounds)
 
     this.noteActivity()
     log.info('card web embed activated', { projectId, profileId, linkId, url, bounds })
@@ -1679,7 +1691,7 @@ export class BrowserViewManager {
 
   updateCardSlackEmbedBounds(mainWindow: BrowserWindow, bounds: Rectangle): void {
     this.cardEmbedBounds = bounds
-    if (this.embedHidden) {
+    if (this.embedHidden || bounds.width <= 0 || bounds.height <= 0) {
       if (this.cardEmbedKey) {
         const view = this.views.get(this.cardEmbedKey)
         if (view && mainWindow.contentView.children.includes(view)) {

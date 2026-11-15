@@ -118,6 +118,7 @@ interface PlatformSplitContainerProps {
   effectiveSlackTeamId?: string
   backgroundColor?: string
   targetSocialSource?: ProjectSource | null
+  isSocialChat?: boolean
 }
 
 function PlatformSplitContainer({
@@ -137,7 +138,8 @@ function PlatformSplitContainer({
   primarySource,
   effectiveSlackTeamId,
   backgroundColor,
-  targetSocialSource
+  targetSocialSource,
+  isSocialChat
 }: PlatformSplitContainerProps): React.JSX.Element {
   const [isDragging, setIsDragging] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -215,7 +217,18 @@ function PlatformSplitContainer({
     }
   }, [targetSocialSource, project.sources, project.id, project.profileId, project.teamId, project.teamName, identity.teamName, appId, effectiveSlackTeamId])
 
-  if (splitMode === 'normal') {
+  // In social chat mode:
+  //   Mode 1 ('normal'): 100% Dedicated Platform Agent (embed hidden in background)
+  //   Mode 2 ('split'):  50/50 side-by-side platform embed on left + agent on right
+  //   Mode 3 ('agent'):  100% Live Platform Webview
+  // In non-social mode (e.g. My Accounts):
+  //   Mode 1 ('normal'): 100% Live Platform Webview
+  //   Mode 2 ('split'):  50/50 side-by-side webview on left + agent on right
+  //   Mode 3 ('agent'):  100% Dedicated Platform Agent
+  const showAgentOnly = (isSocialChat && splitMode === 'normal') || (!isSocialChat && splitMode === 'agent')
+  const showEmbedOnly = (!isSocialChat && splitMode === 'normal') || (isSocialChat && splitMode === 'agent')
+
+  if (showEmbedOnly) {
     return (
       <div
         style={{
@@ -235,7 +248,7 @@ function PlatformSplitContainer({
     )
   }
 
-  if (splitMode === 'agent') {
+  if (showAgentOnly) {
     return (
       <div
         className="cosmic-split-container is-agent-only"
@@ -279,6 +292,10 @@ function PlatformSplitContainer({
               else if (primarySource) onOpenControl?.(primarySource.id)
             }}
             onOpenLiveEmbed={() => {
+              if (isSocialChat) {
+                useDashboardStore.getState().setSplitMode('agent')
+                return
+              }
               if (resolvedSocialSource?.platform === 'teams') {
                 onSelect('c:teams:main')
               } else if (resolvedSocialSource?.platform === 'whatsapp') {
@@ -391,6 +408,10 @@ function PlatformSplitContainer({
             else if (primarySource) onOpenControl?.(primarySource.id)
           }}
           onOpenLiveEmbed={() => {
+            if (isSocialChat) {
+              useDashboardStore.getState().setSplitMode('agent')
+              return
+            }
             if (resolvedSocialSource?.platform === 'teams') {
               onSelect('c:teams:main')
             } else if (resolvedSocialSource?.platform === 'whatsapp') {
@@ -729,6 +750,39 @@ export default function WorkspaceContent({
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         }
+      } else if (!targetSource) {
+        const lowerId = sourceId.toLowerCase()
+        const platform = lowerId.includes('teams') ? 'teams' : lowerId.includes('whatsapp') ? 'whatsapp' : 'slack'
+        const existingForPlatform = (project.sources ?? []).find(
+          (s) =>
+            (s.platform || 'slack').toLowerCase() === platform &&
+            s.enabled !== false &&
+            !(s.role === 'ours' && (s.id === 'src-agentwork' || s.workspaceId === 'T_AGENTWORK'))
+        )
+        if (existingForPlatform) {
+          targetSource = existingForPlatform
+        } else {
+          targetSource = {
+            id: sourceId,
+            kind: 'browser',
+            platform,
+            profileId: project.profileId,
+            workspaceId: platform === 'slack' ? (effectiveSlackTeamId || project.teamId || 'team') : `${platform}-main`,
+            workspaceName:
+              platform === 'teams'
+                ? 'Microsoft Teams'
+                : platform === 'whatsapp'
+                  ? 'WhatsApp'
+                  : (project.teamName || 'Slack Workspace'),
+            channels: [],
+            role: 'ours',
+            enabled: true,
+            status: 'connected',
+            backfillDays: 7,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }
+        }
       }
       const socialAppId: 'slack' | 'teams' | 'whatsapp' =
         (targetSource?.platform as any) === 'teams'
@@ -754,7 +808,7 @@ export default function WorkspaceContent({
                   : undefined))
               : undefined
           }
-          hidden={Boolean(channelPickerSourceId) || Boolean(controlSource) || splitMode === 'agent'}
+          hidden={Boolean(channelPickerSourceId) || Boolean(controlSource)}
         />
       )
       body = (
@@ -779,9 +833,10 @@ export default function WorkspaceContent({
           effectiveSlackTeamId={effectiveSlackTeamId}
           targetSocialSource={targetSource}
           backgroundColor={socialAppId === 'whatsapp' ? '#111b21' : undefined}
+          isSocialChat={true}
         />
       )
-      bare = true
+      bare = false
     } else {
       body = (
         <AgentChatPanel

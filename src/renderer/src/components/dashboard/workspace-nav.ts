@@ -461,7 +461,7 @@ function isValidSelection(raw: unknown): raw is SelectionId {
   if (ALL_ROWS.some((row) => row.id === raw)) return true
   // Channel ids carry data the model never holds (a Slack channel id), so only
   // their shape and connector can be checked here.
-  return isChannelId(raw) || isGlobalWorkspaceId(raw)
+  return isChannelId(raw) || isGlobalWorkspaceId(raw) || isSocialChatId(raw as SelectionId)
 }
 
 /** A selection pointing at one channel inside a connector's dropdown. */

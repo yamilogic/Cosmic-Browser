@@ -1223,6 +1223,11 @@ export default function WorkspaceSidebar({
                                     : platform === 'whatsapp'
                                       ? 'WhatsApp'
                                       : 'Slack Workspace'
+                              const agentLabel =
+                                platform === 'teams' ? 'Teams Agent' : platform === 'whatsapp' ? 'WhatsApp Agent' : 'Slack Agent'
+                              const itemLabel = `${displayName} (${agentLabel})`
+                              const tagBadge = `${platform.toUpperCase()} AGENT`
+                              const itemTooltip = `Chat with ${platform} Agent for ${displayName}`
                               return (
                                 <button
                                   key={source.id}
@@ -1242,7 +1247,7 @@ export default function WorkspaceSidebar({
                                     borderRadius: 6,
                                     fontSize: 12
                                   }}
-                                  title={`Chat with ${displayName}`}
+                                  title={itemTooltip}
                                   onClick={() => onSelect(selId)}
                                 >
                                   <span className="ws-nav-icon" style={{ fontSize: 13, flexShrink: 0 }}>
@@ -1258,7 +1263,7 @@ export default function WorkspaceSidebar({
                                       fontWeight: isSelected ? 600 : 400
                                     }}
                                   >
-                                    {displayName}
+                                    {itemLabel}
                                   </span>
                                   <span
                                     className="ws-nav-tag"
@@ -1283,7 +1288,7 @@ export default function WorkspaceSidebar({
                                       flexShrink: 0
                                     }}
                                   >
-                                    {platform}
+                                    {tagBadge}
                                   </span>
                                 </button>
                               )

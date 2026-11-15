@@ -1402,67 +1402,74 @@ export default function AgentChatPanel({
       <section className="chat-panel" style={{ flex: 1, minWidth: 0, height: '100%' }} aria-label={`Chat with ${projectName}`}>
         <header className="chat-head">
           <div className="chat-head-main">
-            {mode === 'social' && socialSource ? (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <h3 className="chat-head-title">
-                    Chat with {(() => {
-                      const rawWsName = socialSource.workspaceName?.trim()
-                      return rawWsName && rawWsName.toLowerCase() !== 'agentwork'
-                        ? rawWsName
-                        : socialSource.platform === 'teams'
-                          ? 'Microsoft Teams'
-                          : socialSource.platform === 'whatsapp'
-                            ? 'WhatsApp'
-                            : 'Slack Workspace'
-                    })()}
-                    {activeChanDisplay ? ` · ${activeChanDisplay.fullName}` : ' · All Channels'}
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background:
-                        socialSource.platform === 'teams'
-                          ? 'rgba(59, 130, 246, 0.2)'
-                          : socialSource.platform === 'whatsapp'
-                            ? 'rgba(34, 197, 94, 0.2)'
-                            : 'rgba(168, 85, 247, 0.2)',
-                      color:
-                        socialSource.platform === 'teams'
-                          ? '#93c5fd'
-                          : socialSource.platform === 'whatsapp'
-                            ? '#86efac'
-                            : '#c084fc',
-                      textTransform: 'uppercase'
-                    }}
-                  >
-                    {socialSource.platform || 'slack'}
-                  </span>
-                  {activeChannel && (
+            {mode === 'social' && socialSource ? (() => {
+              const platform = (socialSource.platform || 'slack').toLowerCase()
+              const platformName = platform === 'teams' ? 'Teams' : platform === 'whatsapp' ? 'WhatsApp' : 'Slack'
+              const platformLabel = platform === 'teams' ? 'Teams Agent' : platform === 'whatsapp' ? 'WhatsApp Agent' : 'Slack Agent'
+              const platformBadge = platform === 'teams' ? 'TEAMS AGENT' : platform === 'whatsapp' ? 'WHATSAPP AGENT' : 'SLACK AGENT'
+
+              const rawWsName = socialSource.workspaceName?.trim()
+              const workspaceName =
+                rawWsName && rawWsName.toLowerCase() !== 'agentwork'
+                  ? rawWsName
+                  : platform === 'teams'
+                    ? 'Microsoft Teams'
+                    : platform === 'whatsapp'
+                      ? 'WhatsApp'
+                      : 'Slack Workspace'
+
+              return (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <h3 className="chat-head-title">
+                      🤖 {platformLabel} · {workspaceName}
+                      {activeChanDisplay ? ` · ${activeChanDisplay.fullName}` : ' · All Channels'}
+                    </h3>
                     <span
+                      className="chat-platform-badge"
                       style={{
                         fontSize: 10,
                         fontWeight: 700,
                         padding: '2px 7px',
                         borderRadius: 4,
-                        background: activeChannel.agentWrite ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                        color: activeChannel.agentWrite ? '#4ade80' : '#94a3b8'
+                        background:
+                          platform === 'teams'
+                            ? 'rgba(59, 130, 246, 0.2)'
+                            : platform === 'whatsapp'
+                              ? 'rgba(34, 197, 94, 0.2)'
+                              : 'rgba(168, 85, 247, 0.2)',
+                        color:
+                          platform === 'teams'
+                            ? '#93c5fd'
+                            : platform === 'whatsapp'
+                              ? '#86efac'
+                              : '#c084fc',
+                        textTransform: 'uppercase'
                       }}
                     >
-                      {activeChannel.agentWrite ? 'WRITE ENABLED' : 'READ MONITORED'}
+                      {platformBadge}
                     </span>
-                  )}
-                </div>
-                <span className="chat-head-sub">
-                  {activeChanDisplay
-                    ? `Autonomous ${socialSource.platform ? socialSource.platform.toUpperCase() : 'Social'} Agent · Scoped to ${activeChanDisplay.fullName} messages and actions`
-                    : `Autonomous ${socialSource.platform ? socialSource.platform.toUpperCase() : 'Social'} Agent · Scoped to ${socialSource.workspaceName || 'connected account'} channels and direct messages`}
-                </span>
-              </>
-            ) : (
+                    {activeChannel && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 4,
+                          background: activeChannel.agentWrite ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+                          color: activeChannel.agentWrite ? '#4ade80' : '#94a3b8'
+                        }}
+                      >
+                        {activeChannel.agentWrite ? 'WRITE ENABLED' : 'READ MONITORED'}
+                      </span>
+                    )}
+                  </div>
+                  <span className="chat-head-sub">
+                    Autonomous AI agent managing your {platformName} channels, messages, and responses.
+                  </span>
+                </>
+              )
+            })() : (
             <>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
                 {onBack && (

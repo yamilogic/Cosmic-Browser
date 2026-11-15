@@ -154,9 +154,9 @@ describe('WorkspaceSidebar: Chat with Socials Dropdown', () => {
     expect(screen.getByText('Schedules')).toBeDefined()
 
     // By default, Chat with Socials dropdown is COLLAPSED (chat items are not rendered)
-    expect(screen.queryByTitle('Chat with Slack Workspace')).toBeNull()
-    expect(screen.queryByTitle('Chat with Engineering Teams')).toBeNull()
-    expect(screen.queryByTitle('Chat with AgentWork')).toBeNull()
+    expect(screen.queryByTitle('Chat with slack Agent for Slack Workspace')).toBeNull()
+    expect(screen.queryByTitle('Chat with teams Agent for Engineering Teams')).toBeNull()
+    expect(screen.queryByTitle(/Chat with .*Agent for AgentWork/i)).toBeNull()
   })
 
   it('expands dropdown on click to reveal only active client social accounts, excluding AgentWork', () => {
@@ -182,17 +182,23 @@ describe('WorkspaceSidebar: Chat with Socials Dropdown', () => {
     const socialsBtn = screen.getByText('Chat with Socials')
     fireEvent.click(socialsBtn)
 
-    // Now client social accounts should be visible
-    const slackItem = screen.getByTitle('Chat with Slack Workspace')
-    const teamsItem = screen.getByTitle('Chat with Engineering Teams')
+    // Now client social accounts should be visible as dedicated agents
+    const slackItem = screen.getByTitle('Chat with slack Agent for Slack Workspace')
+    const teamsItem = screen.getByTitle('Chat with teams Agent for Engineering Teams')
     expect(slackItem).toBeDefined()
     expect(teamsItem).toBeDefined()
 
+    // Check dedicated agent labels and badges
+    expect(screen.getByText('Slack Workspace (Slack Agent)')).toBeDefined()
+    expect(screen.getByText('SLACK AGENT')).toBeDefined()
+    expect(screen.getByText('Engineering Teams (Teams Agent)')).toBeDefined()
+    expect(screen.getByText('TEAMS AGENT')).toBeDefined()
+
     // AgentWork must NOT be shown under Chat with Socials (it is dedicated to Talk to AgentWork)
-    expect(screen.queryByTitle('Chat with AgentWork')).toBeNull()
+    expect(screen.queryByTitle(/Chat with .*AgentWork/i)).toBeNull()
 
     // Pure Google link should NOT be shown in social chat dropdown
-    expect(screen.queryByTitle('Chat with Google Doc Link')).toBeNull()
+    expect(screen.queryByTitle(/Chat with .*Google Doc Link/i)).toBeNull()
 
     // Clicking on an account calls onSelect with m:social:<sourceId>
     fireEvent.click(slackItem)

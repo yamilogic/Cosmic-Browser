@@ -105,6 +105,7 @@ interface OmniboxBarProps {
   splitMode?: SplitViewMode
   onCycleSplitMode?: () => void
   splitAvailable?: boolean
+  isSocialChat?: boolean
 }
 
 export const OmniboxBar: React.FC<OmniboxBarProps> = ({
@@ -156,7 +157,8 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   onRenameProject,
   splitMode: propSplitMode,
   onCycleSplitMode,
-  splitAvailable
+  splitAvailable,
+  isSocialChat
 }) => {
   const storeSplitMode = useDashboardStore((s) => s.splitMode)
   const storeCycleSplitMode = useDashboardStore((s) => s.cycleSplitMode)
@@ -798,13 +800,23 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
             disabled={!effectiveSplitAvailable}
             className={`cosmic-bookmark-toggle-btn cosmic-bookmark-split-btn ${effectiveSplitMode !== 'normal' ? 'is-active' : ''}`}
             title={
-              effectiveSplitMode === 'normal'
-                ? 'Mode 1: Normal (100% Platform) — Click for Split View'
-                : effectiveSplitMode === 'split'
-                  ? 'Mode 2: Split View (Platform + Agent) — Click for Agent Only'
-                  : 'Mode 3: Agent Only — Click for Normal View'
+              isSocialChat
+                ? effectiveSplitMode === 'normal'
+                  ? 'Mode 1: Dedicated Social Agent (100%) — Click for Split View'
+                  : effectiveSplitMode === 'split'
+                    ? 'Mode 2: Split View (Embed + Agent) — Click for Live Embed Only'
+                    : 'Mode 3: Live Embed Only (100%) — Click for Dedicated Agent'
+                : effectiveSplitMode === 'normal'
+                  ? 'Mode 1: Normal (100% Platform) — Click for Split View'
+                  : effectiveSplitMode === 'split'
+                    ? 'Mode 2: Split View (Platform + Agent) — Click for Agent Only'
+                    : 'Mode 3: Agent Only — Click for Normal View'
             }
-            aria-label={`Split View: ${effectiveSplitMode}`}
+            aria-label={
+              isSocialChat
+                ? `Split View: ${effectiveSplitMode} (Social Agent)`
+                : `Split View: ${effectiveSplitMode}`
+            }
           >
             <SplitModeIcon mode={effectiveSplitMode} />
             <span className="cosmic-split-label">Split</span>

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { buildChatMessages, formatProjectState } from '../../src/main/dashboard/chat-context'
 import {
   PROJECT_CHAT_SYSTEM_PROMPT,
-  PROJECT_CHAT_NO_ANSWER
+  PROJECT_CHAT_NO_ANSWER,
+  SLACK_AGENT_SYSTEM_PROMPT,
+  WHATSAPP_AGENT_SYSTEM_PROMPT,
+  TEAMS_AGENT_SYSTEM_PROMPT
 } from '../../src/main/dashboard/chat-prompts'
 import type { ChatMessageCandidate } from '../../src/main/dashboard/chat-retrieval'
 import type {
@@ -164,5 +167,42 @@ describe('buildChatMessages', () => {
 
   it('keeps the exact fallback string available to the service', () => {
     expect(PROJECT_CHAT_NO_ANSWER).toBe('Chat mein ye nahi mila.')
+  })
+
+  it('selects platform-specific system prompts based on platform parameter', () => {
+    const wa = buildChatMessages({
+      insight: null,
+      retrieval: { recent: [], matches: [] },
+      history: [],
+      question: 'Hello WhatsApp',
+      platform: 'whatsapp'
+    })
+    expect(wa.messages[0]).toEqual({ role: 'system', content: WHATSAPP_AGENT_SYSTEM_PROMPT })
+
+    const teams = buildChatMessages({
+      insight: null,
+      retrieval: { recent: [], matches: [] },
+      history: [],
+      question: 'Hello Teams',
+      platform: 'teams'
+    })
+    expect(teams.messages[0]).toEqual({ role: 'system', content: TEAMS_AGENT_SYSTEM_PROMPT })
+
+    const slack = buildChatMessages({
+      insight: null,
+      retrieval: { recent: [], matches: [] },
+      history: [],
+      question: 'Hello Slack',
+      platform: 'slack'
+    })
+    expect(slack.messages[0]).toEqual({ role: 'system', content: SLACK_AGENT_SYSTEM_PROMPT })
+
+    const fallback = buildChatMessages({
+      insight: null,
+      retrieval: { recent: [], matches: [] },
+      history: [],
+      question: 'Hello Project'
+    })
+    expect(fallback.messages[0]).toEqual({ role: 'system', content: PROJECT_CHAT_SYSTEM_PROMPT })
   })
 })

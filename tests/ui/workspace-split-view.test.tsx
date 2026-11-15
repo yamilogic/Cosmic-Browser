@@ -372,7 +372,7 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
     fireEvent.click(socialsBtn)
 
     // The genuine Slack Workspace agent item is present and selectable!
-    const slackItem = screen.getByTitle('Chat with Slack Workspace')
+    const slackItem = screen.getByTitle('Chat with slack Agent for Slack Workspace')
     expect(slackItem).toBeDefined()
     fireEvent.click(slackItem)
     expect(onSelect).toHaveBeenCalledWith('m:social:src-slack-real')
@@ -433,7 +433,7 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
   })
 
   it('renders WorkspaceContent across 3 modes when navigating Chat with Socials in xomni', () => {
-    // Mode 1: Normal
+    // Mode 1: Default in Chat with Socials is 100% Dedicated Platform Agent
     useDashboardStore.setState({ splitMode: 'normal' })
 
     const { container, rerender } = render(
@@ -455,11 +455,14 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
       />
     )
 
-    // Mode 1: No split divider, embed rendered
+    // Mode 1: Dedicated Social Agent (100% AgentChatPanel) with embedNode hidden in background
     expect(container.querySelector('.cosmic-split-divider')).toBeNull()
-    expect(container.querySelector('.cosmic-split-pane-right')).toBeNull()
+    expect(container.querySelector('.cosmic-split-container.is-agent-only')).toBeDefined()
+    expect(screen.getByText('SLACK AGENT')).toBeDefined()
+    expect(screen.getByText(/🤖 Slack Agent · Slack Workspace/i)).toBeDefined()
+    expect(screen.getByText(/Autonomous AI agent managing your Slack channels, messages, and responses/i)).toBeDefined()
 
-    // Mode 2: Split
+    // Mode 2: Split View (Embed on left + Agent on right)
     useDashboardStore.setState({ splitMode: 'split', splitRatio: 50 })
     rerender(
       <WorkspaceContent
@@ -484,7 +487,7 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
     expect(container.querySelector('.cosmic-split-pane-left')).toBeDefined()
     expect(container.querySelector('.cosmic-split-pane-right')).toBeDefined()
 
-    // Mode 3: Agent only
+    // Mode 3: Live platform embed only (embed visible, agent hidden)
     useDashboardStore.setState({ splitMode: 'agent' })
     rerender(
       <WorkspaceContent
@@ -506,6 +509,167 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
     )
 
     expect(container.querySelector('.cosmic-split-divider')).toBeNull()
-    expect(container.querySelector('.cosmic-split-container.is-agent-only')).toBeDefined()
+    expect(container.querySelector('.cosmic-split-container.is-agent-only')).toBeNull()
+  })
+
+  it('renders Dedicated WhatsApp and Teams Agents with badges and 3-mode split cycling', () => {
+    // 1. WhatsApp Agent in Mode 1 (Default Dedicated Agent 100%)
+    useDashboardStore.setState({ splitMode: 'normal' })
+
+    const { container, rerender } = render(
+      <WorkspaceContent
+        view={view}
+        summary={summary}
+        project={mockProject}
+        snapshot={mockSnapshot as any}
+        nav={{ ...DEFAULT_NAV, openGroup: 'xomni', selection: 'm:social:src-synth-whatsapp-proj-1' }}
+        channels={{
+          team: { entries: [], loading: false, error: null } as any,
+          client: { entries: [], loading: false, error: null } as any,
+          teamConnected: true
+        }}
+        syncing={false}
+        onSync={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(container.querySelector('.cosmic-split-container.is-agent-only')).not.toBeNull()
+    expect(screen.getByText('WHATSAPP AGENT')).toBeDefined()
+    expect(screen.getByText(/🤖 WhatsApp Agent · WhatsApp/i)).toBeDefined()
+    expect(screen.getByText(/Autonomous AI agent managing your WhatsApp channels, messages, and responses/i)).toBeDefined()
+
+    // Clicking "Live Embed" button inside AgentChatPanel switches to Mode 3 (100% Live Embed)
+    const liveEmbedBtn = screen.getByRole('button', { name: /Live Embed/i })
+    fireEvent.click(liveEmbedBtn)
+    expect(useDashboardStore.getState().splitMode).toBe('agent')
+
+    // Switch WhatsApp to Mode 2 (Split)
+    useDashboardStore.setState({ splitMode: 'split' })
+    rerender(
+      <WorkspaceContent
+        view={view}
+        summary={summary}
+        project={mockProject}
+        snapshot={mockSnapshot as any}
+        nav={{ ...DEFAULT_NAV, openGroup: 'xomni', selection: 'm:social:src-synth-whatsapp-proj-1' }}
+        channels={{
+          team: { entries: [], loading: false, error: null } as any,
+          client: { entries: [], loading: false, error: null } as any,
+          teamConnected: true
+        }}
+        syncing={false}
+        onSync={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+    expect(container.querySelector('.cosmic-split-divider')).not.toBeNull()
+
+    // 2. Teams Agent in Mode 1
+    useDashboardStore.setState({ splitMode: 'normal' })
+    rerender(
+      <WorkspaceContent
+        view={view}
+        summary={summary}
+        project={mockProject}
+        snapshot={mockSnapshot as any}
+        nav={{ ...DEFAULT_NAV, openGroup: 'xomni', selection: 'm:social:src-synth-teams-proj-1' }}
+        channels={{
+          team: { entries: [], loading: false, error: null } as any,
+          client: { entries: [], loading: false, error: null } as any,
+          teamConnected: true
+        }}
+        syncing={false}
+        onSync={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+
+    expect(container.querySelector('.cosmic-split-container.is-agent-only')).not.toBeNull()
+    expect(screen.getByText('TEAMS AGENT')).toBeDefined()
+    expect(screen.getByText(/🤖 Teams Agent · Microsoft Teams/i)).toBeDefined()
+    expect(screen.getByText(/Autonomous AI agent managing your Teams channels, messages, and responses/i)).toBeDefined()
+  })
+
+  it('OmniboxBar adapts split button tooltips and labels when in Social Chat mode', () => {
+    useDashboardStore.setState({ splitMode: 'normal' })
+
+    const { rerender } = render(
+      <OmniboxBar
+        currentUrl="https://app.slack.com"
+        activeCompany={null}
+        companies={[]}
+        activeProfile={mockProfile}
+        profiles={[mockProfile]}
+        activeProjectId="proj-1"
+        activeMode="card"
+        isSocialChat={true}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+      />
+    )
+
+    const splitBtn = screen.getByRole('button', { name: /Split View: normal/i })
+    expect(splitBtn.title).toBe('Mode 1: Dedicated Social Agent (100%) — Click for Split View')
+
+    // Mode 2: Split View
+    useDashboardStore.setState({ splitMode: 'split' })
+    rerender(
+      <OmniboxBar
+        currentUrl="https://app.slack.com"
+        activeCompany={null}
+        companies={[]}
+        activeProfile={mockProfile}
+        profiles={[mockProfile]}
+        activeProjectId="proj-1"
+        activeMode="card"
+        isSocialChat={true}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+      />
+    )
+    expect(splitBtn.title).toBe('Mode 2: Split View (Embed + Agent) — Click for Live Embed Only')
+
+    // Mode 3: Live Embed Only
+    useDashboardStore.setState({ splitMode: 'agent' })
+    rerender(
+      <OmniboxBar
+        currentUrl="https://app.slack.com"
+        activeCompany={null}
+        companies={[]}
+        activeProfile={mockProfile}
+        profiles={[mockProfile]}
+        activeProjectId="proj-1"
+        activeMode="card"
+        isSocialChat={true}
+        onNavigate={vi.fn()}
+        onGoBack={vi.fn()}
+        onGoForward={vi.fn()}
+        onReload={vi.fn()}
+        onSelectCompany={vi.fn()}
+        onCreateCompany={vi.fn().mockResolvedValue(undefined)}
+        onSelectProfile={vi.fn()}
+        onToggleFullScreen={vi.fn()}
+        onOpenObservability={vi.fn()}
+      />
+    )
+    expect(splitBtn.title).toBe('Mode 3: Live Embed Only (100%) — Click for Dedicated Agent')
   })
 })

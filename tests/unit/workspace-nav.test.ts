@@ -247,6 +247,19 @@ describe('migrateNavState', () => {
     expect(slackSourceOf(next!)).toBe('team')
   })
 
+  it('accepts and preserves social chat selections in xomni', () => {
+    const next = migrateNavState({
+      rev: NAV_REV,
+      openGroup: 'xomni',
+      selection: 'm:social:src-synth-whatsapp-proj-1',
+      openSections: ['xomni'],
+      openInfoGroups: []
+    })
+    expect(next?.selection).toBe('m:social:src-synth-whatsapp-proj-1')
+    expect(next?.openGroup).toBe('xomni')
+    expect(next?.sectionSelections.xomni).toBe('m:social:src-synth-whatsapp-proj-1')
+  })
+
   it('carries v3 openInfoGroups when subOpen was true', () => {
     const next = migrateNavState({
       openGroup: 'info',

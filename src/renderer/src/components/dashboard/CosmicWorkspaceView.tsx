@@ -253,6 +253,16 @@ export function CosmicWorkspaceView({
         selection: basicActiveTab as any
       }
     }
+    if (basicActiveTab.startsWith('m:social:') || basicActiveTab.startsWith('social:')) {
+      const selection = basicActiveTab.startsWith('m:social:')
+        ? (basicActiveTab as any)
+        : (`m:${basicActiveTab}` as any)
+      return {
+        ...nav,
+        openGroup: 'xomni' as const,
+        selection
+      }
+    }
     return nav
   }, [sidebarLook, basicActiveTab, nav])
 

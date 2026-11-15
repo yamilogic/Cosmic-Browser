@@ -140,6 +140,41 @@ describe('agent-action-engine', () => {
       })
     })
 
+    it('aliases send_whatsapp, send_teams, and send_message in LLM action blocks', () => {
+      const waBlock = '```action\n{"action": "send_whatsapp", "channel": "Client Group", "text": "WhatsApp update"}\n```'
+      expect(detectAgentAction(waBlock, project)).toEqual({
+        type: 'send_slack',
+        channelNameOrId: 'Client Group',
+        targetChannels: ['Client Group'],
+        text: 'WhatsApp update',
+        count: undefined,
+        intervalMinutes: undefined,
+        enabled: true
+      })
+
+      const teamsBlock = '```action\n{"action": "send_teams", "channel": "General", "text": "Teams update"}\n```'
+      expect(detectAgentAction(teamsBlock, project)).toEqual({
+        type: 'send_slack',
+        channelNameOrId: 'General',
+        targetChannels: ['General'],
+        text: 'Teams update',
+        count: undefined,
+        intervalMinutes: undefined,
+        enabled: true
+      })
+
+      const genericBlock = '```action\n{"action": "send_message", "channel": "all", "text": "Generic update"}\n```'
+      expect(detectAgentAction(genericBlock, project)).toEqual({
+        type: 'send_slack',
+        channelNameOrId: 'all',
+        targetChannels: ['all'],
+        text: 'Generic update',
+        count: undefined,
+        intervalMinutes: undefined,
+        enabled: true
+      })
+    })
+
     it('detects @WhatsAppWeb /ai-ans command and normalizes platform to whatsapp', () => {
       const project = mockProject()
       const prompt = '@WhatsAppWeb /ai-ans [professional] : send the 10 best scientest name with proper heading'

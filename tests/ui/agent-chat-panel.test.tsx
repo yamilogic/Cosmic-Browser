@@ -501,8 +501,9 @@ describe('AgentChatPanel', () => {
       onOpenLiveEmbed
     } as any)
 
-    expect(screen.getByText(/Chat with Engineering Teams/)).toBeTruthy()
-    expect(screen.getByText('teams')).toBeTruthy()
+    expect(screen.getByText(/🤖 Teams Agent · Engineering Teams/)).toBeTruthy()
+    expect(screen.getByText('TEAMS AGENT')).toBeTruthy()
+    expect(screen.getByText(/Autonomous AI agent managing your Teams channels, messages, and responses/)).toBeTruthy()
 
     // Inner channel sidebar renders categorized channels
     expect(screen.getByText('Public Channels')).toBeTruthy()
