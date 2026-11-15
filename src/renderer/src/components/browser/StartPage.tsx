@@ -82,8 +82,8 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
           height="16"
           viewBox="0 0 24 24"
           fill="none"
-          stroke="#a89f91"
-          style={{ marginRight: '10px', flexShrink: 0 }}
+          stroke="#8f8f9d"
+          style={{ marginRight: '12px', flexShrink: 0 }}
         >
           <path
             strokeLinecap="round"
@@ -98,7 +98,14 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="cosmic-omnibox-input"
-          style={{ fontSize: '14px', color: '#f8fafc' }}
+          style={{
+            fontSize: '14px',
+            color: '#ffffff',
+            outline: 'none',
+            boxShadow: 'none',
+            border: 'none',
+            backgroundColor: 'transparent'
+          }}
           autoFocus
         />
         {query && (
@@ -106,7 +113,7 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
             type="button"
             onClick={() => setQuery('')}
             className="cosmic-omnibox-clear"
-            style={{ color: '#a89f91' }}
+            style={{ color: '#8f8f9d' }}
           >
             Clear
           </button>
