@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import AgentChatPanel from '../../src/renderer/src/components/dashboard/AgentChatPanel'
+import AgentChatPanel, { formatShortModelName } from '../../src/renderer/src/components/dashboard/AgentChatPanel'
 import type {
   DashboardProjectChatChunkEvent,
   DashboardProjectChatDoneEvent,
@@ -180,9 +180,10 @@ describe('AgentChatPanel', () => {
     renderPanel({ onOpenSettings })
 
     const chip = await screen.findByTestId('chat-model-chip')
-    expect(chip.textContent).toContain('meta/llama-3.3-70b')
+    expect(chip.textContent).toContain('Llama 3')
     expect(chip.textContent).toContain('Custom')
     expect(chip.getAttribute('data-model-source')).toBe('project')
+    expect(chip.getAttribute('title')).toContain('Model: meta/llama-3.3-70b')
     expect(chip.getAttribute('title')).toContain('Key: project')
 
     fireEvent.click(chip)
@@ -875,5 +876,22 @@ describe('AgentChatPanel', () => {
       }) as HTMLTextAreaElement
       expect(textarea.placeholder).toContain('Message @Talent Killer directly on WhatsApp')
     })
+  })
+
+  it('formatShortModelName formats long model paths to short, human-readable labels', () => {
+    expect(formatShortModelName('private/nvidia/nemotron-3.5-super-vl-120b-a12b')).toBe('Nemotron 3.5')
+    expect(formatShortModelName('nvidia/nemotron-3.5-super-vl-1')).toBe('Nemotron 3.5')
+    expect(formatShortModelName('anthropic/claude-3-5-sonnet-20241022')).toBe('Claude 3.5 Sonnet')
+    expect(formatShortModelName('openai/gpt-4o-mini')).toBe('GPT-4o Mini')
+    expect(formatShortModelName('openai/gpt-4o')).toBe('GPT-4o')
+    expect(formatShortModelName('google/gemini-1.5-pro-latest')).toBe('Gemini 1.5 Pro')
+    expect(formatShortModelName('meta-llama/llama-3.1-70b-instruct')).toBe('Llama 3')
+    expect(formatShortModelName('')).toBe('AI')
+  })
+
+  it('does not render the chat-hint text in AgentChatPanel', async () => {
+    installApi({ status: status({ hasKey: true }) })
+    renderPanel()
+    expect(screen.queryByText(/Enter sends, Shift\+Enter adds a line/)).toBeNull()
   })
 })

@@ -398,6 +398,7 @@ function PlatformSplitContainer({
           projectName={identity.name}
           projectId={summary.projectId}
           mode="social"
+          isSplitMode={true}
           socialSource={resolvedSocialSource}
           sources={project.sources}
           initialQuestion={chatDraft}

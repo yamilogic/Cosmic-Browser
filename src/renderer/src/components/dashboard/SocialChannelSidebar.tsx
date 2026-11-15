@@ -1,10 +1,11 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react'
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import type { ProjectSource, ProjectSourceChannel } from '../../../../shared/dashboard-contract'
 
 export interface SocialChannelSidebarProps {
   source: ProjectSource
   activeChannelId: string | null
   onSelectChannel: (channelId: string | null) => void
+  defaultCollapsed?: boolean
 }
 
 const STORAGE_WIDTH_KEY = 'cosmic:social-sidebar-width'
@@ -16,15 +17,23 @@ const DEFAULT_WIDTH = 240
 export default function SocialChannelSidebar({
   source,
   activeChannelId,
-  onSelectChannel
+  onSelectChannel,
+  defaultCollapsed
 }: SocialChannelSidebarProps): React.JSX.Element {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    if (defaultCollapsed !== undefined) return defaultCollapsed
     try {
       return localStorage.getItem(STORAGE_COLLAPSED_KEY) === 'true'
     } catch {
       return false
     }
   })
+
+  useEffect(() => {
+    if (defaultCollapsed !== undefined) {
+      setIsCollapsed(defaultCollapsed)
+    }
+  }, [defaultCollapsed])
 
   const [width, setWidth] = useState<number>(() => {
     try {

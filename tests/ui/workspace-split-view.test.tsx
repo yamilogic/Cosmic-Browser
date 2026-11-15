@@ -515,6 +515,14 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
     expect(container.querySelector('.cosmic-split-divider')).toBeDefined()
     expect(container.querySelector('.cosmic-split-pane-left')).toBeDefined()
     expect(container.querySelector('.cosmic-split-pane-right')).toBeDefined()
+    // Auto-collapsed sidebar to 48px rail in Split Mode to prevent squishing
+    expect(container.querySelector('.social-inner-sidebar-collapsed')).not.toBeNull()
+    // Subtitle tower hidden in Split Mode to eliminate line wrapping
+    expect(container.querySelector('.chat-head-sub')).toBeNull()
+    // Live Embed button is auto-hidden in Split Mode because webview is already open on left
+    expect(screen.queryByRole('button', { name: /Embed/i })).toBeNull()
+    // Bottom hint line is permanently removed
+    expect(container.querySelector('.chat-hint')).toBeNull()
 
     // Mode 3: Live platform embed only (embed visible, agent hidden)
     useDashboardStore.setState({ splitMode: 'agent' })

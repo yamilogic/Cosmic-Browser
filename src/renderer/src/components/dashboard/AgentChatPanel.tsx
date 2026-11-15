@@ -31,6 +31,7 @@ interface AgentChatPanelProps {
   onBack?: () => void
   onToggleSidebar?: () => void
   onOpenFull?: () => void
+  isSplitMode?: boolean
 }
 
 type RetryMode = 'append' | 'retry' | 'none'
@@ -460,6 +461,41 @@ function isSlashCommandOrExplicitDispatch(text: string): boolean {
   )
 }
 
+export function formatShortModelName(model: string): string {
+  if (!model) return 'AI'
+  const trimmed = model.trim()
+  const lower = trimmed.toLowerCase()
+
+  // High-profile model families
+  if (lower.includes('nemotron')) {
+    const vMatch = lower.match(/nemotron-?([0-9.]+)?/)
+    return vMatch && vMatch[1] ? `Nemotron ${vMatch[1]}` : 'Nemotron'
+  }
+  if (lower.includes('claude')) {
+    const vMatch = lower.match(/claude-?([0-9]+(?:[-.][0-9]+)*)?(?:-([a-z]+))?/)
+    const ver = vMatch?.[1] ? vMatch[1].replace(/-/g, '.') : ''
+    const sub = vMatch?.[2] ? ` ${vMatch[2].charAt(0).toUpperCase() + vMatch[2].slice(1)}` : ''
+    return `Claude ${ver}${sub}`.trim()
+  }
+  if (lower.includes('gpt-4o-mini')) return 'GPT-4o Mini'
+  if (lower.includes('gpt-4o')) return 'GPT-4o'
+  if (lower.includes('gpt-4')) return 'GPT-4'
+  if (lower.includes('gemini-1.5-pro')) return 'Gemini 1.5 Pro'
+  if (lower.includes('gemini-1.5-flash')) return 'Gemini Flash'
+  if (lower.includes('gemini-2.0')) return 'Gemini 2.0'
+  if (lower.includes('llama-3')) return 'Llama 3'
+
+  // Generic fallback: strip provider prefixes (nvidia/, openai/, etc.) and long trailing hashes
+  const base = trimmed.split('/').pop() || trimmed
+  const cleaned = base
+    .replace(/-(?:super-vl|instruct|chat|latest|preview).*$/i, '')
+    .replace(/-(?:\d{8}|\d+b.*)$/i, '')
+  if (cleaned.length > 14) {
+    return cleaned.slice(0, 13) + '…'
+  }
+  return cleaned || base
+}
+
 export default function AgentChatPanel({
   projectName,
   projectId,
@@ -474,7 +510,8 @@ export default function AgentChatPanel({
   onOpenSource,
   onBack,
   onToggleSidebar,
-  onOpenFull
+  onOpenFull,
+  isSplitMode = false
 }: AgentChatPanelProps): React.ReactElement {
   const [messages, setMessages] = useState<DisplayChatMessage[]>([])
   const [loadingHistory, setLoadingHistory] = useState(true)
@@ -1397,9 +1434,10 @@ export default function AgentChatPanel({
           source={socialSource}
           activeChannelId={activeChannelId}
           onSelectChannel={(chId) => setActiveChannelId(chId)}
+          defaultCollapsed={isSplitMode}
         />
       )}
-      <section className="chat-panel" style={{ flex: 1, minWidth: 0, height: '100%' }} aria-label={`Chat with ${projectName}`}>
+      <section className={`chat-panel${isSplitMode ? ' is-compact' : ''}`} style={{ flex: 1, minWidth: 0, height: '100%' }} aria-label={`Chat with ${projectName}`}>
         <header className="chat-head">
           <div className="chat-head-main">
             {mode === 'social' && socialSource ? (() => {
@@ -1418,12 +1456,29 @@ export default function AgentChatPanel({
                       ? 'WhatsApp'
                       : 'Slack Workspace'
 
+              const fullTitle = `🤖 ${platformLabel} · ${workspaceName}${activeChanDisplay ? ` · ${activeChanDisplay.fullName}` : ' · All Channels'}`
+              const displayTitle = isSplitMode
+                ? `🤖 ${platformLabel} · ${activeChanDisplay ? activeChanDisplay.fullName : workspaceName}`
+                : fullTitle
+
               return (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <h3 className="chat-head-title">
-                      🤖 {platformLabel} · {workspaceName}
-                      {activeChanDisplay ? ` · ${activeChanDisplay.fullName}` : ' · All Channels'}
+                  <div className="chat-head-title-row" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+                    <h3
+                      className="chat-head-title"
+                      style={{
+                        margin: 0,
+                        fontSize: 13.5,
+                        fontWeight: 650,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        minWidth: 0,
+                        maxWidth: isSplitMode ? '220px' : '450px'
+                      }}
+                      title={fullTitle}
+                    >
+                      {displayTitle}
                     </h3>
                     <span
                       className="chat-platform-badge"
@@ -1444,7 +1499,8 @@ export default function AgentChatPanel({
                             : platform === 'whatsapp'
                               ? '#86efac'
                               : '#c084fc',
-                        textTransform: 'uppercase'
+                        textTransform: 'uppercase',
+                        flexShrink: 0
                       }}
                     >
                       {platformBadge}
@@ -1457,16 +1513,19 @@ export default function AgentChatPanel({
                           padding: '2px 7px',
                           borderRadius: 4,
                           background: activeChannel.agentWrite ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                          color: activeChannel.agentWrite ? '#4ade80' : '#94a3b8'
+                          color: activeChannel.agentWrite ? '#4ade80' : '#94a3b8',
+                          flexShrink: 0
                         }}
                       >
                         {activeChannel.agentWrite ? 'WRITE ENABLED' : 'READ MONITORED'}
                       </span>
                     )}
                   </div>
-                  <span className="chat-head-sub">
-                    Autonomous AI agent managing your {platformName} channels, messages, and responses.
-                  </span>
+                  {!isSplitMode && (
+                    <span className="chat-head-sub">
+                      Autonomous AI agent managing your {platformName} channels, messages, and responses.
+                    </span>
+                  )}
                 </>
               )
             })() : (
@@ -1594,10 +1653,10 @@ export default function AgentChatPanel({
           )}
         </div>
         <div className="chat-head-actions">
-          {mode === 'social' && onOpenLiveEmbed && (
+          {mode === 'social' && onOpenLiveEmbed && !isSplitMode && (
             <button
               type="button"
-              className="chat-action-btn"
+              className="chat-action-btn chat-live-embed-btn"
               style={{
                 background: 'rgba(255, 255, 255, 0.06)',
                 border: '1px solid rgba(255, 255, 255, 0.12)',
@@ -1609,12 +1668,13 @@ export default function AgentChatPanel({
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5
+                gap: 4,
+                flexShrink: 0
               }}
               onClick={onOpenLiveEmbed}
               title="Open live web embed view for this account"
             >
-              <span>🌐</span>
+              <span style={{ fontSize: 13 }}>🌐</span>
               <span>Live Embed</span>
             </button>
           )}
@@ -1629,7 +1689,9 @@ export default function AgentChatPanel({
                 title={`Model: ${status.model} (${modelSourceLabel(status.modelSource)}). Key: ${status.keySource}. Open AI settings.`}
                 onClick={openModelSettings}
               >
-                <span className="chat-model-name">{status.model}</span>
+                <span className="chat-model-name" title={status.model}>
+                  {formatShortModelName(status.model)}
+                </span>
                 <span className={`chat-model-source is-${status.modelSource}`}>
                   {modelSourceLabel(status.modelSource)}
                 </span>
@@ -2138,9 +2200,6 @@ export default function AgentChatPanel({
           </button>
         )}
       </form>
-      <p className="chat-hint">
-        Enter sends, Shift+Enter adds a line. Cosmic can execute {platformName} dispatches, read channels, and trigger scrapes on command.
-      </p>
       <p className="chat-visually-hidden" role="status" aria-live="polite">
         {liveMessage}
       </p>

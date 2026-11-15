@@ -633,6 +633,34 @@ svg {
   background: transparent;
 }
 
+/* Split Mode & Compact Agent Styling */
+.cosmic-split-container .chat-panel {
+  padding: 10px 14px 10px;
+}
+.cosmic-split-container .chat-head {
+  padding-bottom: 8px;
+  gap: 6px 8px;
+}
+.cosmic-split-container .chat-head-sub {
+  display: none !important;
+}
+.cosmic-split-container .chat-model-chip {
+  max-width: 115px;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.cosmic-split-container .chat-live-embed-btn,
+.chat-panel.is-compact .chat-live-embed-btn {
+  display: none !important;
+}
+.cosmic-split-container .chat-hint {
+  display: none !important;
+}
+.cosmic-split-container .chat-composer-mode-bar {
+  padding: 3px 6px;
+}
+
 .cosmic-bookmark-control-btn {
   display: inline-flex;
   align-items: center;
