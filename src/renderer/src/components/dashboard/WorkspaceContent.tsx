@@ -217,13 +217,19 @@ export default function WorkspaceContent({
   useEffect(() => {
     if (nav.openGroup === 'dash' || !isEmbedActive || splitMode === 'agent') {
       void window.api?.profiles?.setEmbedVisible?.(false)
-      if (splitMode !== 'agent') {
+      if (nav.openGroup === 'dash') {
         void window.api?.profiles?.clearCardSlackEmbed?.()
       }
     } else {
       void window.api?.profiles?.setEmbedVisible?.(true)
     }
   }, [nav.openGroup, sel, channelPickerSourceId, controlSource, isEmbedActive, splitMode])
+
+  useEffect(() => {
+    return () => {
+      void window.api?.profiles?.clearCardSlackEmbed?.()
+    }
+  }, [project.id])
 
   const handleStartCardAppLogin = async (
     projectId?: string,

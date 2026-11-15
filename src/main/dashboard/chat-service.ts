@@ -9,7 +9,6 @@ import type {
   DashboardSendMessagePayload,
   DashboardSendMessageResult,
   DashboardSource,
-  ProjectDashboardRules,
   ProjectSource
 } from '../../shared/dashboard-contract'
 import type { AppSettings } from '../../shared/ipc-contract'
@@ -18,7 +17,11 @@ import { compareTs } from './delta-store'
 import type { MonitorStore } from './monitor-store'
 import { maskKey } from './ai-settings-store'
 import { SlackPoller } from './slack-poller'
-import { buildProjectActivity, type ActivityInputRow } from './activity-summary'
+import {
+  ACTIVITY_CACHE_TTL_MS,
+  emptyActivity,
+  fetchProjectActivity
+} from './chat-activity'
 import { resolveProjectMessageSources } from './message-sources'
 import { slackUserCache } from './slack-api-client'
 
@@ -78,7 +81,7 @@ export interface ChatRow {
   channelName: string
 }
 
-interface ChatWorkspaceContext {
+export interface ChatWorkspaceContext {
   at: number
   names: Map<string, string>
   selfUserId: string | null
@@ -89,21 +92,6 @@ const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
 const MAX_TEXT_LENGTH = 4000
 const CONTEXT_TTL_MS = 5 * 60_000
-const ACTIVITY_WINDOW_DAYS = 14
-const ACTIVITY_CHANNEL_CAP = 200
-const ACTIVITY_CACHE_TTL_MS = 500
-
-function emptyActivity(): DashboardProjectActivity {
-  return {
-    recent: [],
-    latestClientAt: null,
-    latestOursAt: null,
-    ballInCourt: null,
-    participants: [],
-    channels: [],
-    counts14d: { client: 0, ours: 0 }
-  }
-}
 
 export const MISSING_SCOPE_MESSAGE =
   "This Slack token is missing the chat:write scope, so Cosmic cannot post replies. Add chat:write to the Slack app's User Token Scopes (OAuth & Permissions), reinstall or reconnect the workspace, then try again."
@@ -503,129 +491,21 @@ export class DashboardChatService {
     const project = await this.projectFor(projectId)
     if (!project) return emptyActivity()
 
-    const rows: ActivityInputRow[] = []
-    const cutoff = now - ACTIVITY_WINDOW_DAYS * 24 * 60 * 60_000
-
     const teamWorkspaceConnection = this.teamWorkspace ? await this.teamWorkspace.getConnection() : null
-    const resolved = resolveProjectMessageSources(project, {
-      ourSlack: teamWorkspaceConnection
-        ? {
-            profileId: teamWorkspaceConnection.profileId,
-            teamId: teamWorkspaceConnection.teamId,
-            channels: teamWorkspaceConnection.channels
-          }
-        : null
-    })
-
     const appSettings = this.getAppSettings ? await this.getAppSettings() : null
 
-    for (const workspace of resolved) {
-      let platform: 'slack' | 'teams' | 'whatsapp' = 'slack'
-      if (workspace.projectSourceId) {
-        const matchingSource = (project.sources ?? []).find((s) => s.id === workspace.projectSourceId)
-        if (
-          matchingSource?.platform === 'whatsapp' ||
-          matchingSource?.platform === 'teams' ||
-          matchingSource?.platform === 'slack'
-        ) {
-          platform = matchingSource.platform
-        }
-      } else if (workspace.origin === 'our-slack') {
-        platform = 'slack'
-      } else if (workspace.teamId?.startsWith('wa_') || workspace.profileId?.includes('whatsapp')) {
-        platform = 'whatsapp'
-      } else if (workspace.teamId?.startsWith('teams_') || workspace.profileId?.includes('teams')) {
-        platform = 'teams'
-      }
+    const value = await fetchProjectActivity({
+      now,
+      project,
+      deltaStore: this.deltaStore,
+      teamWorkspaceConnection,
+      appSettings,
+      getToken: (p) => this.tokenFor(p),
+      getWorkspaceContext: (p, t, id) => this.workspaceContext(p, t, id)
+    })
 
-      // Check whether this platform is allowed on the dashboard by project override or global setting
-      if (!this.isPlatformAllowedOnDashboard(platform, project.dashboardRules, appSettings)) {
-        continue
-      }
-
-      let context: ChatWorkspaceContext | null = null
-      const token =
-        workspace.origin === 'our-slack'
-          ? teamWorkspaceConnection?.token
-          : await this.tokenFor(project)
-      if (token && platform === 'slack') {
-        try {
-          context = await this.workspaceContext(project, token, {
-            profileId: workspace.profileId,
-            teamId: workspace.teamId
-          })
-        } catch {
-          // names fall back to Slack ids
-        }
-      }
-
-      const selfUserId =
-        workspace.source === 'client'
-          ? (project.selfUserId ?? context?.selfUserId ?? null)
-          : (context?.selfUserId ?? null)
-
-      for (const channel of workspace.channels) {
-        const delta = await this.deltaStore.load(
-          workspace.profileId,
-          workspace.teamId,
-          channel.channelId
-        )
-        const messages = (delta?.messages ?? [])
-          .filter((msg) => {
-            const ms = Number(msg.ts) * 1000
-            return Number.isFinite(ms) && ms >= cutoff
-          })
-          .slice(-ACTIVITY_CHANNEL_CAP)
-
-        for (const msg of messages) {
-          const rawUser = msg.user ?? ''
-          const isSlackId = /^U[A-Z0-9_]+$/.test(rawUser)
-          const resolvedName =
-            context?.names.get(rawUser) ||
-            slackUserCache.get(rawUser) ||
-            (!isSlackId && rawUser ? rawUser : undefined)
-          const isMine = Boolean(
-            selfUserId && (rawUser === selfUserId || rawUser === 'You' || rawUser === 'me')
-          )
-          const fallbackName = project.name?.includes('Ashutosh')
-            ? 'Ashutosh'
-            : rawUser || (platform === 'whatsapp' ? 'WhatsApp Contact' : 'Unknown')
-          rows.push({
-            source: workspace.source,
-            platform,
-            channelId: channel.channelId,
-            channelName: channel.channelName,
-            ts: msg.ts,
-            userId: rawUser,
-            userName: resolvedName || (isMine ? 'You' : fallbackName),
-            isMine,
-            text: msg.text ?? '',
-            permalink: msg.permalink,
-            subtype: msg.subtype
-          })
-        }
-      }
-    }
-
-    const value = buildProjectActivity({ rows, now })
     this.activityCache.set(projectId, { at: now, value })
     return value
-  }
-
-  private isPlatformAllowedOnDashboard(
-    platform: 'slack' | 'teams' | 'whatsapp',
-    rules?: ProjectDashboardRules,
-    settings?: AppSettings | null
-  ): boolean {
-    const cardSetting = rules?.platforms?.[platform] ?? 'inherit'
-    if (cardSetting === 'on') return true
-    if (cardSetting === 'off') return false
-    if (settings) {
-      if (platform === 'slack') return settings.showDashboardSlack ?? true
-      if (platform === 'teams') return settings.showDashboardTeams ?? true
-      if (platform === 'whatsapp') return settings.showDashboardWhatsApp ?? true
-    }
-    return true
   }
 
   /**
@@ -827,7 +707,13 @@ export class DashboardChatService {
       }
     }
 
-    const source = payload.source ?? 'client'
+    // Locate channel's owning source across all project sources
+    const owningSource = (project.sources ?? []).find(
+      (s) => s.enabled !== false && (s.channels ?? []).some((c) => c.id === payload.channelId)
+    )
+    const source: DashboardSource =
+      payload.source ?? (owningSource?.role === 'ours' ? 'ours' : 'client')
+
     const workspace = await this.workspaceFor(project, source)
     if (!workspace) {
       return {
@@ -836,7 +722,15 @@ export class DashboardChatService {
         error: 'Our team workspace is not connected. Connect it in Global settings.'
       }
     }
-    const monitor = workspace.monitors.find((m) => m.channelId === payload.channelId)
+
+    let monitor = workspace.monitors.find((m) => m.channelId === payload.channelId)
+    if (!monitor && owningSource) {
+      const ch = owningSource.channels?.find((c) => c.id === payload.channelId)
+      if (ch) {
+        monitor = { channelId: ch.id, channelName: ch.name || ch.id }
+      }
+    }
+
     if (!monitor) {
       return {
         ok: false,
@@ -859,9 +753,11 @@ export class DashboardChatService {
     }
 
     const token = workspace.token
-    const browserSource = (project.sources ?? []).find(
-      (s) => s.kind === 'browser' && s.enabled !== false && s.workspaceId === workspace.teamId
-    )
+    const browserSource =
+      owningSource ??
+      (project.sources ?? []).find(
+        (s) => s.kind === 'browser' && s.enabled !== false && s.workspaceId === workspace.teamId
+      )
 
     // Helper for Direct API + browser DOM posting fallback
     const tryPostViaDirectApiOrBrowser = async (): Promise<DashboardSendMessageResult> => {

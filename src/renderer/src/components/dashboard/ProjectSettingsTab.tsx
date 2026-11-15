@@ -164,12 +164,8 @@ export default function ProjectSettingsTab({
   }, [project.id])
 
   useEffect(() => {
-    if (pickerSourceId || controlSourceId) {
-      void window.api?.profiles?.setEmbedVisible?.(false)
-    } else {
-      void window.api?.profiles?.setEmbedVisible?.(true)
-    }
-  }, [pickerSourceId, controlSourceId])
+    void window.api?.profiles?.setEmbedVisible?.(false)
+  }, [])
 
   const closeChannelPicker = (): void => {
     setPickerSourceId(null)

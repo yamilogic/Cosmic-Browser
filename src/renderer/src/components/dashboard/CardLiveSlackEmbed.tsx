@@ -74,6 +74,14 @@ export default function CardLiveSlackEmbed({
   }, [])
 
   useEffect(() => {
+    return () => {
+      const currentKey = projectId ? `card:${projectId}:${appId}` : `${profileId}:${appId}`
+      void window.api.profiles.clearCardSlackEmbed(currentKey)
+      void window.api.profiles.setEmbedVisible(false)
+    }
+  }, [projectId, profileId, appId])
+
+  useEffect(() => {
     const currentKey = projectId ? `card:${projectId}:${appId}` : `${profileId}:${appId}`
     if (hidden) {
       void window.api.profiles.clearCardSlackEmbed(currentKey)
@@ -207,7 +215,6 @@ export default function CardLiveSlackEmbed({
       document.removeEventListener('transitionend', onTransitionEnd)
       document.removeEventListener('animationstart', onResizeOrLayout)
       document.removeEventListener('animationend', onTransitionEnd)
-      void window.api.profiles.clearCardSlackEmbed(currentKey)
       void window.api.profiles.setEmbedVisible(false)
     }
   }, [projectId, profileId, teamId, appId, hidden])
