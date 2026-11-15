@@ -1970,6 +1970,16 @@ function App(): React.JSX.Element {
                   project={activeCardProject}
                   onClose={() => setSidebarPanelMode('projects')}
                   onToggleSidebar={() => setSidebarCollapsed(true)}
+                  onOpenControl={(sourceId) => {
+                    if (!activeCardProject) return
+                    const src =
+                      activeCardProject.sources?.find(
+                        (s) => s.id === sourceId || s.platform === 'slack'
+                      ) ??
+                      activeCardProject.sources?.[0] ??
+                      null
+                    setControlModalSource(src)
+                  }}
                   onOpenFull={() => {
                     if (activeCardProject) {
                       setTopbarMode('card')

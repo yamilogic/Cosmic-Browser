@@ -7,13 +7,15 @@ interface XomniSidebarPanelProps {
   onClose: () => void
   onToggleSidebar?: () => void
   onOpenFull?: () => void
+  onOpenControl?: (sourceId?: string) => void
 }
 
 export const XomniSidebarPanel: React.FC<XomniSidebarPanelProps> = ({
   project,
   onClose,
   onToggleSidebar,
-  onOpenFull
+  onOpenFull,
+  onOpenControl
 }) => {
   return (
     <aside
@@ -32,6 +34,7 @@ export const XomniSidebarPanel: React.FC<XomniSidebarPanelProps> = ({
             onBack={onClose}
             onToggleSidebar={onToggleSidebar}
             onOpenFull={onOpenFull}
+            onOpenControl={onOpenControl}
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full p-6 text-center text-gray-400">
