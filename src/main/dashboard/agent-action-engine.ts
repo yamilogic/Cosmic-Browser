@@ -153,13 +153,16 @@ export function resolveProjectChannel(
     if (score > bestScore) {
       bestScore = score
       const src = (project.sources ?? []).find((s) => s.workspaceId === project.teamId) || project.sources?.[0]
+      const srcChannel = src?.channels?.find(
+        (c) => c.id === m.channelId || cleanChannel(c.name) === cleanChannel(m.channelName)
+      )
       bestMatch = {
         channel: {
           id: m.channelId,
           name: m.channelName,
           enabled: true,
-          agentRead: true,
-          agentWrite: false
+          agentRead: srcChannel?.agentRead ?? true,
+          agentWrite: srcChannel?.agentWrite ?? true
         },
         source: src
       }
@@ -681,6 +684,7 @@ export async function executeAgentAction(
 
       const delivered: Array<{ id: string; name: string; ts?: string }> = []
       const locked: Array<{ id: string; name: string }> = []
+      const failed: Array<{ id: string; name: string; error: string }> = []
       const notFound: string[] = []
 
       for (const targetQuery of targets) {
@@ -709,18 +713,26 @@ export async function executeAgentAction(
           if (sendRes.ok) {
             delivered.push({ id: channel.id, name: channel.name, ts: sendRes.message?.ts })
           } else {
-            locked.push({ id: channel.id, name: channel.name })
+            failed.push({
+              id: channel.id,
+              name: channel.name,
+              error: sendRes.error || 'Message dispatch rejected by platform'
+            })
           }
         } catch (err) {
           log.error(`send_slack dispatch failed for ${channel.name}:`, err)
-          locked.push({ id: channel.id, name: channel.name })
+          failed.push({
+            id: channel.id,
+            name: channel.name,
+            error: err instanceof Error ? err.message : 'Network error occurred during dispatch'
+          })
         }
       }
 
       const nowFormatted = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
       // Case 1: All targets were locked (zero delivered)
-      if (delivered.length === 0 && locked.length > 0) {
+      if (delivered.length === 0 && locked.length > 0 && failed.length === 0) {
         const lockedNames = locked.map((c) => `#${c.name}`).join(', ')
         return wrapCardReply({
           handled: true,
@@ -737,6 +749,22 @@ export async function executeAgentAction(
             '',
             'To protect your workspace, the agent will never post messages without explicit authorization.',
             `Click below to open **Workspace Control** and enable **Agent Write** for these contacts.`
+          ].join('\n')
+        })
+      }
+
+      // Case 1B: Targets failed with API/network error (zero delivered)
+      if (delivered.length === 0 && failed.length > 0) {
+        const failedSummary = failed.map((f) => `**#${f.name}**: ${f.error}`).join('\n')
+        return wrapCardReply({
+          handled: true,
+          action,
+          ok: false,
+          replyMarkdown: [
+            `⚠️ **Message Dispatch Failed**:`,
+            failedSummary,
+            '',
+            'Please verify your platform token status, connection, or workspace session.'
           ].join('\n')
         })
       }
@@ -759,6 +787,13 @@ export async function executeAgentAction(
         '',
         `*Delivered via Direct API in ~150ms at ${nowFormatted}*`
       ]
+
+      if (failed.length > 0) {
+        replyLines.push(
+          '',
+          `⚠️ **Failed for ${failed.map((f) => `#${f.name}`).join(', ')}**: ${failed[0].error}`
+        )
+      }
 
       if (locked.length > 0) {
         replyLines.push(
