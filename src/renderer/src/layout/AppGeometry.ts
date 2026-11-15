@@ -11,9 +11,15 @@ export function viewportBounds(): ViewportBounds {
       height: Math.round(rect.height)
     }
   }
-  const rail = document.querySelector('.sidebar-rail')
+  const sidebarShell = document.querySelector('.sidebar-shell') as HTMLElement | null
+  const sidebarRail = document.querySelector('.sidebar-rail') as HTMLElement | null
+  const railW =
+    sidebarShell && sidebarShell.offsetWidth > 0
+      ? sidebarShell.offsetWidth
+      : sidebarRail && sidebarRail.offsetWidth > 0
+        ? sidebarRail.offsetWidth
+        : 48
   const topbar = document.querySelector('.cosmic-topbar') || document.querySelector('.app-topbar')
-  const railW = rail?.getBoundingClientRect().width ?? 300
   const topH = topbar?.getBoundingClientRect().height ?? 76
   const rightSidebar = document.querySelector('.right-tab-action-sidebar')
   const rightW = rightSidebar?.getBoundingClientRect().width ?? 0
