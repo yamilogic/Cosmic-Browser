@@ -457,13 +457,39 @@ describe('3-Mode Resizable Split View & Chat with Socials', () => {
 
     // Mode 1: Dedicated Social Agent (100% AgentChatPanel) with embedNode hidden in background
     expect(container.querySelector('.ws-content.is-bare')).not.toBeNull()
+    expect(container.querySelector('.ws-content-inner')).toBeNull()
     expect(container.querySelector('.ws-content-title')).toBeNull()
     expect(container.querySelector('.ws-content-eyebrow')).toBeNull()
+    expect(container.querySelector('.ws-content-desc')).toBeNull()
     expect(container.querySelector('.cosmic-split-divider')).toBeNull()
     expect(container.querySelector('.cosmic-split-container.is-agent-only')).not.toBeNull()
     expect(screen.getByText('SLACK AGENT')).toBeDefined()
     expect(screen.getByText(/🤖 Slack Agent · Slack Workspace/i)).toBeDefined()
     expect(screen.getByText(/Autonomous AI agent managing your Slack channels, messages, and responses/i)).toBeDefined()
+
+    // Master Project Chat (m:project) also renders full screen in bare mode with no redundant headers
+    rerender(
+      <WorkspaceContent
+        view={view}
+        summary={summary}
+        project={mockProject}
+        snapshot={mockSnapshot as any}
+        nav={{ ...DEFAULT_NAV, openGroup: 'xomni', selection: 'm:project' }}
+        channels={{
+          team: { entries: [], loading: false, error: null } as any,
+          client: { entries: [], loading: false, error: null } as any,
+          teamConnected: true
+        }}
+        syncing={false}
+        onSync={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+    expect(container.querySelector('.ws-content.is-bare')).not.toBeNull()
+    expect(container.querySelector('.ws-content-inner')).toBeNull()
+    expect(container.querySelector('.ws-content-title')).toBeNull()
+    expect(container.querySelector('.ws-content-desc')).toBeNull()
 
     // Mode 2: Split View (Embed on left + Agent on right)
     useDashboardStore.setState({ splitMode: 'split', splitRatio: 50 })

@@ -725,7 +725,10 @@ export default function WorkspaceContent({
   if (nav.openGroup === 'xomni') {
     if (xomniModeOf(nav) === 'schedules') {
       body = <SchedulesPage />
-    } else if (nav.selection && isSocialChatId(nav.selection)) {
+      bare = false
+    } else {
+      bare = true
+      if (nav.selection && isSocialChatId(nav.selection)) {
       const sourceId = socialSourceIdOf(nav.selection)
       let targetSource = (project.sources ?? []).find((s) => s.id === sourceId) ?? null
       if (!targetSource && sourceId.startsWith('src-synth-')) {
@@ -868,7 +871,8 @@ export default function WorkspaceContent({
       )
       bare = true
     }
-  } else if (nav.openGroup === 'slack') {
+  }
+} else if (nav.openGroup === 'slack') {
     if (sel && isGlobalWorkspaceId(sel)) {
       // Global workspace selected: mount real live Slack WebContentsView inside this card
       const [, pId, tId] = sel.split(':')
