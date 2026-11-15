@@ -25,6 +25,10 @@ const PHILOSOPHY_QUOTES: QuoteItem[] = [
   {
     id: 'quote-3',
     text: "Instead of calling people bad or wrong or evil, what if you saw them for what they really are — limited? A person can only act from the level of consciousness they stand on. They cannot reach higher than their awareness allows. When you begin to see this, judgment fails. Their cruelty no longer feels personal. Their words no longer pierce the same way. You realise they are only reflecting the walls of their own mind. And here is the truth: the more your consciousness expands, the less fault you find in others. Forgiveness does not mean they were right — it means you refuse to chain yourself to their limits. That's real freedom. Not to excuse, not to forget — to see through. Nothing weakens you more than hate, and nothing elevates you more than understanding."
+  },
+  {
+    id: 'quote-4',
+    text: "People endlessly speculate about morality, but desire is often the hand guiding their decisions. Give them enough wealth, power, recognition, or affection, and watch how quickly their principles become flexible. The human heart can create a thousand excuses for what it has already decided to want."
   }
 ]
 
