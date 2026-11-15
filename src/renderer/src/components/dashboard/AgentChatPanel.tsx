@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  AutoReplyPersona,
-  AutoReplyPolicy,
   DashboardProjectChatErrorCode,
   DashboardProjectChatPayload,
   DashboardProjectChatSourceRef,
@@ -9,12 +7,34 @@ import type {
   ProjectSource,
   ProjectSourceChannel
 } from '../../../../shared/dashboard-contract'
-import ChatMarkdown from './ChatMarkdown'
 import SocialChannelSidebar from './SocialChannelSidebar'
-import ComposerAutocompletePopover, { AutocompleteItem } from './ComposerAutocompletePopover'
-import { SidebarPanelIcon } from '../SidebarPanelIcon'
+import type { AutocompleteItem } from './ComposerAutocompletePopover'
 import type { XomniModeKey } from './workspace-nav'
 import { emitXomniSync, subscribeXomniSync } from './xomni-sync'
+import {
+  copyText,
+  dropOptimisticUser,
+  formatChannelDisplayName,
+  formatShortModelName,
+  isSlashCommandOrExplicitDispatch,
+  retryableCode
+} from './chat/chat-helpers'
+import { DisplayChatMessage } from './chat/chat-message-item'
+import { ChatHead } from './chat/chat-head'
+import { ChatLogView } from './chat/chat-log-view'
+import { ChatComposerBar } from './chat/chat-composer-bar'
+import { fetchUnifiedChatHistory } from './chat/chat-history-loader'
+import { useAutoReplyPolicy } from './chat/use-auto-reply-policy'
+import { useA2AAgentBus } from './chat/use-a2a-agent-bus'
+import {
+  A2ATaskEvent,
+  emitA2ATask,
+  isAgentOnline,
+  subscribeA2AResult
+} from '../../lib/a2a-bus'
+
+export { formatChannelDisplayName, formatShortModelName }
+export type { DisplayChatMessage }
 
 interface AgentChatPanelProps {
   projectName: string
@@ -42,459 +62,6 @@ interface ChatFailure {
   retryable: boolean
   mode: RetryMode
   question: string
-}
-
-function parseActionCard(content: string): {
-  cleanContent: string
-  card: { type: string; ok: boolean; data?: any } | null
-  rawAction?: { action: string; [key: string]: any } | null
-} {
-  let card: { type: string; ok: boolean; data?: any } | null = null
-  let rawAction: { action: string; [key: string]: any } | null = null
-
-  // 1. Match <!-- ACTION_CARD: ... --> or <!-- ACTIONCARD: ... -->
-  const cardMatch = content.match(/<!--\s*ACTION_?CARD:\s*([\s\S]*?)\s*-->/i)
-  if (cardMatch) {
-    try {
-      card = JSON.parse(cardMatch[1])
-    } catch {
-      card = null
-    }
-  }
-
-  // Strip all ACTION_CARD comments
-  let cleanContent = content.replace(/<!--\s*ACTION_?CARD:\s*[\s\S]*?\s*-->/gi, '').trim()
-
-  // 2. Detect raw action JSON: {"action": "send_slack", ...} or ```action ... ``` or ```json {"action": ...}
-  const actionJsonMatch =
-    cleanContent.match(/```(?:action|json)?\s*(\{\s*"action"[\s\S]*?\})\s*```/i) ||
-    cleanContent.match(/(\{\s*"action"\s*:\s*"[^"]+"[\s\S]*?\})/)
-
-  if (actionJsonMatch) {
-    try {
-      rawAction = JSON.parse(actionJsonMatch[1])
-      // Remove raw JSON from clean content so it does not clutter the bubble
-      cleanContent = cleanContent.replace(actionJsonMatch[0], '').trim()
-    } catch {
-      rawAction = null
-    }
-  }
-
-  return { cleanContent, card, rawAction }
-}
-
-export function formatChannelDisplayName(
-  channelOrName: string | { name: string; isDm?: boolean; kind?: string }
-): { symbol: string; cleanName: string; fullName: string; isDm: boolean } {
-  const rawName = typeof channelOrName === 'string' ? channelOrName : channelOrName.name
-  const isDm =
-    typeof channelOrName === 'string'
-      ? rawName.startsWith('@') || rawName.toLowerCase().includes('you')
-      : Boolean(
-          channelOrName.isDm ||
-            channelOrName.kind === 'dm' ||
-            rawName.startsWith('@') ||
-            rawName.toLowerCase().includes('you')
-        )
-  let cleanName = rawName
-    .replace(/^[#@]+/, '')
-    .replace(/\s*\(?you\)?$/i, '')
-    .trim()
-  if (!cleanName) cleanName = 'channel'
-  const symbol = isDm ? '@' : '#'
-  return {
-    symbol,
-    cleanName,
-    fullName: `${symbol}${cleanName}`,
-    isDm
-  }
-}
-
-function ActionCard({
-  card,
-  onOpenControl
-}: {
-  card: { type: string; ok: boolean; data?: any }
-  onOpenControl?: () => void
-}): React.ReactElement | null {
-  if (card.type === 'permission_denied') {
-    const lockedNames = card.data?.lockedChannels
-      ? card.data.lockedChannels.map((c: any) => `#${c.name}`).join(', ')
-      : `#${card.data?.channelName}`
-
-    return (
-      <div
-        style={{
-          marginTop: 10,
-          padding: '12px 14px',
-          background: 'rgba(245, 158, 11, 0.1)',
-          border: '1px solid rgba(245, 158, 11, 0.35)',
-          borderRadius: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#fcd34d', fontWeight: 600, fontSize: 13 }}>
-          <span>⚠️</span>
-          <span>Agent Write Permission Required</span>
-        </div>
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-          Channel/contact <strong style={{ color: 'var(--text)' }}>{lockedNames}</strong> is not authorized for autonomous posting.
-        </p>
-        {onOpenControl ? (
-          <button
-            type="button"
-            onClick={onOpenControl}
-            style={{
-              alignSelf: 'flex-start',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'rgba(245, 158, 11, 0.2)',
-              border: '1px solid rgba(245, 158, 11, 0.5)',
-              color: '#fbbf24',
-              borderRadius: 6,
-              padding: '6px 12px',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
-          >
-            <span>⚙️</span>
-            <span>Grant Write Permission in Workspace Control</span>
-          </button>
-        ) : null}
-      </div>
-    )
-  }
-
-  if (card.type === 'slack_dispatch') {
-    const deliveredList: Array<{ id: string; name: string; ts?: string }> =
-      card.data?.delivered && Array.isArray(card.data.delivered) && card.data.delivered.length > 0
-        ? card.data.delivered
-        : card.data?.channelName
-          ? [{ id: card.data.channelId, name: card.data.channelName, ts: card.data.ts }]
-          : []
-    const lockedList: Array<{ id: string; name: string }> =
-      card.data?.locked && Array.isArray(card.data.locked) ? card.data.locked : []
-
-    return (
-      <div
-        style={{
-          marginTop: 10,
-          padding: '10px 14px',
-          background: 'rgba(34, 197, 94, 0.08)',
-          border: '1px solid rgba(34, 197, 94, 0.25)',
-          borderRadius: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#4ade80', fontWeight: 600, fontSize: 12 }}>
-            <span>⚡</span>
-            <span>{card.data?.platform === 'whatsapp' ? 'WhatsApp' : card.data?.platform === 'teams' ? 'Teams' : 'Slack'} Message Dispatched</span>
-            <span
-              style={{
-                fontSize: 10,
-                background: 'rgba(34, 197, 94, 0.2)',
-                color: '#86efac',
-                padding: '1px 6px',
-                borderRadius: 4,
-                fontWeight: 600
-              }}
-            >
-              {card.data?.platform === 'whatsapp' || card.data?.platform === 'teams' ? 'DIRECT WEB' : 'Direct API (~150ms)'}
-            </span>
-          </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{card.data?.time}</span>
-        </div>
-
-        {deliveredList.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {deliveredList.map((item) => (
-              <span
-                key={item.id}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 11,
-                  background: 'rgba(59, 130, 246, 0.2)',
-                  color: '#93c5fd',
-                  padding: '2px 8px',
-                  borderRadius: 4,
-                  fontWeight: 600
-                }}
-              >
-                <span>#{item.name}</span>
-                {item.ts && <span style={{ opacity: 0.6, fontSize: 9 }}>ts:{item.ts.slice(-6)}</span>}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div style={{ fontSize: 12, color: 'var(--text)', background: 'rgba(0,0,0,0.2)', padding: '6px 10px', borderRadius: 4 }}>
-          <span>"{card.data?.text}"</span>
-        </div>
-
-        {lockedList.length > 0 && onOpenControl && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-              padding: '6px 10px',
-              borderRadius: 4,
-              background: 'rgba(245, 158, 11, 0.1)',
-              border: '1px solid rgba(245, 158, 11, 0.25)',
-              fontSize: 11
-            }}
-          >
-            <span style={{ color: '#fbbf24' }}>
-              ⚠️ Write locked for {lockedList.map((c) => `#${c.name}`).join(', ')}
-            </span>
-            <button
-              type="button"
-              onClick={onOpenControl}
-              style={{
-                background: 'rgba(245, 158, 11, 0.2)',
-                border: '1px solid rgba(245, 158, 11, 0.4)',
-                color: '#fcd34d',
-                borderRadius: 4,
-                padding: '2px 8px',
-                fontSize: 10,
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              ⚙️ Unlock in Control
-            </button>
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  if (card.type === 'scrape_trigger') {
-    return (
-      <div
-        style={{
-          marginTop: 10,
-          padding: '10px 14px',
-          background: 'rgba(139, 92, 246, 0.08)',
-          border: '1px solid rgba(139, 92, 246, 0.25)',
-          borderRadius: 8,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          fontSize: 12
-        }}
-      >
-        <span style={{ fontSize: 16 }}>🕷️</span>
-        <div>
-          <strong style={{ color: '#c4b5fd' }}>Scrape &amp; Delta Sync Complete: </strong>
-          <span style={{ color: 'var(--text)' }}>
-            Captured {card.data?.newMessagesCount ?? 0} new message(s) across monitored channels.
-          </span>
-        </div>
-      </div>
-    )
-  }
-
-  if (card.type === 'schedule_set') {
-    const mins = card.data?.intervalMinutes ?? 15
-    const label = mins < 1 ? `${Math.round(mins * 60)}s` : `${mins}m`
-    return (
-      <div
-        style={{
-          marginTop: 10,
-          padding: '10px 14px',
-          background: 'rgba(6, 182, 212, 0.08)',
-          border: '1px solid rgba(6, 182, 212, 0.25)',
-          borderRadius: 8,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          fontSize: 12
-        }}
-      >
-        <span style={{ fontSize: 16 }}>⏱️</span>
-        <div>
-          <strong style={{ color: '#67e8f9' }}>Automated Scrape Schedule: </strong>
-          <span style={{ color: 'var(--text)' }}>
-            {card.data?.enabled ? `Active · Polling every ${label}` : 'Paused'}
-          </span>
-        </div>
-      </div>
-    )
-  }
-
-  if (card.type === 'help_cheatsheet') {
-    return (
-      <div
-        style={{
-          marginTop: 10,
-          padding: '12px 16px',
-          background: 'rgba(99, 102, 241, 0.08)',
-          border: '1px solid rgba(99, 102, 241, 0.3)',
-          borderRadius: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#818cf8', fontWeight: 700, fontSize: 13 }}>
-          <span>💡</span>
-          <span>Cosmic Command & Mentions Guide</span>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: 4, color: '#cbd5e1' }}>
-            Type <strong style={{ color: '#a855f7' }}>@</strong> for Accounts
-          </span>
-          <span style={{ fontSize: 11, background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: 4, color: '#cbd5e1' }}>
-            Type <strong style={{ color: '#3b82f6' }}>#</strong> for Channels/Contacts
-          </span>
-          <span style={{ fontSize: 11, background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: 4, color: '#22c55e' }}>
-            Type <strong style={{ color: '#22c55e' }}>/</strong> for Slash Commands
-          </span>
-        </div>
-      </div>
-    )
-  }
-
-  return null
-}
-
-const SUGGESTIONS = [
-  'What changed this week?',
-  'What is the client waiting on?',
-  'Any blockers or risks?',
-  'Summarise the latest decisions.'
-]
-
-const MAX_COMPOSER_HEIGHT = 120
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
-function timeLabel(iso: string): string {
-  const date = new Date(iso)
-  if (!Number.isFinite(date.getTime())) return ''
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-}
-
-function sourceLabel(source: DashboardProjectChatSourceRef['source'], platform?: string): string {
-  const p = platform === 'whatsapp' ? 'WhatsApp' : platform === 'teams' ? 'Teams' : 'Slack'
-  return source === 'ours' ? `Our ${p}` : `Client ${p}`
-}
-
-function modelSourceLabel(source: DashboardProjectChatStatus['modelSource']): string {
-  if (source === 'project') return 'Custom'
-  if (source === 'global') return 'Global'
-  return 'Default'
-}
-
-function retryableCode(code: DashboardProjectChatErrorCode): boolean {
-  return (
-    code === 'RATE_LIMITED' || code === 'NETWORK' || code === 'INTERNAL' || code === 'CANCELLED'
-  )
-}
-
-export interface DisplayChatMessage {
-  id: string
-  role: 'user' | 'assistant' | 'client'
-  authorName: string
-  atIso: string
-  content: string
-  isAutoReply?: boolean
-  isMine?: boolean
-  pending?: boolean
-  failed?: boolean
-  sources?: DashboardProjectChatSourceRef[]
-  stopped?: boolean
-}
-
-function dropOptimisticUser(
-  messages: DisplayChatMessage[],
-  text: string
-): DisplayChatMessage[] {
-  const last = messages.at(-1)
-  return last && last.role === 'user' && last.content === text ? messages.slice(0, -1) : messages
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    try {
-      const area = document.createElement('textarea')
-      area.value = text
-      area.setAttribute('readonly', '')
-      area.style.position = 'fixed'
-      area.style.opacity = '0'
-      document.body.appendChild(area)
-      area.select()
-      const copied = document.execCommand('copy')
-      document.body.removeChild(area)
-      return copied
-    } catch {
-      return false
-    }
-  }
-}
-
-function isSlashCommandOrExplicitDispatch(text: string): boolean {
-  const t = text.trim()
-  return (
-    /^\/(?:send|ai-ans|ai-answer|help|help-slack|help-whatsapp|help-teams|scrape|status|clear)\b/i.test(t) ||
-    /(?:^|\s)@\S+.*?:/.test(t) ||
-    /(?:^|\s)#\S+.*?:/.test(t)
-  )
-}
-
-export function formatShortModelName(model: string): string {
-  if (!model) return 'AI'
-  const trimmed = model.trim()
-  const lower = trimmed.toLowerCase()
-
-  // High-profile model families
-  if (lower.includes('nemotron')) {
-    const vMatch = lower.match(/nemotron-?([0-9.]+)?/)
-    return vMatch && vMatch[1] ? `Nemotron ${vMatch[1]}` : 'Nemotron'
-  }
-  if (lower.includes('claude')) {
-    const vMatch = lower.match(/claude-?([0-9]+(?:[-.][0-9]+)*)?(?:-([a-z]+))?/)
-    const ver = vMatch?.[1] ? vMatch[1].replace(/-/g, '.') : ''
-    const sub = vMatch?.[2] ? ` ${vMatch[2].charAt(0).toUpperCase() + vMatch[2].slice(1)}` : ''
-    return `Claude ${ver}${sub}`.trim()
-  }
-  if (lower.includes('gpt-4o-mini')) return 'GPT-4o Mini'
-  if (lower.includes('gpt-4o')) return 'GPT-4o'
-  if (lower.includes('gpt-4')) return 'GPT-4'
-  if (lower.includes('gemini-1.5-pro')) return 'Gemini 1.5 Pro'
-  if (lower.includes('gemini-1.5-flash')) return 'Gemini Flash'
-  if (lower.includes('gemini-2.0')) return 'Gemini 2.0'
-  if (lower.includes('llama-3')) return 'Llama 3'
-
-  // Generic fallback: strip provider prefixes (nvidia/, openai/, etc.) and long trailing hashes
-  const base = trimmed.split('/').pop() || trimmed
-  const cleaned = base
-    .replace(/-(?:super-vl|instruct|chat|latest|preview).*$/i, '')
-    .replace(/-(?:\d{8}|\d+b.*)$/i, '')
-  if (cleaned.length > 14) {
-    return cleaned.slice(0, 13) + '…'
-  }
-  return cleaned || base
 }
 
 export default function AgentChatPanel({
@@ -573,8 +140,19 @@ export default function AgentChatPanel({
     return 'Slack'
   }, [currentSource, socialSource])
 
-  const [masterPolicy, setMasterPolicy] = useState<AutoReplyPolicy>('mention_dm')
-  const [masterPersona, setMasterPersona] = useState<AutoReplyPersona>('professional')
+  const {
+    masterPolicy,
+    masterPersona,
+    handleUpdatePolicy,
+    handleUpdatePersona
+  } = useAutoReplyPolicy({
+    mode,
+    projectId,
+    sources,
+    socialSource,
+    activeChannel,
+    setNotice
+  })
 
   const handleDraftChange = useCallback((text: string) => {
     setDraft(text)
@@ -584,7 +162,6 @@ export default function AgentChatPanel({
     const cursor = textarea.selectionStart ?? text.length
     const textBeforeCursor = text.slice(0, cursor)
 
-    // Trigger is @, #, or / preceded by space or start of line
     const match = textBeforeCursor.match(/(?:^|\s)([@#/])([a-zA-Z0-9_-]*)$/)
     if (match) {
       setAutocompleteTrigger(match[1] as '@' | '#' | '/')
@@ -652,107 +229,6 @@ export default function AgentChatPanel({
     return activeChannel ? [{ ...activeChannel, platform: socialSource?.platform || 'slack' }] : []
   }, [mode, socialSource, sources, activeChannel])
 
-  const handleUpdatePolicy = useCallback(
-    async (policy: AutoReplyPolicy) => {
-      if (mode === 'project') {
-        setMasterPolicy(policy)
-        const srcList = sources || (socialSource ? [socialSource] : [])
-        try {
-          for (const src of srcList) {
-            await window.api.dashboard.updateSource({
-              projectId,
-              sourceId: src.id,
-              patch: {
-                channels: (src.channels || []).map((c) => ({
-                  ...c,
-                  autoReplyPolicy: policy,
-                  autoReply: policy !== 'disabled'
-                }))
-              }
-            })
-          }
-          setNotice(`Auto-reply policy set to "${policy}"`)
-          setTimeout(() => setNotice(null), 3000)
-        } catch (err) {
-          setNotice(err instanceof Error ? err.message : 'Failed to update policy')
-        }
-        return
-      }
-
-      if (!socialSource) return
-      try {
-        await window.api.dashboard.updateSource({
-          projectId,
-          sourceId: socialSource.id,
-          patch: {
-            channels: socialSource.channels.map((c) =>
-              !activeChannel || c.id === activeChannel.id
-                ? {
-                    ...c,
-                    autoReplyPolicy: policy,
-                    autoReply: policy !== 'disabled'
-                  }
-                : c
-            )
-          }
-        })
-        setNotice(`Auto-reply policy set to "${policy}"`)
-        setTimeout(() => setNotice(null), 3000)
-      } catch (err) {
-        setNotice(err instanceof Error ? err.message : 'Failed to update policy')
-      }
-    },
-    [mode, sources, socialSource, activeChannel, projectId]
-  )
-
-  const handleUpdatePersona = useCallback(
-    async (persona: AutoReplyPersona) => {
-      if (mode === 'project') {
-        setMasterPersona(persona)
-        const srcList = sources || (socialSource ? [socialSource] : [])
-        try {
-          for (const src of srcList) {
-            await window.api.dashboard.updateSource({
-              projectId,
-              sourceId: src.id,
-              patch: {
-                channels: (src.channels || []).map((c) => ({
-                  ...c,
-                  autoReplyPersona: persona
-                }))
-              }
-            })
-          }
-          setNotice(`AI persona set to "${persona}"`)
-          setTimeout(() => setNotice(null), 3000)
-        } catch (err) {
-          setNotice(err instanceof Error ? err.message : 'Failed to update persona')
-        }
-        return
-      }
-
-      if (!socialSource) return
-      try {
-        await window.api.dashboard.updateSource({
-          projectId,
-          sourceId: socialSource.id,
-          patch: {
-            channels: socialSource.channels.map((c) =>
-              !activeChannel || c.id === activeChannel.id
-                ? { ...c, autoReplyPersona: persona }
-                : c
-            )
-          }
-        })
-        setNotice(`AI persona set to "${persona}"`)
-        setTimeout(() => setNotice(null), 3000)
-      } catch (err) {
-        setNotice(err instanceof Error ? err.message : 'Failed to update persona')
-      }
-    },
-    [mode, sources, socialSource, activeChannel, projectId]
-  )
-
   const runIdRef = useRef<string | null>(null)
   const completedRef = useRef<Set<string>>(new Set())
   const pendingInitialRef = useRef<string | null>(null)
@@ -767,7 +243,7 @@ export default function AgentChatPanel({
   const scrollToBottom = useCallback((smooth: boolean): void => {
     const element = scrollRef.current
     if (!element) return
-    const behavior = smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
+    const behavior = smooth ? 'smooth' : 'auto'
     try {
       element.scrollTo({ top: element.scrollHeight, behavior })
     } catch {
@@ -790,7 +266,6 @@ export default function AgentChatPanel({
     scrollToBottom(true)
   }, [scrollToBottom])
 
-  // The model chip and the key banner both land on the card's AI section.
   const openModelSettings = useCallback((): void => {
     try {
       window.history.replaceState(null, '', '#project-ai-settings')
@@ -802,124 +277,14 @@ export default function AgentChatPanel({
 
   // ---- unified channel & chat history loader ----------------------------
   const loadChannelAndChatHistory = useCallback(async (): Promise<void> => {
-    const query = activeChannelId
-      ? { projectId, channelId: activeChannelId, sourceId: socialSource?.id }
-      : mode === 'social' && socialSource?.id
-        ? { projectId, sourceId: socialSource.id }
-        : projectId
-
-    try {
-      const chatHistoryPromise = window.api.dashboard.getProjectChatHistory(query)
-      const channelMessagesPromise =
-        activeChannelId && typeof window.api.dashboard?.getMessages === 'function'
-          ? window.api.dashboard
-              .getMessages({
-                projectId,
-                channelId: activeChannelId,
-                source: 'client',
-                limit: 80
-              })
-              .catch(() => ({ messages: [] }))
-          : Promise.resolve({ messages: [] })
-
-      const [chatResult, channelPage] = await Promise.all([
-        chatHistoryPromise,
-        channelMessagesPromise
-      ])
-
-      const unified: DisplayChatMessage[] = []
-
-      // 1. Channel messages (scraped from Slack or posted by user/agent)
-      for (const m of channelPage?.messages || []) {
-        const text = m.text || ''
-        const hasAutoReplyText = Boolean(
-          text &&
-            (text.includes('Thanks for reaching out') ||
-              text.includes('Thanks for mentioning me') ||
-              text.includes('I received your message') ||
-              text.includes('reviewing this and will get back to you'))
-        )
-        const isMine = Boolean(
-          m.isMine ||
-            m.userId === 'me' ||
-            m.userName === 'You' ||
-            m.userName === 'Cosmic AI' ||
-            hasAutoReplyText
-        )
-
-        if (isMine) {
-          if (hasAutoReplyText || m.userName === 'Cosmic AI') {
-            unified.push({
-              id: `slack-${m.channelId}-${m.ts}`,
-              role: 'assistant',
-              authorName: 'Cosmic AI',
-              atIso: m.atIso || new Date(Number(m.ts) * 1000).toISOString(),
-              content: m.text,
-              isAutoReply: true
-            })
-          } else {
-            unified.push({
-              id: `slack-${m.channelId}-${m.ts}`,
-              role: 'user',
-              authorName: 'You',
-              atIso: m.atIso || new Date(Number(m.ts) * 1000).toISOString(),
-              content: m.text,
-              isMine: true,
-              pending: m.pending,
-              failed: m.failed
-            })
-          }
-        } else {
-          const rawAuthor =
-            m.userName && m.userName !== 'me'
-              ? m.userName
-              : activeChannel
-                ? activeChannel.name
-                : 'Contact'
-          const cleanAuthor =
-            rawAuthor
-              .replace(/^[#@]+/, '')
-              .replace(/\s*\(?you\)?$/i, '')
-              .trim() || 'Contact'
-          unified.push({
-            id: `slack-${m.channelId}-${m.ts}`,
-            role: 'client',
-            authorName: `@${cleanAuthor}`,
-            atIso: m.atIso || new Date(Number(m.ts) * 1000).toISOString(),
-            content: m.text
-          })
-        }
-      }
-
-      // 2. Project chat messages (human <-> agent dialogs, action cards)
-      for (let i = 0; i < (chatResult?.messages || []).length; i++) {
-        const c = chatResult.messages[i]
-        const cTime = new Date(c.atIso).getTime()
-        const isDup = unified.some(
-          (u) =>
-            u.content.trim() === c.content.trim() &&
-            Math.abs(new Date(u.atIso).getTime() - cTime) < 5000
-        )
-        if (!isDup) {
-          unified.push({
-            id: `pchat-${i}-${c.atIso}`,
-            role: c.role,
-            authorName: c.role === 'user' ? 'You' : 'Cosmic',
-            atIso: c.atIso,
-            content: c.content,
-            sources: c.sources,
-            stopped: c.stopped
-          })
-        }
-      }
-
-      // 3. Sort chronologically
-      unified.sort((a, b) => new Date(a.atIso).getTime() - new Date(b.atIso).getTime())
-
-      setMessages(unified)
-    } catch {
-      // ignore
-    }
+    const unified = await fetchUnifiedChatHistory({
+      projectId,
+      activeChannelId,
+      socialSourceId: socialSource?.id,
+      mode,
+      activeChannel
+    })
+    setMessages(unified)
   }, [projectId, activeChannelId, socialSource?.id, mode, activeChannel])
 
   const streamingRef = useRef(streaming)
@@ -934,7 +299,6 @@ export default function AgentChatPanel({
         if (!cancelled) setLoadingHistory(false)
       })
 
-    // Subscribe to snapshot sync changes to refresh real-time channel messages
     const offSnapshot =
       typeof window.api.dashboard?.onSnapshotChanged === 'function'
         ? window.api.dashboard.onSnapshotChanged(() => {
@@ -942,12 +306,10 @@ export default function AgentChatPanel({
           })
         : () => {}
 
-    // Auto-trigger background sync when opening a social channel so fresh messages populate immediately
     if (activeChannelId && socialSource?.platform === 'whatsapp' && typeof window.api.dashboard?.syncNow === 'function') {
       void window.api.dashboard.syncNow({ projectId }).catch(() => undefined)
     }
 
-    // If scoped to a channel, poll every 5s for newly scraped messages
     let timer: NodeJS.Timeout | null = null
     if (activeChannelId) {
       timer = setInterval(() => {
@@ -962,6 +324,7 @@ export default function AgentChatPanel({
     }
   }, [loadChannelAndChatHistory, activeChannelId])
 
+  // ---- direct message sending to current active platform channel --------
   const sendDirectPlatformReply = useCallback(
     async (textOverride?: string): Promise<void> => {
       const text = (textOverride ?? draft).trim()
@@ -1032,7 +395,7 @@ export default function AgentChatPanel({
         setSendingReply(false)
       }
     },
-    [draft, activeChannelId, sendingReply, projectId, platformName, scrollToBottom]
+    [draft, activeChannelId, sendingReply, projectId, platformName, scrollToBottom, socialSource?.id]
   )
 
   const refreshStatus = useCallback((): void => {
@@ -1052,7 +415,6 @@ export default function AgentChatPanel({
     (event: { projectId: string; runId: string; chunk: string }): void => {
       if (event.projectId !== projectId) return
       if (runIdRef.current && event.runId !== runIdRef.current) return
-      if (completedRef.current.has(event.runId)) return
       setStreaming(true)
       setStreamText((previous) => previous + event.chunk)
     },
@@ -1063,9 +425,10 @@ export default function AgentChatPanel({
     (event: {
       projectId: string
       runId: string
-      content: string
-      sources: DashboardProjectChatSourceRef[]
-      stopped: boolean
+      reply?: string
+      content?: string
+      sources?: DashboardProjectChatSourceRef[]
+      stopped?: boolean
     }): void => {
       if (event.projectId !== projectId) return
       if (runIdRef.current && event.runId !== runIdRef.current) return
@@ -1074,29 +437,20 @@ export default function AgentChatPanel({
       setStreaming(false)
       setStopping(false)
       setStreamText('')
-      setFailure(null)
-      if (event.content.trim()) {
-        setMessages((previous) => {
-          const isDup = previous.some(
-            (p) =>
-              p.role === 'assistant' &&
-              p.content.trim() === event.content.trim() &&
-              Math.abs(Date.now() - (p.id.startsWith('done-') ? Number(p.id.replace('done-', '')) : 0)) < 4000
-          )
-          if (isDup) return previous
-          return [
-            ...previous,
-            {
-              id: `done-${Date.now()}`,
-              role: 'assistant',
-              authorName: 'Cosmic',
-              content: event.content,
-              atIso: new Date().toISOString(),
-              sources: event.sources,
-              ...(event.stopped ? { stopped: true } : {})
-            }
-          ]
-        })
+      const text = event.reply ?? event.content
+      if (text) {
+        setMessages((previous) => [
+          ...previous,
+          {
+            id: `asst-${Date.now()}`,
+            role: 'assistant',
+            authorName: 'Cosmic',
+            content: text,
+            atIso: new Date().toISOString(),
+            sources: event.sources,
+            stopped: event.stopped
+          }
+        ])
       } else if (event.stopped) {
         setNotice('Stopped before an answer was written.')
       }
@@ -1168,6 +522,18 @@ export default function AgentChatPanel({
     return () => unsub()
   }, [projectId, scrollToBottom])
 
+  // ---- A2A (Agent-to-Agent) Child Presence & Incoming Task Bus ----------
+  useA2AAgentBus({
+    mode,
+    socialSource,
+    activeChannelId,
+    projectId,
+    platformName,
+    setMessages,
+    stickRef,
+    scrollToBottom
+  })
+
   // ---- scrolling --------------------------------------------------------
   useEffect(() => {
     if (!stickRef.current) return
@@ -1183,9 +549,9 @@ export default function AgentChatPanel({
       return
     }
     element.style.height = 'auto'
-    const newHeight = Math.min(Math.max(element.scrollHeight, 40), MAX_COMPOSER_HEIGHT)
+    const newHeight = Math.min(Math.max(element.scrollHeight, 40), 120)
     element.style.height = `${newHeight}px`
-    element.style.overflowY = element.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden'
+    element.style.overflowY = element.scrollHeight > 120 ? 'auto' : 'hidden'
   }, [draft])
 
   useEffect(() => {
@@ -1208,14 +574,15 @@ export default function AgentChatPanel({
         void clearChat()
         return
       }
+
       lastQuestionRef.current = text
       setDraft('')
       setFailure(null)
       setNotice(null)
       setStreamText('')
       setStopping(false)
-      setStreaming(true)
       stickRef.current = true
+
       const userMsg: DisplayChatMessage = {
         id: `user-${Date.now()}`,
         role: 'user',
@@ -1231,6 +598,68 @@ export default function AgentChatPanel({
         type: 'user-message',
         payload: userMsg
       })
+
+      // Check for A2A delegation in Xomni mode:
+      if (mode !== 'social') {
+        const atMatch = text.match(/@(slack|teams|whatsapp)\b/i)
+        if (atMatch) {
+          const targetAgent = atMatch[1].toLowerCase() as 'slack' | 'teams' | 'whatsapp'
+          if (isAgentOnline(targetAgent)) {
+            // Child agent is online! Delegate via A2A protocol.
+            const colonIdx = text.indexOf(':')
+            const header = colonIdx > 0 ? text.slice(0, colonIdx) : text
+            const payload = colonIdx > 0 ? text.slice(colonIdx + 1).trim() : ''
+            const chanMatch =
+              header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|post)|\/|:|$))/i) ||
+              header.match(/#([a-zA-Z0-9_-]+)/)
+            const targetChan = chanMatch ? chanMatch[1].trim() : undefined
+            const isAiAns = /\b(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
+            const cmd = isAiAns ? 'ai-ans' : 'send'
+
+            const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+            const taskEvent: A2ATaskEvent = {
+              taskId,
+              fromAgent: 'xomni',
+              toAgent: targetAgent,
+              projectId,
+              platform: targetAgent,
+              channel: targetChan,
+              command: cmd,
+              text: payload,
+              createdAt: new Date().toISOString()
+            }
+
+            const dispatchMsg: DisplayChatMessage = {
+              id: `a2a-dispatch-${taskId}`,
+              role: 'assistant',
+              authorName: 'Xomni Supervisor',
+              atIso: taskEvent.createdAt,
+              content: '',
+              a2aTask: taskEvent
+            }
+            setMessages((prev) => [...prev, dispatchMsg])
+
+            const unsub = subscribeA2AResult(taskId, (resultEvent) => {
+              const resMsg: DisplayChatMessage = {
+                id: `a2a-res-${taskId}`,
+                role: 'assistant',
+                authorName: `${targetAgent.charAt(0).toUpperCase() + targetAgent.slice(1)} Agent`,
+                atIso: resultEvent.completedAt,
+                content: '',
+                a2aResult: resultEvent
+              }
+              setMessages((prev) => [...prev, resMsg])
+              unsub()
+            })
+
+            emitA2ATask(taskEvent)
+            return
+          }
+        }
+      }
+
+      // Standard direct dispatch via backend projectChat
+      setStreaming(true)
       try {
         const payload: DashboardProjectChatPayload = {
           projectId,
@@ -1268,11 +697,9 @@ export default function AgentChatPanel({
         })
       }
     },
-    [draft, streaming, keyMissing, projectId, activeChannelId, socialSource?.id, refreshStatus]
+    [draft, streaming, keyMissing, projectId, activeChannelId, socialSource?.id, mode, refreshStatus]
   )
 
-  // A question handed over from the Dashboard sends once the key state is known.
-  // Without a key it stays in the composer so the reader can add one first.
   useEffect(() => {
     const question = pendingInitialRef.current
     if (!question || status === null) return
@@ -1292,7 +719,6 @@ export default function AgentChatPanel({
         sourceId: socialSource?.id
       })
       if (!result.ok) {
-        // The run had already finished; the done event may have been missed.
         setStopping(false)
         setStreaming(false)
         setStreamText('')
@@ -1392,7 +818,7 @@ export default function AgentChatPanel({
         question: ''
       })
     }
-  }, [streaming, projectId, activeChannelId, socialSource?.id, mode, loadChannelAndChatHistory])
+  }, [streaming, projectId, activeChannelId, socialSource?.id, mode])
 
   const applySuggestion = useCallback(
     (text: string): void => {
@@ -1418,7 +844,6 @@ export default function AgentChatPanel({
       if (event.key !== 'Enter' || event.shiftKey) return
       if (composingRef.current || event.nativeEvent.isComposing) return
 
-      // If autocomplete popover is open or an item was just inserted, do NOT send to chat
       if (autocompleteTrigger !== null || justSelectedRef.current) {
         event.preventDefault()
         return
@@ -1453,12 +878,6 @@ export default function AgentChatPanel({
         ? 'Stopping'
         : ''
 
-  const canSend =
-    !streaming &&
-    !sendingReply &&
-    draft.trim().length > 0 &&
-    (activeChannel ? true : !keyMissing)
-
   const activeChanDisplay = activeChannel ? formatChannelDisplayName(activeChannel) : null
 
   return (
@@ -1471,773 +890,101 @@ export default function AgentChatPanel({
           defaultCollapsed={isSplitMode}
         />
       )}
-      <section className={`chat-panel${isSplitMode ? ' is-compact' : ''}`} style={{ flex: 1, minWidth: 0, height: '100%' }} aria-label={`Chat with ${projectName}`}>
-        <header className="chat-head">
-          <div className="chat-head-main">
-            {mode === 'social' && socialSource ? (() => {
-              const platform = (socialSource.platform || 'slack').toLowerCase()
-              const platformName = platform === 'teams' ? 'Teams' : platform === 'whatsapp' ? 'WhatsApp' : 'Slack'
-              const platformLabel = platform === 'teams' ? 'Teams Agent' : platform === 'whatsapp' ? 'WhatsApp Agent' : 'Slack Agent'
-              const platformBadge = platform === 'teams' ? 'TEAMS AGENT' : platform === 'whatsapp' ? 'WHATSAPP AGENT' : 'SLACK AGENT'
-
-              const rawWsName = socialSource.workspaceName?.trim()
-              const workspaceName =
-                rawWsName && rawWsName.toLowerCase() !== 'agentwork'
-                  ? rawWsName
-                  : platform === 'teams'
-                    ? 'Microsoft Teams'
-                    : platform === 'whatsapp'
-                      ? 'WhatsApp'
-                      : 'Slack Workspace'
-
-              const fullTitle = `🤖 ${platformLabel} · ${workspaceName}${activeChanDisplay ? ` · ${activeChanDisplay.fullName}` : ' · All Channels'}`
-              const displayTitle = isSplitMode
-                ? `🤖 ${platformLabel} · ${activeChanDisplay ? activeChanDisplay.fullName : workspaceName}`
-                : fullTitle
-
-              return (
-                <>
-                  <div className="chat-head-title-row" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
-                    <h3
-                      className="chat-head-title"
-                      style={{
-                        margin: 0,
-                        fontSize: 13.5,
-                        fontWeight: 650,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        minWidth: 0,
-                        maxWidth: isSplitMode ? '220px' : '450px'
-                      }}
-                      title={fullTitle}
-                    >
-                      {displayTitle}
-                    </h3>
-                    <span
-                      className="chat-platform-badge"
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '2px 7px',
-                        borderRadius: 4,
-                        background:
-                          platform === 'teams'
-                            ? 'rgba(59, 130, 246, 0.2)'
-                            : platform === 'whatsapp'
-                              ? 'rgba(34, 197, 94, 0.2)'
-                              : 'rgba(168, 85, 247, 0.2)',
-                        color:
-                          platform === 'teams'
-                            ? '#93c5fd'
-                            : platform === 'whatsapp'
-                              ? '#86efac'
-                              : '#c084fc',
-                        textTransform: 'uppercase',
-                        flexShrink: 0
-                      }}
-                    >
-                      {platformBadge}
-                    </span>
-                    {activeChannel && (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          padding: '2px 7px',
-                          borderRadius: 4,
-                          background: activeChannel.agentWrite ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                          color: activeChannel.agentWrite ? '#4ade80' : '#94a3b8',
-                          flexShrink: 0
-                        }}
-                      >
-                        {activeChannel.agentWrite ? 'WRITE ENABLED' : 'READ MONITORED'}
-                      </span>
-                    )}
-                  </div>
-                  {!isSplitMode && (
-                    <span className="chat-head-sub">
-                      Autonomous AI agent managing your {platformName} channels, messages, and responses.
-                    </span>
-                  )}
-                </>
-              )
-            })() : (
-            <>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
-                {onBack && (
-                  <button
-                    type="button"
-                    className="btn ghost icon-btn"
-                    onClick={onBack}
-                    title="Back to Projects & Profiles"
-                    aria-label="Back to projects"
-                    style={{
-                      padding: '3px 6px',
-                      fontSize: '12px',
-                      color: '#94a3b8',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      borderRadius: '5px',
-                      marginTop: '1px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                )}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <h3 className="chat-head-title" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                    <span style={{ fontSize: '15px', flexShrink: 0 }}>🤖</span>
-                    <span style={{ fontWeight: 700, color: '#f8fafc', flexShrink: 0 }}>Xomni</span>
-                    <span style={{ color: '#64748b', fontWeight: 400, flexShrink: 0 }}>—</span>
-                    <span
-                      style={{
-                        color: '#c084fc',
-                        fontWeight: 600,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        maxWidth: 'min(380px, 45vw)'
-                      }}
-                      title={projectName}
-                    >
-                      {projectName}
-                    </span>
-                  </h3>
-                  <span className="chat-head-sub" style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.3 }}>
-                    Chat with {projectName} · CrewAI Master Supervisor · Cross-platform agent
-                  </span>
-                </div>
-              </div>
-              {sources && sources.length > 0 && (() => {
-                const seenChips = new Set<string>()
-                return (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                    {sources
-                      .filter(
-                        (s) =>
-                          s.enabled !== false &&
-                          s.role !== 'ours' &&
-                          (s.platform === 'slack' ||
-                            s.platform === 'teams' ||
-                            s.platform === 'whatsapp' ||
-                            s.kind === 'token' ||
-                            (s.kind === 'browser' && !s.url?.includes('google')))
-                      )
-                      .filter((s) => {
-                        const plat = (s.platform || 'slack').toLowerCase()
-                        const key = s.workspaceId ? `${plat}:${s.workspaceId}` : s.id
-                        if (seenChips.has(key)) return false
-                        seenChips.add(key)
-                        return true
-                      })
-                      .map((s) => {
-                        const plat = (s.platform || 'slack').toLowerCase()
-                        const rawName = s.workspaceName?.trim()
-                        const chipName =
-                          rawName && rawName.toLowerCase() !== 'agentwork'
-                            ? rawName
-                            : plat === 'teams'
-                              ? 'Teams'
-                              : plat === 'whatsapp'
-                                ? 'WhatsApp'
-                                : 'Slack Workspace'
-                        return (
-                          <span
-                            key={s.id}
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 650,
-                              padding: '1px 6px',
-                              borderRadius: 4,
-                              background:
-                                plat === 'slack'
-                                  ? 'rgba(168, 85, 247, 0.15)'
-                                  : plat === 'teams'
-                                    ? 'rgba(59, 130, 246, 0.15)'
-                                    : 'rgba(34, 197, 94, 0.15)',
-                              color:
-                                plat === 'slack'
-                                  ? '#c084fc'
-                                  : plat === 'teams'
-                                    ? '#93c5fd'
-                                    : '#86efac',
-                              border:
-                                plat === 'slack'
-                                  ? '1px solid rgba(168, 85, 247, 0.3)'
-                                  : plat === 'teams'
-                                    ? '1px solid rgba(59, 130, 246, 0.3)'
-                                    : '1px solid rgba(34, 197, 94, 0.3)'
-                            }}
-                          >
-                            {plat === 'slack' ? '⚡ Slack' : plat === 'teams' ? '👥 Teams' : '📱 WhatsApp'}: {chipName}
-                          </span>
-                        )
-                      })}
-                  </div>
-                )
-              })()}
-            </>
-          )}
-        </div>
-        <div className="chat-head-actions">
-          {mode === 'social' && onOpenLiveEmbed && !isSplitMode && (
-            <button
-              type="button"
-              className="chat-action-btn chat-live-embed-btn"
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: 6,
-                padding: '4px 10px',
-                color: '#cbd5e1',
-                fontSize: 11,
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                flexShrink: 0
-              }}
-              onClick={onOpenLiveEmbed}
-              title="Open live web embed view for this account"
-            >
-              <span style={{ fontSize: 13 }}>🌐</span>
-              <span>Live Embed</span>
-            </button>
-          )}
-          {status ? (
-            status.hasKey ? (
-              <button
-                type="button"
-                className="chat-model-chip"
-                data-testid="chat-model-chip"
-                data-model-source={status.modelSource}
-                aria-label={`Model ${status.model}, ${modelSourceLabel(status.modelSource)}. Open AI settings.`}
-                title={`Model: ${status.model} (${modelSourceLabel(status.modelSource)}). Key: ${status.keySource}. Open AI settings.`}
-                onClick={openModelSettings}
-              >
-                <span className="chat-model-name" title={status.model}>
-                  {formatShortModelName(status.model)}
-                </span>
-                <span className={`chat-model-source is-${status.modelSource}`}>
-                  {modelSourceLabel(status.modelSource)}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="chat-model-chip is-missing"
-                onClick={openModelSettings}
-              >
-                No AI key
-              </button>
-            )
-          ) : null}
-          {messages.length > 0 && !confirmClear ? (
-            <button
-              type="button"
-              className="chat-clear"
-              onClick={() => setConfirmClear(true)}
-              disabled={streaming}
-            >
-              Clear chat
-            </button>
-          ) : null}
-          {confirmClear ? (
-            <span className="chat-confirm" role="alert">
-              Clear chat?
-              <button type="button" className="chat-confirm-yes" onClick={() => void clearChat()}>
-                Clear
-              </button>
-              <button
-                type="button"
-                className="chat-confirm-no"
-                onClick={() => setConfirmClear(false)}
-              >
-                Cancel
-              </button>
-            </span>
-          ) : null}
-          {onOpenFull && (
-            <button
-              type="button"
-              className="chat-action-btn"
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: 6,
-                padding: '4px 7px',
-                color: '#cbd5e1',
-                fontSize: 11,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center'
-              }}
-              onClick={onOpenFull}
-              title="Open full page chat"
-              aria-label="Open full page chat"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
-              </svg>
-            </button>
-          )}
-          {onToggleSidebar && (
-            <button
-              type="button"
-              className="chat-action-btn"
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: 6,
-                padding: '4px 7px',
-                color: '#cbd5e1',
-                fontSize: 11,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center'
-              }}
-              onClick={onToggleSidebar}
-              title="Collapse sidebar"
-              aria-label="Collapse sidebar"
-            >
-              <SidebarPanelIcon collapsed={false} />
-            </button>
-          )}
-        </div>
-      </header>
-
-      {keyMissing ? (
-        <div className="chat-key" role="status">
-          <span>No AI key is set for this project. Answers are paused.</span>
-          <button type="button" onClick={openModelSettings}>
-            Open AI settings
-          </button>
-        </div>
-      ) : null}
-
-      <div className="chat-body">
-        <div
-          className="chat-log"
-          ref={scrollRef}
-          onScroll={handleScroll}
-          role="log"
-          aria-label="Conversation"
-        >
-          {loadingHistory ? <p className="chat-muted">Loading conversation…</p> : null}
-
-          {!loadingHistory && messages.length === 0 && !streaming ? (
-            <div className="chat-empty">
-              <p className="chat-empty-title">
-                {activeChanDisplay
-                  ? `Conversation in ${activeChanDisplay.fullName}`
-                  : `Ask about ${projectName}`}
-              </p>
-              <p className="chat-empty-hint">
-                {activeChanDisplay
-                  ? 'No stored messages for this channel yet. Type a message below to start the conversation!'
-                  : keyMissing
-                    ? 'Add an AI key in Settings, then ask what the client needs, what changed, or what is blocked.'
-                    : `I answer from this project’s ${platformName} history and the state this card has already derived. Nothing is posted to ${platformName}.`}
-              </p>
-              <div className="chat-suggestions">
-                {SUGGESTIONS.map((suggestion) => (
-                  <button
-                    type="button"
-                    className="chat-suggestion"
-                    key={suggestion}
-                    onClick={() => applySuggestion(suggestion)}
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {messages.map((message, index) => {
-            const key = message.id || `${index}-${message.atIso}`
-            const isClient = message.role === 'client'
-            const isAuto = Boolean(message.isAutoReply)
-            const isUser = message.role === 'user'
-            const initialLetter = isClient
-              ? (message.authorName.replace(/^[#@]+/, '').charAt(0) || 'C').toUpperCase()
-              : ''
-            return (
-              <div
-                className={`chat-msg is-${message.role}${isAuto ? ' is-auto-reply' : ''}${message.stopped ? ' is-stopped' : ''}`}
-                key={key}
-              >
-                <div className="chat-msg-meta">
-                  {isClient ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="chat-msg-avatar client-avatar">
-                        {initialLetter}
-                      </span>
-                      <span style={{ color: '#a5b4fc', fontWeight: 650 }}>
-                        {message.authorName}
-                      </span>
-                    </div>
-                  ) : isAuto ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="chat-msg-avatar ai-avatar">
-                        ⚡
-                      </span>
-                      <span style={{ color: '#4ade80', fontWeight: 700 }}>
-                        Cosmic AI
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 9,
-                          background: 'rgba(34, 197, 94, 0.2)',
-                          color: '#86efac',
-                          padding: '1px 6px',
-                          borderRadius: 3,
-                          fontWeight: 700
-                        }}
-                      >
-                        AUTO-REPLY (~150ms)
-                      </span>
-                    </div>
-                  ) : isUser ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="chat-msg-avatar user-avatar">
-                        Y
-                      </span>
-                      <span style={{ color: '#c084fc', fontWeight: 650 }}>
-                        You
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 9,
-                          background: 'rgba(168, 85, 247, 0.2)',
-                          color: '#e9d5ff',
-                          padding: '1px 6px',
-                          borderRadius: 3,
-                          fontWeight: 700
-                        }}
-                      >
-                        {platformName === 'WhatsApp' || platformName === 'Teams' ? 'DIRECT WEB' : 'DIRECT API'}
-                      </span>
-                    </div>
-                  ) : (
-                    <span>{message.authorName}</span>
-                  )}
-                  <span>{timeLabel(message.atIso)}</span>
-                  {message.pending ? <span style={{ color: '#fbbf24', fontSize: 10 }}>sending…</span> : null}
-                  {message.failed ? <span style={{ color: '#f87171', fontSize: 10 }}>failed</span> : null}
-                  {message.stopped ? <span>stopped</span> : null}
-                </div>
-                <div className="chat-bubble">
-                  {message.role === 'assistant' && !isAuto ? (
-                    (() => {
-                      const { cleanContent, card, rawAction } = parseActionCard(message.content)
-                      return (
-                        <>
-                          {rawAction ? (
-                            <details
-                              style={{
-                                margin: '0 0 8px',
-                                padding: '4px 8px',
-                                borderRadius: 6,
-                                background: 'rgba(255, 255, 255, 0.04)',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                fontSize: 11,
-                                color: '#94a3b8'
-                              }}
-                            >
-                              <summary
-                                style={{
-                                  cursor: 'pointer',
-                                  fontWeight: 600,
-                                  color: '#a5b4fc',
-                                  outline: 'none',
-                                  userSelect: 'none'
-                                }}
-                              >
-                                ⚡ Action: {rawAction.action || 'dispatched'} (expand details)
-                              </summary>
-                              <pre
-                                style={{
-                                  margin: '6px 0 2px',
-                                  fontSize: 10,
-                                  overflowX: 'auto',
-                                  color: '#cbd5e1'
-                                }}
-                              >
-                                {JSON.stringify(rawAction, null, 2)}
-                              </pre>
-                            </details>
-                          ) : null}
-                          {cleanContent ? <ChatMarkdown text={cleanContent} /> : null}
-                          {card ? <ActionCard card={card} onOpenControl={onOpenControl} /> : null}
-                        </>
-                      )
-                    })()
-                  ) : (
-                    message.content
-                  )}
-                </div>
-                {message.role === 'assistant' && !isAuto ? (
-                  <div className="chat-msg-actions">
-                    <button
-                      type="button"
-                      className="chat-copy"
-                      onClick={() => void copyMessage(key, message.content)}
-                    >
-                      {copiedKey === key ? 'Copied' : 'Copy'}
-                    </button>
-                    {message.sources && message.sources.length > 0 ? (
-                      <div className="chat-sources" aria-label="Sources">
-                        {message.sources.map((source) => {
-                          const srcPlatform =
-                            sources?.find((s) => (s.channels ?? []).some((c) => c.id === source.channelId))
-                              ?.platform ?? platformName
-                          return (
-                            <button
-                              type="button"
-                              className="chat-source"
-                              key={`${source.source}:${source.channelId}:${source.ts}`}
-                              title={`${sourceLabel(source.source, srcPlatform)} · ${source.ts}`}
-                              onClick={() => onOpenSource?.(source)}
-                              disabled={!onOpenSource}
-                            >
-                              #{source.channelName}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            )
-          })}
-
-          {streaming ? (
-            <div className="chat-msg is-assistant" aria-live="off">
-              <div className="chat-msg-meta">
-                <span>Cosmic</span>
-              </div>
-              <div className="chat-bubble">
-                {streamText ? (
-                  (() => {
-                    const { cleanContent, card, rawAction } = parseActionCard(streamText)
-                    return (
-                      <>
-                        {rawAction ? (
-                          <details
-                            style={{
-                              margin: '0 0 8px',
-                              padding: '4px 8px',
-                              borderRadius: 6,
-                              background: 'rgba(255, 255, 255, 0.04)',
-                              border: '1px solid rgba(255, 255, 255, 0.08)',
-                              fontSize: 11,
-                              color: '#94a3b8'
-                            }}
-                          >
-                            <summary
-                              style={{
-                                cursor: 'pointer',
-                                fontWeight: 600,
-                                color: '#a5b4fc',
-                                outline: 'none',
-                                userSelect: 'none'
-                              }}
-                            >
-                              ⚡ Action: {rawAction.action || 'dispatched'} (expand details)
-                            </summary>
-                            <pre
-                              style={{
-                                margin: '6px 0 2px',
-                                fontSize: 10,
-                                overflowX: 'auto',
-                                color: '#cbd5e1'
-                              }}
-                            >
-                              {JSON.stringify(rawAction, null, 2)}
-                            </pre>
-                          </details>
-                        ) : null}
-                        {cleanContent ? <ChatMarkdown text={cleanContent} /> : null}
-                        {card ? <ActionCard card={card} onOpenControl={onOpenControl} /> : null}
-                      </>
-                    )
-                  })()
-                ) : (
-                  <span className="chat-thinking" aria-label="Thinking">
-                    <span className="chat-dot" />
-                    <span className="chat-dot" />
-                    <span className="chat-dot" />
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : null}
-
-          {notice ? <p className="chat-notice">{notice}</p> : null}
-        </div>
-
-        {showJump ? (
-          <button type="button" className="chat-jump" onClick={jumpToLatest}>
-            Jump to latest
-          </button>
-        ) : null}
-      </div>
-
-      {failure ? (
-        <div className="chat-error" role="alert">
-          <span>{failure.message}</span>
-          {failure.retryable && failure.mode !== 'none' && !streaming ? (
-            <button type="button" onClick={() => void retry()}>
-              Retry
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {mode === 'project' || socialSource || activeChannel ? (
-        <div
-          className="chat-composer-mode-bar"
-          style={{ justifyContent: 'flex-end', padding: '4px 10px' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 650 }}>Auto-Reply:</span>
-              <select
-                aria-label="Auto-Reply Policy"
-                value={
-                  mode === 'project'
-                    ? masterPolicy
-                    : activeChannel?.autoReplyPolicy || (activeChannel?.autoReply ? 'mention_dm' : 'disabled')
-                }
-                onChange={(e) => void handleUpdatePolicy(e.target.value as AutoReplyPolicy)}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.07)',
-                  border: '1px solid rgba(255, 255, 255, 0.14)',
-                  borderRadius: 4,
-                  color: '#cbd5e1',
-                  fontSize: 10,
-                  fontWeight: 600,
-                  padding: '2px 6px',
-                  cursor: 'pointer',
-                  outline: 'none'
-                }}
-              >
-                <option value="disabled" style={{ background: '#0f172a', color: '#94a3b8' }}>🛑 No Auto-Reply</option>
-                <option value="all" style={{ background: '#0f172a', color: '#4ade80' }}>⚡ Reply to All</option>
-                <option value="needs_reply" style={{ background: '#0f172a', color: '#60a5fa' }}>🧠 Smart Needs-Reply</option>
-                <option value="task_only" style={{ background: '#0f172a', color: '#f59e0b' }}>📋 Task &amp; Project Only</option>
-                <option value="mention_dm" style={{ background: '#0f172a', color: '#c084fc' }}>👤 Mention &amp; DM Only</option>
-                <option value="draft_only" style={{ background: '#0f172a', color: '#f43f5e' }}>📝 Draft Approval Mode</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 650 }}>Tone:</span>
-              <select
-                aria-label="AI Response Persona"
-                value={
-                  mode === 'project'
-                    ? masterPersona
-                    : activeChannel?.autoReplyPersona || 'professional'
-                }
-                onChange={(e) => void handleUpdatePersona(e.target.value as AutoReplyPersona)}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.07)',
-                  border: '1px solid rgba(255, 255, 255, 0.14)',
-                  borderRadius: 4,
-                  color: '#cbd5e1',
-                  fontSize: 10,
-                  fontWeight: 600,
-                  padding: '2px 6px',
-                  cursor: 'pointer',
-                  outline: 'none'
-                }}
-              >
-                <option value="professional" style={{ background: '#0f172a', color: '#e2e8f0' }}>👔 Professional</option>
-                <option value="friendly" style={{ background: '#0f172a', color: '#86efac' }}>😊 Friendly &amp; Warm</option>
-                <option value="concise" style={{ background: '#0f172a', color: '#93c5fd' }}>⚡ Direct &amp; Concise</option>
-                <option value="empathetic" style={{ background: '#0f172a', color: '#fbcfe8' }}>🤝 Empathetic ("Good Person")</option>
-                <option value="technical" style={{ background: '#0f172a', color: '#fde047' }}>🛠️ Technical &amp; Detailed</option>
-                <option value="executive" style={{ background: '#0f172a', color: '#c084fc' }}>📊 Executive Summary</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <form
-        className="chat-composer"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (activeChannel && !isSlashCommandOrExplicitDispatch(draft)) {
-            void sendDirectPlatformReply()
-          } else {
-            void send()
-          }
-        }}
+      <section
+        className={`chat-panel${isSplitMode ? ' is-compact' : ''}`}
+        style={{ flex: 1, minWidth: 0, height: '100%' }}
+        aria-label={`Chat with ${projectName}`}
       >
-        <div style={{ position: 'relative', width: '100%', flex: 1, display: 'flex' }}>
-          <ComposerAutocompletePopover
-            trigger={autocompleteTrigger}
-            query={autocompleteQuery}
-            sources={sources || (socialSource ? [socialSource] : [])}
-            channels={allAvailableChannels}
-            isScoped={mode === 'social'}
-            onSelect={handleSelectAutocomplete}
-            onClose={() => setAutocompleteTrigger(null)}
-          />
-          <textarea
-            ref={composerRef}
-            value={draft}
-            rows={1}
-            aria-label="Ask about this project"
-            placeholder={
-              activeChanDisplay
-                ? `Message ${activeChanDisplay.fullName} directly on ${platformName} (type @ for accounts, # for channels, / for commands)…`
-                : keyMissing
-                  ? 'Add an AI key to start chatting'
-                  : 'Ask about this project (type @ for accounts, # for channels, / for commands)…'
-            }
-            disabled={streaming || sendingReply || (!activeChannel && keyMissing)}
-            onChange={(event) => handleDraftChange(event.target.value)}
-            onKeyDown={handleComposerKeyDown}
-            onCompositionStart={() => {
-              composingRef.current = true
-            }}
-            onCompositionEnd={() => {
-              composingRef.current = false
-            }}
-          />
-        </div>
-        {streaming ? (
-          <button
-            type="button"
-            className="chat-send is-stop"
-            onClick={() => void stop()}
-            disabled={stopping}
-          >
-            {stopping ? 'Stopping…' : 'Stop'}
-          </button>
-        ) : (
-          <button type="submit" className="chat-send" disabled={!canSend}>
-            {sendingReply ? 'Sending…' : 'Send'}
-          </button>
-        )}
-      </form>
-      <p className="chat-visually-hidden" role="status" aria-live="polite">
-        {liveMessage}
-      </p>
-    </section>
-  </div>
+        <ChatHead
+          projectName={projectName}
+          mode={mode}
+          socialSource={socialSource}
+          sources={sources}
+          isSplitMode={isSplitMode}
+          activeChanDisplay={activeChanDisplay}
+          activeChannel={activeChannel}
+          onBack={onBack}
+          onOpenLiveEmbed={onOpenLiveEmbed}
+          status={status}
+          keyMissing={keyMissing}
+          openModelSettings={openModelSettings}
+          messagesCount={messages.length}
+          confirmClear={confirmClear}
+          setConfirmClear={setConfirmClear}
+          clearChat={() => void clearChat()}
+          streaming={streaming}
+          onOpenFull={onOpenFull}
+          onToggleSidebar={onToggleSidebar}
+        />
+
+        <ChatLogView
+          loadingHistory={loadingHistory}
+          messages={messages}
+          streaming={streaming}
+          streamText={streamText}
+          activeChanDisplay={activeChanDisplay}
+          projectName={projectName}
+          keyMissing={keyMissing}
+          platformName={platformName}
+          applySuggestion={applySuggestion}
+          copiedKey={copiedKey}
+          copyMessage={(key, text) => void copyMessage(key, text)}
+          onOpenSource={onOpenSource}
+          onOpenControl={
+            onOpenControl
+              ? () => onOpenControl(currentSource?.id)
+              : undefined
+          }
+          sources={sources}
+          scrollRef={scrollRef}
+          handleScroll={handleScroll}
+          showJump={showJump}
+          jumpToLatest={jumpToLatest}
+          notice={notice}
+        />
+
+        {failure ? (
+          <div className="chat-error" role="alert">
+            <span>{failure.message}</span>
+            {failure.retryable && failure.mode !== 'none' && !streaming ? (
+              <button type="button" onClick={() => void retry()}>
+                Retry
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <ChatComposerBar
+          mode={mode}
+          socialSource={socialSource}
+          sources={sources}
+          activeChannel={activeChannel}
+          activeChanDisplay={activeChanDisplay}
+          masterPolicy={masterPolicy}
+          masterPersona={masterPersona}
+          onUpdatePolicy={(p) => void handleUpdatePolicy(p)}
+          onUpdatePersona={(p) => void handleUpdatePersona(p)}
+          draft={draft}
+          composerRef={composerRef}
+          composingRef={composingRef}
+          autocompleteTrigger={autocompleteTrigger}
+          setAutocompleteTrigger={setAutocompleteTrigger}
+          autocompleteQuery={autocompleteQuery}
+          allAvailableChannels={allAvailableChannels}
+          onSelectAutocomplete={handleSelectAutocomplete}
+          onDraftChange={handleDraftChange}
+          onComposerKeyDown={handleComposerKeyDown}
+          keyMissing={keyMissing}
+          streaming={streaming}
+          sendingReply={sendingReply}
+          stopping={stopping}
+          onStop={() => void stop()}
+          onSend={() => void send()}
+          onSendDirectPlatformReply={() => void sendDirectPlatformReply()}
+          platformName={platformName}
+          liveMessage={liveMessage}
+        />
+      </section>
+    </div>
   )
 }
