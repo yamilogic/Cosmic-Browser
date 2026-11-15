@@ -462,6 +462,7 @@ function App(): React.JSX.Element {
       !showCosmicCard
     )
   const basicActiveTab = useDashboardStore((s) => s.basicActiveTab)
+  const splitMode = useDashboardStore((s) => s.splitMode)
   const rightControlSidebarOpen = useDashboardStore((s) => s.rightControlSidebarOpen)
   const setRightControlSidebarOpen = useDashboardStore((s) => s.setRightControlSidebarOpen)
   const activeCardProject = useMemo(() => {
@@ -2011,6 +2012,20 @@ function App(): React.JSX.Element {
           <RightTabActionSidebar
             open={rightControlSidebarOpen}
             onClose={() => setRightControlSidebarOpen(false)}
+            onToggleOpen={() => {
+              setRightControlSidebarOpen((prev) => {
+                const next = !prev
+                window.requestAnimationFrame(() => {
+                  const bounds = viewportBounds()
+                  if (topbarMode === 'browser' && activeCustomLinkId) {
+                    void window.api.profiles.updateBounds(bounds)
+                  } else if (activeProfileId && activeAppId && showEmbed && !splitOn) {
+                    void window.api.profiles.updateBounds(bounds)
+                  }
+                })
+                return next
+              })
+            }}
             currentUrl={activeViewUrl}
             activeTabTitle={topbarMode === 'browser' ? tabs.find((t) => t.id === activeTabId)?.title : (activeCardProject?.name || basicActiveTab)}
             platformControl={activePlatformControl}
@@ -2031,9 +2046,21 @@ function App(): React.JSX.Element {
             projectName={activeCardProject?.name || activeCardProject?.teamName}
             projectClient={activeCardProject?.clientName}
             projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
-            platform={activePlatformControl?.platform}
+            platform={activePlatformControl?.platform || activePlatformSource?.platform}
             connectionStatus="Connected"
             cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
+            agentName={
+              activePlatformSource?.platform
+                ? `${activePlatformSource.platform === 'teams' ? 'Teams' : activePlatformSource.platform === 'whatsapp' ? 'WhatsApp' : 'Slack'} Agent`
+                : 'Cosmic Master Supervisor'
+            }
+            agentModel="Nemotron 3.5"
+            agentWriteEnabled={activePlatformSource?.channels?.some((c) => c.agentWrite) ?? true}
+            isSplitMode={splitMode === 'split'}
+            onToggleSplitView={() => {
+              const current = useDashboardStore.getState().splitMode
+              useDashboardStore.getState().setSplitMode(current === 'split' ? 'normal' : 'split')
+            }}
             onWidthChange={() => {
               const bounds = viewportBounds()
               if (topbarMode === 'browser' && activeCustomLinkId) {

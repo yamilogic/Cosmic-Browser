@@ -826,7 +826,7 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
               type="button"
               onClick={onToggleRightSidebar}
               className={`cosmic-bookmark-toggle-btn cosmic-bookmark-toggle-right ${rightSidebarOpen ? 'is-expanded' : 'is-collapsed'}`}
-              title={rightSidebarOpen ? 'Hide platform control sidebar' : 'Show platform control sidebar'}
+              title={rightSidebarOpen ? 'Collapse right sidebar to slim rail' : 'Expand right sidebar (Current Tab & Agent)'}
               aria-label={rightSidebarOpen ? 'Hide control sidebar' : 'Show control sidebar'}
             >
               <SidebarPanelIcon collapsed={!rightSidebarOpen} flip />

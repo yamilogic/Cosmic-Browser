@@ -460,4 +460,107 @@ describe('Bookmarks Bar Platform Control & Vertical Resizable Sidebar', () => {
     fireEvent.click(alphaCard)
     expect(setCosmicNavMock).toHaveBeenCalledWith('all', 'proj-cascade-1')
   })
+
+  it('renders 48px slim rail in collapsed mode with Current Tab and Current Agent buttons', () => {
+    const handleToggleOpen = vi.fn()
+    const { container } = render(
+      <RightTabActionSidebar
+        open={false}
+        onClose={vi.fn()}
+        onToggleOpen={handleToggleOpen}
+        activeTabTitle="Slack Workspace"
+        projectName="Ashutosh-testing"
+        platform="slack"
+      />
+    )
+
+    // Collapsed rail exists with 48px width class
+    const rail = container.querySelector('.right-tab-action-sidebar.is-collapsed')
+    expect(rail).toBeDefined()
+    expect(rail).not.toBeNull()
+
+    // Button 1: Current Tab
+    const tabBtn = screen.getByTestId('right-rail-tab-btn')
+    expect(tabBtn).toBeDefined()
+    expect(tabBtn.getAttribute('title')).toContain('Current Tab')
+
+    // Button 2: Current Agent
+    const agentBtn = screen.getByTestId('right-rail-agent-btn')
+    expect(agentBtn).toBeDefined()
+    expect(agentBtn.getAttribute('title')).toContain('Current Agent')
+
+    // Clicking Current Agent opens the sidebar
+    fireEvent.click(agentBtn)
+    expect(handleToggleOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders expanded dual-panel with tab pills, agent info, and one-click split view button', () => {
+    const handleToggleSplit = vi.fn()
+    const handleClose = vi.fn()
+
+    const { rerender } = render(
+      <RightTabActionSidebar
+        open={true}
+        onClose={handleClose}
+        currentUrl="https://app.slack.com/client/T123"
+        activeTabTitle="agentworkprojecttesting"
+        companyName="Ashutosh2.0"
+        projectName="Ashutosh-testing"
+        projectClient="client-01"
+        platform="slack"
+        agentName="Slack Agent"
+        agentModel="nvidia/nemotron-3.5-super-vl-120b-a12b"
+        agentWriteEnabled={true}
+        isSplitMode={false}
+        onToggleSplitView={handleToggleSplit}
+        defaultView="tab"
+      />
+    )
+
+    // Header has dual tab pills
+    const tabViewBtn = screen.getByTestId('right-sidebar-tab-view-btn')
+    const agentViewBtn = screen.getByTestId('right-sidebar-agent-view-btn')
+    expect(tabViewBtn).toBeDefined()
+    expect(agentViewBtn).toBeDefined()
+
+    // Switch to Current Agent view
+    fireEvent.click(agentViewBtn)
+
+    // Current Agent card displays agent title, project card, and model
+    expect(screen.getByText('Slack Agent')).toBeDefined()
+    expect(screen.getByText(/Ashutosh-testing/)).toBeDefined()
+    expect(screen.getByText(/Nemotron 3.5/)).toBeDefined()
+    expect(screen.getByText(/Write Enabled/)).toBeDefined()
+
+    // Split View Action Button is present
+    const splitBtn = screen.getByTestId('right-sidebar-split-trigger-btn')
+    expect(splitBtn).toBeDefined()
+    expect(screen.getByText('Open in Split View (50/50)')).toBeDefined()
+
+    // Clicking triggers split view toggle
+    fireEvent.click(splitBtn)
+    expect(handleToggleSplit).toHaveBeenCalledTimes(1)
+
+    // Re-render in split mode active
+    rerender(
+      <RightTabActionSidebar
+        open={true}
+        onClose={handleClose}
+        currentUrl="https://app.slack.com/client/T123"
+        activeTabTitle="agentworkprojecttesting"
+        companyName="Ashutosh2.0"
+        projectName="Ashutosh-testing"
+        projectClient="client-01"
+        platform="slack"
+        agentName="Slack Agent"
+        agentModel="nvidia/nemotron-3.5-super-vl-120b-a12b"
+        agentWriteEnabled={true}
+        isSplitMode={true}
+        onToggleSplitView={handleToggleSplit}
+        defaultView="agent"
+      />
+    )
+
+    expect(screen.getByText('Split View Active (50/50)')).toBeDefined()
+  })
 })
