@@ -38,20 +38,68 @@ export default function ComposerAutocompletePopover({
     const q = (query || '').toLowerCase().trim()
 
     if (trigger === '@') {
-      // 1. Account / Session mentions
+      // 1. Account / Session mentions & Platform Applications
       const accounts: AutocompleteItem[] = []
       const seen = new Set<string>()
 
+      // 1A. Platform applications (@slack, @whatsapp, @teams)
+      const platforms = [
+        {
+          id: 'platform-slack',
+          plat: 'slack',
+          label: '@slack',
+          sublabel: 'Slack Platform · Dispatch across Slack channels & DMs',
+          badge: 'SLACK',
+          color: '#a855f7',
+          icon: '⚡'
+        },
+        {
+          id: 'platform-whatsapp',
+          plat: 'whatsapp',
+          label: '@whatsapp',
+          sublabel: 'WhatsApp Platform · Dispatch across WhatsApp chats & groups',
+          badge: 'WHATSAPP',
+          color: '#22c55e',
+          icon: '📱'
+        },
+        {
+          id: 'platform-teams',
+          plat: 'teams',
+          label: '@teams',
+          sublabel: 'Microsoft Teams Platform · Dispatch across Teams channels & chats',
+          badge: 'TEAMS',
+          color: '#3b82f6',
+          icon: '👥'
+        }
+      ]
+
+      for (const p of platforms) {
+        seen.add(p.plat)
+        accounts.push({
+          id: p.id,
+          label: p.label,
+          sublabel: p.sublabel,
+          badge: p.badge,
+          badgeColor: p.color,
+          icon: p.icon,
+          insertText: `${p.label} `,
+          category: 'account'
+        })
+      }
+
+      // 1B. Project Workspace Accounts (e.g. @Ashutosh-testing, @AgentWork)
       for (const s of sources) {
         if (s.enabled === false) continue
         if (s.role === 'ours') continue
         const plat = (s.platform || 'slack').toLowerCase()
         const rawName = s.workspaceName?.trim() || plat
-        const key = `${plat}:${rawName}`
-        if (seen.has(key)) continue
-        seen.add(key)
-
         const cleanToken = rawName.replace(/[^a-zA-Z0-9_-]/g, '') || plat
+        const tokenLower = cleanToken.toLowerCase()
+
+        // Skip duplicate of platform keywords
+        if (seen.has(tokenLower)) continue
+        seen.add(tokenLower)
+
         const platBadge = plat.toUpperCase()
         const badgeColor =
           plat === 'teams' ? '#3b82f6' : plat === 'whatsapp' ? '#22c55e' : plat === 'discord' ? '#5865f2' : '#a855f7'
@@ -75,25 +123,38 @@ export default function ComposerAutocompletePopover({
     }
 
     if (trigger === '#') {
-      // 2. Channel & Contact mentions
+      // 2. Channel & Contact mentions across all project sources
       const chanItems: AutocompleteItem[] = []
+      const seen = new Set<string>()
+
       for (const ch of channels) {
         if (ch.enabled === false) continue
         const isDm = Boolean(
           ch.isDm || ch.kind === 'dm' || ch.name.startsWith('@') || ch.name.toLowerCase().includes('you')
         )
         const cleanName = ch.name.replace(/^[#@]+/, '').replace(/\s*\(?you\)?$/i, '').trim() || 'channel'
+        const plat = ((ch as any).platform || 'slack').toLowerCase()
+        const key = `${plat}:${cleanName.toLowerCase()}`
+        if (seen.has(key)) continue
+        seen.add(key)
+
+        const platBadge = plat.toUpperCase()
+        const platColor =
+          plat === 'teams' ? '#3b82f6' : plat === 'whatsapp' ? '#22c55e' : plat === 'discord' ? '#5865f2' : '#a855f7'
+        const platIcon =
+          plat === 'teams' ? '👥' : plat === 'whatsapp' ? '📱' : '⚡'
+
         const symbol = isDm ? '@' : '#'
+        const typeDesc = isDm ? 'Direct Contact / Person' : (ch.isPrivate ? 'Private Channel' : 'Public Channel')
+        const permDesc = ch.agentWrite ? 'Write Authorized' : 'Read Monitored'
 
         chanItems.push({
-          id: ch.id,
+          id: ch.id || key,
           label: `${symbol}${cleanName}`,
-          sublabel: isDm
-            ? `Direct Message · ${ch.agentWrite ? 'Write Authorized' : 'Read Monitored'}`
-            : `${ch.isPrivate ? 'Private' : 'Public'} Channel · ${ch.agentWrite ? 'Write Authorized' : 'Read Monitored'}`,
-          badge: ch.agentWrite ? 'WRITE' : 'READ',
-          badgeColor: ch.agentWrite ? '#22c55e' : '#64748b',
-          icon: isDm ? '👤' : ch.isPrivate ? '🔒' : '#',
+          sublabel: `${platBadge} · ${typeDesc} · ${permDesc}`,
+          badge: `${platBadge} · ${ch.agentWrite ? 'WRITE' : 'READ'}`,
+          badgeColor: ch.agentWrite ? '#22c55e' : platColor,
+          icon: isDm ? '👤' : (ch.isPrivate ? '🔒' : platIcon),
           insertText: `#${cleanName} `,
           category: 'channel'
         })
@@ -101,7 +162,10 @@ export default function ComposerAutocompletePopover({
 
       if (!q) return chanItems
       return chanItems.filter(
-        (c) => c.label.toLowerCase().includes(q) || (c.sublabel && c.sublabel.toLowerCase().includes(q))
+        (c) =>
+          c.label.toLowerCase().includes(q) ||
+          (c.sublabel && c.sublabel.toLowerCase().includes(q)) ||
+          (c.badge && c.badge.toLowerCase().includes(q))
       )
     }
 
@@ -149,6 +213,26 @@ export default function ComposerAutocompletePopover({
           category: 'command'
         },
         {
+          id: 'cmd-help-whatsapp',
+          label: '/help-whatsapp',
+          sublabel: 'Show WhatsApp Web status, connection health, chats, and scrapers',
+          badge: 'WHATSAPP GUIDE',
+          badgeColor: '#22c55e',
+          icon: '📱',
+          insertText: '/help-whatsapp',
+          category: 'command'
+        },
+        {
+          id: 'cmd-help-teams',
+          label: '/help-teams',
+          sublabel: 'Show Microsoft Teams workspace status, tokens, and monitored channels',
+          badge: 'TEAMS GUIDE',
+          badgeColor: '#3b82f6',
+          icon: '👥',
+          insertText: '/help-teams',
+          category: 'command'
+        },
+        {
           id: 'cmd-scrape',
           label: '/scrape',
           sublabel: 'Trigger immediate background scrape & sync across watched channels',
@@ -166,6 +250,16 @@ export default function ComposerAutocompletePopover({
           badgeColor: '#64748b',
           icon: '📊',
           insertText: '/status',
+          category: 'command'
+        },
+        {
+          id: 'cmd-clear',
+          label: '/clear',
+          sublabel: 'Clear local chat history for this conversation session',
+          badge: 'SESSION',
+          badgeColor: '#ef4444',
+          icon: '🧹',
+          insertText: '/clear',
           category: 'command'
         }
       ]

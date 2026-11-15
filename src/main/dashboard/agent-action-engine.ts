@@ -76,7 +76,7 @@ export function normalizePlatformName(name?: string): string | undefined {
  * for case-insensitive matching.
  */
 export function cleanChannel(name: string): string {
-  return name.trim().replace(/^[#@]+/, '').toLowerCase()
+  return name.trim().replace(/^[#@]+/, '').replace(/_/g, ' ').toLowerCase()
 }
 
 function levenshteinDistance(a: string, b: string): number {
@@ -329,9 +329,15 @@ export function detectAgentAction(
     }
   }
 
-  // 1B. Help & Cheatsheet commands: /help, /help-slack, help, ?
+  // 1B. Help & Cheatsheet commands: /help, /help-slack, /help-whatsapp, /help-teams, help, ?
   if (/^\/(?:help-slack|help_slack)\b/i.test(p) || /^help-slack\b/i.test(p)) {
     return { type: 'show_help', platform: 'slack' }
+  }
+  if (/^\/(?:help-whatsapp|help_whatsapp)\b/i.test(p) || /^help-whatsapp\b/i.test(p)) {
+    return { type: 'show_help', platform: 'whatsapp' }
+  }
+  if (/^\/(?:help-teams|help_teams)\b/i.test(p) || /^help-teams\b/i.test(p)) {
+    return { type: 'show_help', platform: 'teams' }
   }
   if (/^\/help\b/i.test(p) || p.toLowerCase() === 'help' || p === '?') {
     return { type: 'show_help', platform: 'all' }
@@ -355,7 +361,9 @@ export function detectAgentAction(
 
     if (isAiAns || isSend) {
       const atMatch = header.match(/@([a-zA-Z0-9_-]+)/)
-      const hashMatch = header.match(/#([a-zA-Z0-9_-]+)/)
+      const hashMatch =
+        header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|post)|\/|:|$))/i) ||
+        header.match(/#([a-zA-Z0-9_-]+)/)
       const personaMatch = header.match(/\[([a-zA-Z0-9_-]+)\]/)
 
       let rawPlatform = atMatch ? atMatch[1].trim() : undefined
@@ -980,24 +988,35 @@ export async function executeAgentAction(
 
     case 'show_help': {
       const isSlackOnly = action.platform === 'slack'
+      const isWhatsAppOnly = action.platform === 'whatsapp'
+      const isTeamsOnly = action.platform === 'teams'
       const activeSources = (project.sources ?? []).filter((s) => s.enabled !== false && s.role !== 'ours')
       const allChannels = activeSources.flatMap((s) => s.channels ?? [])
       const autoReplyCount = allChannels.filter((c) => c.autoReply || (c.autoReplyPolicy && c.autoReplyPolicy !== 'disabled')).length
       const writeCount = allChannels.filter((c) => c.agentWrite).length
 
       const lines: string[] = []
-      lines.push(isSlackOnly ? '### 🚀 Cosmic Slack Smart Dispatch Cheatsheet' : '### 🚀 Cosmic Smart Dispatch & Automation Cheatsheet')
+      const headerTitle = isSlackOnly
+        ? '### 🚀 Cosmic Slack Smart Dispatch Cheatsheet'
+        : isWhatsAppOnly
+          ? '### 📱 Cosmic WhatsApp Web Smart Dispatch Cheatsheet'
+          : isTeamsOnly
+            ? '### 👥 Cosmic Microsoft Teams Smart Dispatch Cheatsheet'
+            : '### 🚀 Cosmic Smart Dispatch & Automation Cheatsheet'
+      lines.push(headerTitle)
       lines.push('')
       lines.push('#### 1. Interactive Mentions in Composer')
-      lines.push('- Type `@` — Opens floating popover of connected platform accounts (`@slack`, `@teams`, `@whatsapp`).')
+      lines.push('- Type `@` — Opens floating popover of connected platform accounts (`@slack`, `@whatsapp`, `@teams`).')
       lines.push('- Type `#` — Opens floating popover of monitored channels and direct contacts (`#agentworkprojecttesting`, `#Ashutosh`).')
-      lines.push('- Type `/` — Opens slash command menu (`/send`, `/ai-ans`, `/help`, `/help-slack`, `/scrape`, `/status`).')
+      lines.push('- Type `/` — Opens slash command menu (`/send`, `/ai-ans`, `/help`, `/help-slack`, `/help-whatsapp`, `/help-teams`, `/scrape`, `/status`, `/clear`).')
       lines.push('')
       lines.push('#### 2. Slash Commands & Verbatim Dispatch')
       lines.push('- `/send @account #channel : <message>` — Dispatches exact verbatim message following the colon (`:`) via Direct API (~150ms).')
       lines.push('- `/ai-ans @account #channel [persona] : <instruction>` — AI drafts and posts a context-grounded response using channel history (RAG).')
-      lines.push('- `/help` & `/help-slack` — Surface this interactive cheatsheet.')
+      lines.push('- `/help`, `/help-slack`, `/help-whatsapp`, `/help-teams` — Surface interactive cheatsheets.')
       lines.push('- `/scrape` — Triggers immediate background delta sync.')
+      lines.push('- `/status` — Checks active session status and token health.')
+      lines.push('- `/clear` — Clears conversation session.')
       lines.push('')
       lines.push('#### 3. 6 AI Response Personas (Available for Auto-Reply & `/ai-ans`)')
       lines.push('- `👔 Professional (Default)`: Crisp, formal enterprise tone.')

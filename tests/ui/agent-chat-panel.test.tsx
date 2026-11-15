@@ -693,7 +693,7 @@ describe('AgentChatPanel', () => {
 
     // Popover item was selected and draft updated
     await waitFor(() => {
-      expect(textarea.value).toContain('@AcmeSlack')
+      expect(textarea.value).toMatch(/@(slack|AcmeSlack)/)
     })
 
     // Assert that projectChat was NOT called on this first Enter

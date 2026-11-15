@@ -102,12 +102,34 @@ describe('agent-action-commands tests', () => {
     expect(action?.text).toBe('clarify release date')
   })
 
-  it('correctly handles /help and /help-slack', () => {
+  it('correctly handles /help, /help-slack, /help-whatsapp, /help-teams', () => {
     const helpAction = detectAgentAction('/help', dummyProject)
     expect(helpAction).toEqual({ type: 'show_help', platform: 'all' })
 
     const slackHelpAction = detectAgentAction('/help-slack', dummyProject)
     expect(slackHelpAction).toEqual({ type: 'show_help', platform: 'slack' })
+
+    const waHelpAction = detectAgentAction('/help-whatsapp', dummyProject)
+    expect(waHelpAction).toEqual({ type: 'show_help', platform: 'whatsapp' })
+
+    const teamsHelpAction = detectAgentAction('/help-teams', dummyProject)
+    expect(teamsHelpAction).toEqual({ type: 'show_help', platform: 'teams' })
+  })
+
+  it('correctly dispatches cross-platform to @teams and @whatsapp', () => {
+    const teamsAction = detectAgentAction('/send @teams #General : build passed', dummyProject)
+    expect(teamsAction).not.toBeNull()
+    expect(teamsAction?.type).toBe('send_slack')
+    expect(teamsAction?.platform).toBe('teams')
+    expect(teamsAction?.channelNameOrId).toBe('General')
+    expect(teamsAction?.text).toBe('build passed')
+
+    const waAction = detectAgentAction('/send @whatsapp #VIP_Client : invoice ready', dummyProject)
+    expect(waAction).not.toBeNull()
+    expect(waAction?.type).toBe('send_slack')
+    expect(waAction?.platform).toBe('whatsapp')
+    expect(waAction?.channelNameOrId).toBe('VIP_Client')
+    expect(waAction?.text).toBe('invoice ready')
   })
 
   it('strips conversational preamble from natural language dispatch (Image 5 scenario)', () => {

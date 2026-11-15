@@ -6,7 +6,8 @@ import type {
   DashboardProjectChatPayload,
   DashboardProjectChatSourceRef,
   DashboardProjectChatStatus,
-  ProjectSource
+  ProjectSource,
+  ProjectSourceChannel
 } from '../../../../shared/dashboard-contract'
 import ChatMarkdown from './ChatMarkdown'
 import SocialChannelSidebar from './SocialChannelSidebar'
@@ -455,7 +456,7 @@ async function copyText(text: string): Promise<boolean> {
 function isSlashCommandOrExplicitDispatch(text: string): boolean {
   const t = text.trim()
   return (
-    /^\/(?:send|ai-ans|ai-answer|help|help-slack|scrape|status)\b/i.test(t) ||
+    /^\/(?:send|ai-ans|ai-answer|help|help-slack|help-whatsapp|help-teams|scrape|status|clear)\b/i.test(t) ||
     /(?:^|\s)@\S+.*?:/.test(t) ||
     /(?:^|\s)#\S+.*?:/.test(t)
   )
@@ -622,6 +623,34 @@ export default function AgentChatPanel({
     },
     [draft, triggerPos]
   )
+
+  const allAvailableChannels = useMemo(() => {
+    if (mode === 'social' && socialSource?.channels && socialSource.channels.length > 0) {
+      return socialSource.channels.map((ch) => ({
+        ...ch,
+        platform: socialSource.platform || 'slack',
+        workspaceName: socialSource.workspaceName
+      }))
+    }
+    const list: (ProjectSourceChannel & { platform?: string; workspaceName?: string })[] = []
+    const seen = new Set<string>()
+    for (const src of sources || []) {
+      if (src.enabled === false) continue
+      for (const ch of src.channels || []) {
+        const key = `${src.platform || 'slack'}:${ch.id || ch.name}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          list.push({
+            ...ch,
+            platform: src.platform || 'slack',
+            workspaceName: src.workspaceName
+          })
+        }
+      }
+    }
+    if (list.length > 0) return list
+    return activeChannel ? [{ ...activeChannel, platform: socialSource?.platform || 'slack' }] : []
+  }, [mode, socialSource, sources, activeChannel])
 
   const handleUpdatePolicy = useCallback(
     async (policy: AutoReplyPolicy) => {
@@ -1174,6 +1203,11 @@ export default function AgentChatPanel({
     async (textOverride?: string): Promise<void> => {
       const text = (textOverride ?? draft).trim()
       if (!text || streaming || keyMissing) return
+      if (text.toLowerCase() === '/clear') {
+        setDraft('')
+        void clearChat()
+        return
+      }
       lastQuestionRef.current = text
       setDraft('')
       setFailure(null)
@@ -2157,7 +2191,7 @@ export default function AgentChatPanel({
             trigger={autocompleteTrigger}
             query={autocompleteQuery}
             sources={sources || (socialSource ? [socialSource] : [])}
-            channels={socialSource?.channels || (activeChannel ? [activeChannel] : [])}
+            channels={allAvailableChannels}
             isScoped={mode === 'social'}
             onSelect={handleSelectAutocomplete}
             onClose={() => setAutocompleteTrigger(null)}
