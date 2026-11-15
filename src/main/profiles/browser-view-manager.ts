@@ -1,76 +1,49 @@
-import { WebContentsView, Menu, MenuItem, app, session, type BrowserWindow, type Rectangle } from 'electron'
+import {
+  type BrowserWindow,
+  type Rectangle,
+  WebContentsView
+} from 'electron'
 import type { PassiveNetworkMonitor } from '../network/passive-network-monitor'
 import { join } from 'node:path'
-import { readdirSync, readFileSync, existsSync } from 'node:fs'
-import type { AppId, AvailableWorkspace, DiscoveredWorkspace } from '../../shared/types'
+import type { AppId, AvailableWorkspace, DiscoveredWorkspace, WorkspaceThemePayload } from '../../shared/types'
 import {
-  isSlackPlaceholderName,
-  parseSlackClientPath,
-  parseSlackTeamDomain,
   parseTeamIdFromSlackClientUrl,
   resolvePinnedOpenUrl,
-  slackClientUrlForConversation,
   slackClientUrlForTeam
 } from '../../shared/slack-url'
 import { log } from '../logging'
 import {
-  canonicalizeTeamsWorkspaceId,
-  DISCOVER_TEAMS_WORKSPACES_SCRIPT,
-  DISCOVER_WORKSPACES_SCRIPT,
-  isTeamsPersonalTenantId,
-  normalizeDiscoveredWorkspaces,
-  normalizeTeamsDiscoveredWorkspaces,
-  READ_SLACK_CONTEXT_SCRIPT,
-  READ_SLACK_WORKSPACE_NAME_SCRIPT,
-  READ_TEAMS_ORG_NAME_SCRIPT
-} from './discover-workspaces'
-import { SAMPLE_SLACK_THEME_SCRIPT } from './theme-sample'
-import type { WorkspaceThemePayload } from '../../shared/types'
-import {
   applySlackWebContentsTweaks,
   applyTeamsWebContentsTweaks,
   applyWhatsAppWebContentsTweaks,
+  cardSessionWebPreferences,
   homeUrlForApp,
   injectHideDmCss,
-  isMicrosoftSignedOutUrl,
   isTeamsSignedInUrl,
   normalizeTeamsOpenUrl,
-  partitionForProfile,
   partitionForCard,
+  partitionForProfile,
   profileSessionWebPreferences,
-  cardSessionWebPreferences,
   SLACK_CLIENT_URL,
   TEAMS_HOME_URL,
   WHATSAPP_WEB_URL
 } from './session-partition'
-import { parseUnreadFromTitle, READ_PAGE_UNREAD_SCRIPT, unreadKey } from './unread-from-title'
 import { syncGoogleSessionFromProfileToCard } from './google-session-sync'
-import { VERIFY_TEAMS_SESSION_SCRIPT } from './teams-first-login-flow'
-import { VERIFY_WHATSAPP_SESSION_SCRIPT } from './whatsapp-login-flow'
+import { wireNetworkAndContextMenu } from './view-context-menu'
+import { ViewUnreadPoller } from './view-unread-poller'
+import { ViewThemeSampler } from './view-theme-sampler'
+import { WorkspaceDiscoveryRunner } from './workspace-discovery-runner'
+import { ViewWorkspaceObserver } from './view-workspace-observer'
+import { CustomLinkManager, customLinkKey } from './custom-link-manager'
+import {
+  checkCardSessionAuthenticated,
+  detectCardPartitionSlackTeam
+} from './card-session-verifier'
+import { cardViewKey, resolveViewForApp, viewKey } from './view-resolver'
+import { readPageTitleFromView, readSlackContextFromView } from './view-page-reader'
+import { createCardWebEmbedView, navigateCardEmbedApp } from './card-embed-runner'
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function safeHostname(urlString: string): string {
-  try {
-    return new URL(urlString).hostname
-  } catch {
-    return ''
-  }
-}
-
-export function viewKey(profileId: string, appId: AppId): string {
-  return `${profileId}:${appId}`
-}
-
-export function cardViewKey(projectId: string, appId: AppId): string {
-  return `card:${projectId}:${appId}`
-}
-
-export function customLinkKey(profileId: string, linkId: string): string {
-  return `link:${profileId}:${linkId}`
-}
+export { viewKey, cardViewKey, customLinkKey }
 
 export type WorkspaceSeenHandler = (
   profileId: string,
@@ -110,19 +83,58 @@ export class BrowserViewManager {
   private embedHidden = false
   private workspaceSeenHandler: WorkspaceSeenHandler | null = null
   private cardWorkspaceSeenHandler: CardWorkspaceSeenHandler | null = null
-  private themeHandler: ((payload: WorkspaceThemePayload) => void) | null = null
-  private unreadHandler: ((counts: Record<string, number>) => void) | null = null
-  private readonly unreadCounts = new Map<string, number>()
-  private readonly captureWired = new Set<string>()
-  private readonly unreadWired = new Set<string>()
-  private unreadPollTimer: ReturnType<typeof setInterval> | null = null
-  private unreadEmitTimer: ReturnType<typeof setTimeout> | null = null
   private activityHandler: (() => void) | null = null
-  private readonly captureDebounce = new Map<string, ReturnType<typeof setTimeout>>()
-  private themeSampleTimer: ReturnType<typeof setTimeout> | null = null
-  private lastEmittedThemeKey: string | null = null
   private networkMonitor: PassiveNetworkMonitor | null = null
   private getMainWindowFn: (() => BrowserWindow | null) | null = null
+
+  private readonly unreadPoller: ViewUnreadPoller
+  private readonly themeSampler: ViewThemeSampler
+  private readonly workspaceObserver: ViewWorkspaceObserver
+  private readonly discoveryRunner: WorkspaceDiscoveryRunner
+  private readonly customLinkManager: CustomLinkManager
+
+  constructor() {
+    this.unreadPoller = new ViewUnreadPoller(() => this.views)
+    this.themeSampler = new ViewThemeSampler(
+      (k) => this.views.get(k),
+      () => this.activeKey
+    )
+    this.workspaceObserver = new ViewWorkspaceObserver({
+      getCardWorkspaceSeenHandler: () => this.cardWorkspaceSeenHandler,
+      getWorkspaceSeenHandler: () => this.workspaceSeenHandler,
+      isCardSessionAuthenticated: (projId, appId) => this.isCardSessionAuthenticated(projId, appId),
+      getCurrentCardUrl: (projId, appId) => this.getCurrentCardUrl(projId, appId),
+      getCurrentUrl: (profId, appId) => this.getCurrentUrl(profId, appId),
+      getCurrentTeamId: (profId, appId) => this.getCurrentTeamId(profId, appId),
+      readSlackContext: (profId, projId) => this.readSlackContext(profId, projId),
+      readPageTitle: (profId, appId, projId) => this.readPageTitle(profId, appId, projId)
+    })
+    this.discoveryRunner = new WorkspaceDiscoveryRunner({
+      getOrCreate: (profId, appId) => this.getOrCreate(profId, appId),
+      getView: (k) => this.views.get(k),
+      getCurrentTeamId: (profId, appId) => this.getCurrentTeamId(profId, appId),
+      getCurrentUrl: (profId, appId) => this.getCurrentUrl(profId, appId),
+      readPageTitle: (profId, appId) => this.readPageTitle(profId, appId),
+      navigateToWorkspace: (profId, appId, input) => this.navigateToWorkspace(profId, appId, input)
+    })
+    this.customLinkManager = new CustomLinkManager({
+      getView: (k) => this.views.get(k),
+      setView: (k, v) => this.views.set(k, v),
+      deleteView: (k) => this.views.delete(k),
+      getActiveKey: () => this.activeKey,
+      setActiveKey: (k) => {
+        this.activeKey = k
+      },
+      getCardEmbedKey: () => this.cardEmbedKey,
+      clearCardEmbed: (win) => this.clearCardSlackEmbed(win),
+      setLastBounds: (b) => {
+        this.lastBounds = b
+      },
+      isEmbedHidden: () => this.embedHidden,
+      noteActivity: () => this.noteActivity(),
+      resetLastEmittedThemeKey: () => this.themeSampler.resetLastEmittedThemeKey()
+    })
+  }
 
   setNetworkMonitor(monitor: PassiveNetworkMonitor): void {
     this.networkMonitor = monitor
@@ -132,88 +144,22 @@ export class BrowserViewManager {
     this.getMainWindowFn = fn
   }
 
-  private wireNetworkAndContextMenu(view: WebContentsView, partitionKey: string): void {
-    if (this.networkMonitor) {
-      this.networkMonitor.attachToSession(view.webContents.session, partitionKey)
-    }
-
-    view.webContents.on('context-menu', (_event, params) => {
-      const menu = new Menu()
-
-      menu.append(
-        new MenuItem({
-          label: 'Inspect Element',
-          click: () => {
-            view.webContents.inspectElement(params.x, params.y)
-            if (!view.webContents.isDevToolsOpened()) {
-              view.webContents.openDevTools({ mode: 'detach' })
-            }
-          }
-        })
-      )
-
-      menu.append(new MenuItem({ type: 'separator' }))
-
-      menu.append(
-        new MenuItem({
-          label: '⚡ View Live APIs (GET/POST/PUT/DELETE)',
-          click: () => {
-            const win = this.getMainWindowFn ? this.getMainWindowFn() : null
-            if (win && !win.isDestroyed()) {
-              win.webContents.send('open-live-api-drawer', { partitionKey, tab: 'apis' })
-            }
-          }
-        })
-      )
-
-      menu.append(
-        new MenuItem({
-          label: '📜 View Page Activity Logs',
-          click: () => {
-            const win = this.getMainWindowFn ? this.getMainWindowFn() : null
-            if (win && !win.isDestroyed()) {
-              win.webContents.send('open-live-api-drawer', { partitionKey, tab: 'logs' })
-            }
-          }
-        })
-      )
-
-      menu.append(
-        new MenuItem({
-          label: '🔑 Inspect Auth & Session Tokens',
-          click: () => {
-            const win = this.getMainWindowFn ? this.getMainWindowFn() : null
-            if (win && !win.isDestroyed()) {
-              win.webContents.send('open-live-api-drawer', { partitionKey, tab: 'auth' })
-            }
-          }
-        })
-      )
-
-      menu.append(new MenuItem({ type: 'separator' }))
-
-      menu.append(
-        new MenuItem({
-          label: 'Reload Page',
-          accelerator: 'CmdOrCtrl+R',
-          click: () => view.webContents.reload()
-        })
-      )
-
-      menu.popup()
-    })
-  }
-
   setActivityHandler(handler: (() => void) | null): void {
     this.activityHandler = handler
   }
 
   getExistingView(profileId: string, appId: AppId): WebContentsView | null {
-    return this.views.get(viewKey(profileId, appId)) ?? null
+    const key = viewKey(profileId, appId)
+    const view = this.views.get(key)
+    if (!view || view.webContents.isDestroyed()) {
+      return null
+    }
+    return view
   }
 
   getExistingCardView(projectId: string, appId: AppId): WebContentsView | null {
-    const view = this.views.get(cardViewKey(projectId, appId))
+    const key = cardViewKey(projectId, appId)
+    const view = this.views.get(key)
     if (!view || view.webContents.isDestroyed()) {
       return null
     }
@@ -221,92 +167,7 @@ export class BrowserViewManager {
   }
 
   findViewForApp(appId: AppId, projectId?: string, profileId?: string): WebContentsView | null {
-    const isLoadedForApp = (v: WebContentsView | null | undefined): boolean => {
-      if (!v || v.webContents.isDestroyed()) return false
-      try {
-        const url = v.webContents.getURL() || ''
-        if (!url || url === 'about:blank') return false
-        if (appId === 'teams') {
-          return (
-            url.includes('teams.live.com') ||
-            url.includes('teams.microsoft.com') ||
-            url.includes('teams.cloud.microsoft')
-          )
-        }
-        if (appId === 'whatsapp') {
-          return url.includes('web.whatsapp.com')
-        }
-        if (appId === 'slack') {
-          return url.includes('slack.com')
-        }
-        return true
-      } catch {
-        return false
-      }
-    }
-
-    // 1. If currently embedded card view matches this appId and is loaded, prioritize it
-    if (this.cardEmbedKey) {
-      const activeCardView = this.views.get(this.cardEmbedKey)
-      if (
-        activeCardView &&
-        !activeCardView.webContents.isDestroyed() &&
-        (this.cardEmbedKey.endsWith(`-${appId}`) || this.cardEmbedKey.includes(`-${appId}`)) &&
-        (!projectId || this.cardEmbedKey.includes(projectId))
-      ) {
-        if (isLoadedForApp(activeCardView)) {
-          return activeCardView
-        }
-      }
-    }
-
-    // 2. Check card view for project if loaded
-    if (projectId) {
-      const cardView = this.views.get(cardViewKey(projectId, appId))
-      if (cardView && !cardView.webContents.isDestroyed() && isLoadedForApp(cardView)) {
-        return cardView
-      }
-    }
-
-    // 3. Check profile view if loaded
-    if (profileId) {
-      const profileView = this.views.get(viewKey(profileId, appId))
-      if (profileView && !profileView.webContents.isDestroyed() && isLoadedForApp(profileView)) {
-        return profileView
-      }
-    }
-
-    // 4. Check any view for this appId that is loaded
-    for (const [key, view] of this.views.entries()) {
-      if (
-        (key.endsWith(`:${appId}`) || key.includes(`-${appId}`)) &&
-        !view.webContents.isDestroyed() &&
-        isLoadedForApp(view)
-      ) {
-        return view
-      }
-    }
-
-    // 5. Fallback if not yet loaded: project cardView first, then profileView
-    if (projectId) {
-      const cardView = this.views.get(cardViewKey(projectId, appId))
-      if (cardView && !cardView.webContents.isDestroyed()) return cardView
-    }
-    if (profileId) {
-      const profileView = this.views.get(viewKey(profileId, appId))
-      if (profileView && !profileView.webContents.isDestroyed()) return profileView
-    }
-
-    // 6. Final fallback: any view matching appId
-    for (const [key, view] of this.views.entries()) {
-      if (
-        (key.endsWith(`:${appId}`) || key.includes(`-${appId}`)) &&
-        !view.webContents.isDestroyed()
-      ) {
-        return view
-      }
-    }
-    return null
+    return resolveViewForApp(this.views, this.cardEmbedKey, appId, projectId, profileId)
   }
 
   noteActivity(): void {
@@ -322,24 +183,15 @@ export class BrowserViewManager {
   }
 
   setThemeHandler(handler: ((payload: WorkspaceThemePayload) => void) | null): void {
-    this.themeHandler = handler
+    this.themeSampler.setThemeHandler(handler)
   }
 
-  private unreadPollInFlight = false
-
   setUnreadHandler(handler: ((counts: Record<string, number>) => void) | null): void {
-    this.unreadHandler = handler
-    if (handler) {
-      void this.pollAllUnread()
-      this.emitUnread()
-      if (!this.unreadPollTimer) {
-        this.unreadPollTimer = setInterval(() => void this.pollAllUnread(), 2_000)
-      }
-    }
+    this.unreadPoller.setUnreadHandler(handler)
   }
 
   getUnreadCounts(): Record<string, number> {
-    return Object.fromEntries(this.unreadCounts)
+    return this.unreadPoller.getUnreadCounts()
   }
 
   getActiveKey(): string | null {
@@ -350,199 +202,12 @@ export class BrowserViewManager {
     return this.secondaryKey
   }
 
-  private emitUnread(): void {
-    this.unreadHandler?.(this.getUnreadCounts())
-  }
-
-  private scheduleEmitUnread(): void {
-    if (this.unreadEmitTimer) return
-    this.unreadEmitTimer = setTimeout(() => {
-      this.unreadEmitTimer = null
-      this.emitUnread()
-    }, 120)
-  }
-
-  private setUnread(profileId: string, appId: AppId, count: number, emit = true): boolean {
-    const key = unreadKey(profileId, appId)
-    const prev = this.unreadCounts.get(key) ?? 0
-    const next = Math.max(0, count)
-    if (prev === next) return false
-    this.unreadCounts.set(key, next)
-    if (emit) this.scheduleEmitUnread()
-    return true
-  }
-
-  private async pollAllUnread(): Promise<void> {
-    if (this.unreadPollInFlight) return
-    this.unreadPollInFlight = true
-    let changed = false
-    try {
-      for (const [key, view] of this.views) {
-        if (view.webContents.isDestroyed()) continue
-        // Ignore custom links
-        if (key.startsWith('link:')) continue
-        let profileId: string
-        let appId: AppId
-
-        if (key.startsWith('card:')) {
-          // card:${projectId}:${appId}
-          const parts = key.split(':')
-          if (parts.length < 3) continue
-          profileId = parts.slice(0, 2).join(':') // e.g. 'card:proj-123'
-          appId = parts[2] as AppId
-        } else {
-          const sep = key.lastIndexOf(':')
-          if (sep < 0) continue
-          profileId = key.slice(0, sep)
-          appId = key.slice(sep + 1) as AppId
-        }
-        if (!profileId || !appId) continue
-        try {
-          const title = view.webContents.getTitle()
-          let count = parseUnreadFromTitle(title, appId)
-          try {
-            const fromPage = (await view.webContents.executeJavaScript(
-              READ_PAGE_UNREAD_SCRIPT,
-              true
-            )) as unknown
-            // -1 = channel sidebar not in DOM yet — keep title. Otherwise page is source of truth
-            // so Slack's Activity/workspace "3" in the tab title cannot stick as unread.
-            if (typeof fromPage === 'number' && fromPage >= 0) {
-              count = fromPage
-            }
-          } catch {
-            /* page may not be ready */
-          }
-          if (this.setUnread(profileId, appId, count, false)) {
-            changed = true
-          }
-        } catch {
-          /* ignore */
-        }
-      }
-      if (changed) this.emitUnread()
-    } finally {
-      this.unreadPollInFlight = false
-    }
-  }
-
-  private wireUnread(profileId: string, appId: AppId, view: WebContentsView): void {
-    const key = viewKey(profileId, appId)
-    if (this.unreadWired.has(key)) return
-    this.unreadWired.add(key)
-    const apply = (): void => {
-      if (view.webContents.isDestroyed()) return
-      void this.pollAllUnread()
-    }
-    view.webContents.on('page-title-updated', apply)
-    view.webContents.on('did-finish-load', apply)
-    view.webContents.on('dom-ready', apply)
-    apply()
-  }
-
-  /**
-   * Debounced Slack theme sample — runs at most once per activate burst.
-   * Skips IPC when colors/mode are unchanged.
-   */
   sampleAndEmitSlackTheme(profileId: string, teamId?: string): void {
-    if (this.themeSampleTimer) {
-      clearTimeout(this.themeSampleTimer)
-      this.themeSampleTimer = null
-    }
-    this.themeSampleTimer = setTimeout(() => {
-      this.themeSampleTimer = null
-      void this.runSlackThemeSample(profileId, teamId)
-    }, 450)
-  }
-
-  private async runSlackThemeSample(profileId: string, teamId?: string): Promise<void> {
-    if (!this.themeHandler) return
-    const view = this.views.get(viewKey(profileId, 'slack'))
-    if (!view || view.webContents.isDestroyed()) return
-    // Only sample when this Slack view is the active embed.
-    if (this.activeKey !== viewKey(profileId, 'slack')) return
-
-    try {
-      const raw = (await view.webContents.executeJavaScript(SAMPLE_SLACK_THEME_SCRIPT, true)) as {
-        accent?: string
-        sidebar?: string
-        mode?: string
-      }
-      const accentRaw =
-        typeof raw?.accent === 'string' && /^#[0-9a-f]{6}$/i.test(raw.accent)
-          ? raw.accent
-          : '#7a6b8a'
-      const sidebarRaw =
-        typeof raw?.sidebar === 'string' && /^#[0-9a-f]{6}$/i.test(raw.sidebar)
-          ? raw.sidebar
-          : '#1a1820'
-      const mode: 'light' | 'dark' = raw?.mode === 'light' ? 'light' : 'dark'
-
-      const hexLum = (hex: string): number => {
-        const r = Number.parseInt(hex.slice(1, 3), 16) / 255
-        const g = Number.parseInt(hex.slice(3, 5), 16) / 255
-        const b = Number.parseInt(hex.slice(5, 7), 16) / 255
-        const f = (c: number): number =>
-          c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-      }
-      // Drop white / near-white leaks from Slack's main pane.
-      const accent = hexLum(accentRaw) > 0.72 ? '#7a6b8a' : accentRaw
-      const sidebar =
-        hexLum(sidebarRaw) > 0.72 ? (mode === 'light' ? '#ebe6ef' : '#1a1820') : sidebarRaw
-      const key = `${profileId}|${teamId ?? ''}|${accent}|${sidebar}|${mode}`
-      if (key === this.lastEmittedThemeKey) return
-      this.lastEmittedThemeKey = key
-      this.themeHandler({
-        profileId,
-        appId: 'slack',
-        teamId,
-        accent,
-        sidebar,
-        mode
-      })
-      log.info('slack theme sampled', { profileId, teamId, accent, sidebar, mode })
-    } catch (err) {
-      log.warn('slack theme sample failed', { profileId, err: String(err) })
-    }
+    this.themeSampler.sampleAndEmitSlackTheme(profileId, teamId)
   }
 
   emitDefaultTheme(profileId: string, appId: AppId | 'default' = 'default'): void {
-    const payload: WorkspaceThemePayload =
-      appId === 'teams'
-        ? {
-            profileId,
-            appId,
-            accent: '#6264a7',
-            sidebar: '#1b1f3b',
-            mode: 'dark'
-          }
-        : appId === 'whatsapp'
-          ? {
-              profileId,
-              appId,
-              accent: '#25d366',
-              sidebar: '#111b21',
-              mode: 'dark'
-            }
-          : appId === 'slack'
-            ? {
-                profileId,
-                appId,
-                accent: '#7a6b8a',
-                sidebar: '#1a1820',
-                mode: 'dark'
-              }
-            : {
-                profileId,
-                appId: 'default',
-                accent: '#2bac76',
-                sidebar: '#141a24'
-              }
-    const key = `${payload.appId}|${payload.accent}|${payload.sidebar}|${payload.mode ?? ''}`
-    if (key === this.lastEmittedThemeKey) return
-    this.lastEmittedThemeKey = key
-    this.themeHandler?.(payload)
+    this.themeSampler.emitDefaultTheme(profileId, appId)
   }
 
   static partitionFor(profileId: string, appId: AppId = 'slack'): string {
@@ -576,7 +241,6 @@ export class BrowserViewManager {
       webPreferences: profileSessionWebPreferences(profileId, appId)
     })
     view.setBackgroundColor(appId === 'whatsapp' ? '#111B21' : '#0C0D11')
-
     view.webContents.setZoomFactor(1)
 
     if (appId === 'teams') {
@@ -590,13 +254,17 @@ export class BrowserViewManager {
     view.webContents.on('dom-ready', () => {
       if (appId === 'slack') {
         injectHideDmCss(view.webContents)
-        // Title updates are handled via Electron page-title-updated — no in-page poll.
       }
     })
 
-    this.wirePassiveCapture(profileId, appId, view)
-    this.wireUnread(profileId, appId, view)
-    this.wireNetworkAndContextMenu(view, partitionForProfile(profileId, appId))
+    this.workspaceObserver.wirePassiveCapture(profileId, appId, view, key)
+    this.unreadPoller.wireUnread(profileId, appId, view)
+    wireNetworkAndContextMenu(
+      view,
+      partitionForProfile(profileId, appId),
+      this.networkMonitor,
+      this.getMainWindowFn
+    )
 
     if (!options?.deferLoad) {
       void view.webContents.loadURL(homeUrlForApp(appId))
@@ -641,8 +309,13 @@ export class BrowserViewManager {
       applySlackWebContentsTweaks(view.webContents)
     }
 
-    this.wireCardPassiveCapture(projectId, appId, view)
-    this.wireNetworkAndContextMenu(view, partitionForCard(projectId, appId))
+    this.workspaceObserver.wireCardPassiveCapture(projectId, appId, view, key)
+    wireNetworkAndContextMenu(
+      view,
+      partitionForCard(projectId, appId),
+      this.networkMonitor,
+      this.getMainWindowFn
+    )
 
     view.webContents.on('dom-ready', () => {
       if (appId === 'slack') {
@@ -684,7 +357,7 @@ export class BrowserViewManager {
           `Slack did not open "${label}". Sync workspaces, or open it with Slack’s Open button first.`
         )
       }
-      await this.emitWorkspaceSeen(profileId, appId)
+      await this.workspaceObserver.emitWorkspaceSeen(profileId, appId)
       void this.sampleAndEmitSlackTheme(profileId, landedTeamId)
       return landedTeamId
     }
@@ -696,182 +369,29 @@ export class BrowserViewManager {
         `Teams did not open "${label}". Sign in to Teams first, then Sync workspaces.`
       )
     }
-    await this.emitWorkspaceSeen(profileId, appId)
+    await this.workspaceObserver.emitWorkspaceSeen(profileId, appId)
     this.emitDefaultTheme(profileId, 'teams')
     return input.teamId
   }
 
   async waitForSlackTeamId(profileId: string, timeoutMs: number): Promise<string | null> {
-    const deadline = Date.now() + timeoutMs
-    while (Date.now() < deadline) {
-      const teamId = this.getCurrentTeamId(profileId, 'slack')
-      if (teamId) {
-        return teamId
-      }
-      await sleep(250)
-    }
-    return this.getCurrentTeamId(profileId, 'slack')
+    return this.discoveryRunner.waitForSlackTeamId(profileId, timeoutMs)
   }
 
   async waitForTeamsLoggedIn(profileId: string, timeoutMs: number): Promise<boolean> {
-    const deadline = Date.now() + timeoutMs
-    while (Date.now() < deadline) {
-      const url = this.getCurrentUrl(profileId, 'teams')
-      if (url && isTeamsSignedInUrl(url)) {
-        return true
-      }
-      await sleep(250)
-    }
-    const url = this.getCurrentUrl(profileId, 'teams')
-    return Boolean(url && isTeamsSignedInUrl(url))
+    return this.discoveryRunner.waitForTeamsLoggedIn(profileId, timeoutMs)
   }
 
-  /** After Microsoft login in the same partition, force embed back onto Teams app. */
   async ensureTeamsAppLoaded(profileId: string): Promise<void> {
-    const view = this.getOrCreate(profileId, 'teams')
-    if (view.webContents.isDestroyed()) {
-      return
-    }
-    const url = view.webContents.getURL()
-    if (!url || isMicrosoftSignedOutUrl(url) || !isTeamsSignedInUrl(url)) {
-      log.info('reloading Teams embed after auth', { profileId, from: url?.slice(0, 120) })
-      await view.webContents.loadURL(TEAMS_HOME_URL)
-    }
+    return this.discoveryRunner.ensureTeamsAppLoaded(profileId)
   }
 
   async discoverWorkspaces(profileId: string, appId: AppId): Promise<DiscoveredWorkspace[]> {
-    const view = this.views.get(viewKey(profileId, appId)) ?? this.getOrCreate(profileId, appId)
-    if (view.webContents.isDestroyed()) {
-      return []
-    }
-    try {
-      const script =
-        appId === 'teams' ? DISCOVER_TEAMS_WORKSPACES_SCRIPT : DISCOVER_WORKSPACES_SCRIPT
-      const raw = await view.webContents.executeJavaScript(script, true)
-      return appId === 'teams'
-        ? normalizeTeamsDiscoveredWorkspaces(raw)
-        : normalizeDiscoveredWorkspaces(raw)
-    } catch (err) {
-      log.warn('discover workspaces failed', { profileId, appId, err: String(err) })
-      return []
-    }
+    return this.discoveryRunner.discoverWorkspaces(profileId, appId)
   }
 
   async syncWorkspaces(profileId: string, appId: AppId): Promise<AvailableWorkspace[]> {
-    if (appId === 'whatsapp') {
-      return []
-    }
-    const view = this.getOrCreate(profileId, appId)
-    let candidates = await this.discoverWorkspaces(profileId, appId)
-
-    if (candidates.length === 0) {
-      try {
-        await view.webContents.loadURL(homeUrlForApp(appId))
-        await sleep(2000)
-        candidates = await this.discoverWorkspaces(profileId, appId)
-      } catch (err) {
-        log.warn('sync bootstrap navigation failed', { profileId, appId, err: String(err) })
-      }
-    }
-
-    const now = new Date().toISOString()
-    const collected: AvailableWorkspace[] = []
-    const seen = new Set<string>()
-
-    for (const candidate of candidates) {
-      try {
-        let teamId = candidate.teamId
-        let teamName = candidate.teamName
-        const teamDomain = candidate.teamDomain
-        let openUrl = candidate.openUrl
-
-        if (appId === 'slack') {
-          if (!teamId) {
-            teamId = await this.navigateToWorkspace(profileId, appId, {
-              teamId: teamDomain ? `domain:${teamDomain}` : 'pending',
-              openUrl: candidate.openUrl,
-              teamDomain,
-              teamName: candidate.teamName
-            })
-            teamName = (await this.readPageTitle(profileId, appId)) || candidate.teamName || teamId
-            const landed = this.getCurrentUrl(profileId, appId)
-            const loc = landed ? parseSlackClientPath(landed) : null
-            openUrl = slackClientUrlForConversation(teamId, loc?.conversationId)
-          } else {
-            const loc = parseSlackClientPath(candidate.openUrl || '')
-            openUrl = slackClientUrlForConversation(teamId, loc?.conversationId)
-          }
-        } else {
-          // Teams: only real tenants or a single personal home session — never hash random URLs.
-          if (!teamId || (/^teams-/i.test(teamId) && teamId !== 'teams-home')) {
-            continue
-          }
-          openUrl = normalizeTeamsOpenUrl(candidate.openUrl || TEAMS_HOME_URL)
-          if (teamId === 'teams-home') {
-            openUrl = TEAMS_HOME_URL
-            const readName = await this.readPageTitle(profileId, appId)
-            teamName =
-              (readName && !/^microsoft teams$/i.test(readName) ? readName : null) ||
-              (candidate.teamName && !/^microsoft teams$/i.test(candidate.teamName)
-                ? candidate.teamName
-                : null) ||
-              'Personal'
-          } else {
-            try {
-              await this.navigateToWorkspace(profileId, appId, {
-                teamId,
-                openUrl,
-                teamName: candidate.teamName
-              })
-              const readName = await this.readPageTitle(profileId, appId)
-              teamName =
-                (readName && !/^microsoft teams$/i.test(readName) ? readName : null) ||
-                (candidate.teamName && !/^microsoft teams$/i.test(candidate.teamName)
-                  ? candidate.teamName
-                  : null) ||
-                `Org ${teamId.replace(/^tenant-/i, '').slice(0, 8)}`
-              openUrl = this.getCurrentUrl(profileId, appId) || openUrl
-            } catch {
-              openUrl = candidate.openUrl || TEAMS_HOME_URL
-              teamName =
-                candidate.teamName && !/^microsoft teams$/i.test(candidate.teamName)
-                  ? candidate.teamName
-                  : `Org ${String(teamId)
-                      .replace(/^tenant-/i, '')
-                      .slice(0, 8)}`
-            }
-          }
-        }
-
-        if (!teamId || seen.has(teamId)) {
-          continue
-        }
-        seen.add(teamId)
-        collected.push({
-          teamId,
-          teamName: teamName || teamId,
-          openUrl,
-          lastSeenAt: now,
-          ...(teamDomain ? { teamDomain } : {})
-        })
-      } catch (err) {
-        log.warn('sync candidate failed', {
-          profileId,
-          appId,
-          candidate: candidate.openUrl,
-          err: String(err)
-        })
-      }
-    }
-
-    log.info('workspace sync finished', { profileId, appId, count: collected.length })
-    return collected.map((ws) => {
-      // Prefer human names over bare ids when we already have a better label elsewhere
-      if (appId === 'slack' && ws.teamName === ws.teamId && ws.teamDomain) {
-        return { ...ws, teamName: ws.teamDomain }
-      }
-      return ws
-    })
+    return this.discoveryRunner.syncWorkspaces(profileId, appId)
   }
 
   async readSlackContext(
@@ -879,50 +399,12 @@ export class BrowserViewManager {
     projectId?: string
   ): Promise<{ workspaceName: string | null; channelName: string | null }> {
     const key = projectId ? cardViewKey(projectId, 'slack') : viewKey(profileId, 'slack')
-    const view = this.views.get(key)
-    if (!view || view.webContents.isDestroyed()) {
-      return { workspaceName: null, channelName: null }
-    }
-    try {
-      const raw = (await view.webContents.executeJavaScript(READ_SLACK_CONTEXT_SCRIPT, true)) as {
-        workspaceName?: unknown
-        channelName?: unknown
-      }
-      const workspaceName =
-        typeof raw?.workspaceName === 'string' && raw.workspaceName.trim()
-          ? raw.workspaceName.trim()
-          : null
-      const channelName =
-        typeof raw?.channelName === 'string' && raw.channelName.trim()
-          ? raw.channelName.trim()
-          : null
-      return { workspaceName, channelName }
-    } catch {
-      return { workspaceName: null, channelName: null }
-    }
+    return readSlackContextFromView(this.views.get(key))
   }
 
   async readPageTitle(profileId: string, appId: AppId, projectId?: string): Promise<string | null> {
     const key = projectId ? cardViewKey(projectId, appId) : viewKey(profileId, appId)
-    const view = this.views.get(key)
-    if (!view || view.webContents.isDestroyed()) {
-      return null
-    }
-    try {
-      const script =
-        appId === 'teams' ? READ_TEAMS_ORG_NAME_SCRIPT : READ_SLACK_WORKSPACE_NAME_SCRIPT
-      const name = await view.webContents.executeJavaScript(script, true)
-      if (typeof name === 'string' && name.trim()) {
-        return name.trim()
-      }
-      const title = await view.webContents.executeJavaScript(
-        `document.title.replace(/\\s*[—–-|]\\s*(Slack|Microsoft Teams|Teams)\\s*$/i, '').trim()`,
-        true
-      )
-      return typeof title === 'string' && title.trim() ? title.trim() : null
-    } catch {
-      return null
-    }
+    return readPageTitleFromView(this.views.get(key), appId)
   }
 
   getCurrentCardUrl(projectId: string, appId: AppId): string | null {
@@ -941,20 +423,10 @@ export class BrowserViewManager {
     if (appId === 'slack') {
       return parseTeamIdFromSlackClientUrl(url)
     }
-    try {
-      const u = new URL(url)
-      if (u.hostname.toLowerCase().includes('teams.live.com')) {
-        return 'teams-home'
-      }
-      const tenant = u.searchParams.get('tenantId') || u.searchParams.get('tenant')
-      if (tenant && /^[0-9a-f-]{8,}$/i.test(tenant)) {
-        const id = `tenant-${tenant.toLowerCase()}`
-        return isTeamsPersonalTenantId(id) ? 'teams-home' : id
-      }
-    } catch {
-      /* ignore */
+    if (appId === 'teams') {
+      return isTeamsSignedInUrl(url) ? parseTeamIdFromSlackClientUrl(url) || 'teams-home' : null
     }
-    return 'teams-home'
+    return null
   }
 
   getCurrentUrl(profileId: string, appId: AppId): string | null {
@@ -965,7 +437,6 @@ export class BrowserViewManager {
     return view.webContents.getURL()
   }
 
-  /** Used by embed-first WhatsApp / Google / Slack pane login to poll the live view. */
   getWebContents(
     profileId: string,
     appId: AppId,
@@ -979,260 +450,8 @@ export class BrowserViewManager {
     return view.webContents
   }
 
-  private async emitWorkspaceSeen(profileId: string, appId: AppId): Promise<void> {
-    if (!this.workspaceSeenHandler) {
-      return
-    }
-    if (appId === 'whatsapp') {
-      return
-    }
-    const url = this.getCurrentUrl(profileId, appId)
-    if (!url) {
-      return
-    }
-
-    if (appId === 'slack') {
-      const loc = parseSlackClientPath(url)
-      const teamId = loc?.teamId
-      if (!teamId) {
-        return
-      }
-      const context = await this.readSlackContext(profileId)
-      const title = context.workspaceName || (await this.readPageTitle(profileId, appId))
-      const teamDomain = parseSlackTeamDomain(url) ?? undefined
-      const looksLikeId = isSlackPlaceholderName(title)
-      const teamName =
-        (title && !looksLikeId ? title : null) || teamDomain || context.workspaceName || teamId
-      const openUrl = slackClientUrlForConversation(teamId, loc.conversationId)
-      await this.workspaceSeenHandler(profileId, appId, {
-        teamId,
-        teamName,
-        openUrl,
-        teamDomain,
-        ...(context.channelName ? { lastChannelName: context.channelName } : {})
-      })
-      return
-    }
-
-    if (!isTeamsSignedInUrl(url)) {
-      return
-    }
-    const title = await this.readPageTitle(profileId, appId)
-    const rawTeamId = this.getCurrentTeamId(profileId, appId) || 'teams-home'
-    // Personal / consumer directory → single stable home row (never a parallel tenant clone).
-    const teamId = canonicalizeTeamsWorkspaceId(rawTeamId)
-    const genericTitle =
-      !title || /^(microsoft teams|teams|chat|teams org|organization|personal)$/i.test(title)
-    const teamName =
-      teamId === 'teams-home'
-        ? 'Personal'
-        : !genericTitle
-          ? title
-          : `Org ${teamId.replace(/^tenant-/i, '').slice(0, 8)}`
-    await this.workspaceSeenHandler(profileId, appId, {
-      teamId,
-      teamName,
-      openUrl: teamId === 'teams-home' ? TEAMS_HOME_URL : url.split('#')[0] || TEAMS_HOME_URL
-    })
-  }
-
-  /** Inspects a card's partition storage to find any actively authenticated Slack team ID and name */
   detectCardPartitionSlackTeam(projectId: string): { teamId: string; teamName: string } | null {
-    try {
-      const partDir = join(app.getPath('userData'), 'Partitions', `card-${projectId}-slack`, 'Local Storage', 'leveldb')
-      if (!existsSync(partDir)) return null
-      const files = readdirSync(partDir)
-      for (const f of files) {
-        if (!f.endsWith('.ldb') && !f.endsWith('.log')) continue
-        try {
-          const content = readFileSync(join(partDir, f), 'latin1')
-          // Pattern 1: {"T0...":{"name":"..."
-          const match = /"(T0[A-Z0-9]+)":\{[^}]*"name":"([^"]+)"/.exec(content)
-          if (match && match[1] && match[2]) {
-            return { teamId: match[1], teamName: match[2] }
-          }
-          // Pattern 2: direct team id find
-          const idMatch = /(T0[A-Z0-9]{7,})/.exec(content)
-          if (idMatch && idMatch[1]) {
-            return { teamId: idMatch[1], teamName: 'Slack Workspace' }
-          }
-        } catch {
-          /* ignore file read error */
-        }
-      }
-    } catch (err) {
-      log.debug('detectCardPartitionSlackTeam error', { projectId, err: String(err) })
-    }
-    return null
-  }
-
-  private wireEmbedNavigation(profileId: string, appId: AppId, view: WebContentsView): void {
-    view.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith('msteams:')) {
-        log.info('embed blocked msteams protocol; using Teams web', { profileId, appId })
-        void view.webContents.loadURL(TEAMS_HOME_URL)
-        return { action: 'deny' }
-      }
-
-      if (url.startsWith('slack://')) {
-        // Parse slack://open?team=T... or slack://channel?team=T...
-        try {
-          const parsed = new URL(url)
-          const teamParam = parsed.searchParams.get('team') || parsed.hostname
-          if (teamParam && /^T[A-Z0-9]+$/i.test(teamParam)) {
-            const dest = `https://app.slack.com/client/${teamParam}`
-            log.info('embed converted slack protocol to in-place web client', { profileId, appId, dest })
-            void view.webContents.loadURL(dest)
-            return { action: 'deny' }
-          }
-        } catch {
-          /* ignore */
-        }
-      }
-
-      const host = safeHostname(url)
-      const keepInEmbed =
-        /(?:^|\.)slack\.com$/i.test(host) ||
-        /(?:^|\.)google\.com$/i.test(host) ||
-        /(?:^|\.)googleusercontent\.com$/i.test(host) ||
-        /(?:^|\.)microsoft\.com$/i.test(host) ||
-        /(?:^|\.)microsoftonline\.com$/i.test(host) ||
-        /(?:^|\.)live\.com$/i.test(host) ||
-        /(?:^|\.)office\.com$/i.test(host) ||
-        /(?:^|\.)office365\.com$/i.test(host) ||
-        /(?:^|\.)whatsapp\.com$/i.test(host) ||
-        /(?:^|\.)wa\.me$/i.test(host) ||
-        /(?:^|\.)facebook\.com$/i.test(host)
-
-      if (keepInEmbed) {
-        // If it's a Slack SSB redirect URL (e.g. from clicking [Open]), route directly to client
-        let target = appId === 'teams' ? normalizeTeamsOpenUrl(url) : url
-        if (target.includes('slack.com/ssb/redirect') || target.includes('slack.com/signin/workspaces')) {
-          const teamMatch = /[?&]team=(T[A-Z0-9]+)/i.exec(target)
-          if (teamMatch && teamMatch[1]) {
-            target = `https://app.slack.com/client/${teamMatch[1]}`
-          }
-        }
-        log.info('embed popup redirected in-place', { profileId, appId, url: target })
-        void view.webContents.loadURL(target)
-      } else {
-        log.info('embed popup blocked', { profileId, appId, url })
-      }
-      return { action: 'deny' }
-    })
-  }
-
-  private async emitCardWorkspaceSeen(projectId: string, appId: AppId): Promise<void> {
-    if (!this.cardWorkspaceSeenHandler) {
-      return
-    }
-    if (appId === 'whatsapp') {
-      const isAuth = await this.isCardSessionAuthenticated(projectId, 'whatsapp')
-      if (!isAuth) {
-        return
-      }
-      await this.cardWorkspaceSeenHandler(projectId, appId, {
-        teamId: 'whatsapp-main',
-        teamName: 'WhatsApp',
-        openUrl: WHATSAPP_WEB_URL
-      })
-      return
-    }
-    const url = this.getCurrentCardUrl(projectId, appId)
-    if (!url) {
-      return
-    }
-
-    if (appId === 'slack') {
-      const loc = parseSlackClientPath(url)
-      const teamId = loc?.teamId
-      if (!teamId) {
-        return
-      }
-      const context = await this.readSlackContext('', projectId)
-      const title = context.workspaceName || (await this.readPageTitle('', appId, projectId))
-      const teamDomain = parseSlackTeamDomain(url) ?? undefined
-      const looksLikeId = isSlackPlaceholderName(title)
-      const teamName =
-        (title && !looksLikeId ? title : null) || teamDomain || context.workspaceName || teamId
-      const openUrl = slackClientUrlForConversation(teamId, loc.conversationId)
-      await this.cardWorkspaceSeenHandler(projectId, appId, {
-        teamId,
-        teamName,
-        openUrl,
-        teamDomain,
-        ...(context.channelName ? { lastChannelName: context.channelName } : {})
-      })
-      return
-    }
-
-    if (!isTeamsSignedInUrl(url)) {
-      return
-    }
-    const title = await this.readPageTitle('', appId, projectId)
-    const rawTeamId = parseTeamIdFromSlackClientUrl(url) || 'teams-home'
-    const teamId = canonicalizeTeamsWorkspaceId(rawTeamId)
-    const genericTitle =
-      !title || /^(microsoft teams|teams|chat|teams org|organization|personal)$/i.test(title)
-    const teamName =
-      teamId === 'teams-home'
-        ? 'Personal'
-        : !genericTitle
-          ? title
-          : `Org ${teamId.replace(/^tenant-/i, '').slice(0, 8)}`
-    await this.cardWorkspaceSeenHandler(projectId, appId, {
-      teamId,
-      teamName,
-      openUrl: teamId === 'teams-home' ? TEAMS_HOME_URL : url.split('#')[0] || TEAMS_HOME_URL
-    })
-  }
-
-  private wireCardPassiveCapture(projectId: string, appId: AppId, view: WebContentsView): void {
-    const key = cardViewKey(projectId, appId)
-    if (this.captureWired.has(key)) {
-      return
-    }
-    this.captureWired.add(key)
-    this.wireEmbedNavigation(projectId, appId, view)
-
-    const maybeCapture = (): void => {
-      const prev = this.captureDebounce.get(key)
-      if (prev) clearTimeout(prev)
-      this.captureDebounce.set(
-        key,
-        setTimeout(() => {
-          this.captureDebounce.delete(key)
-          void this.emitCardWorkspaceSeen(projectId, appId)
-        }, 900)
-      )
-    }
-    view.webContents.on('did-navigate', maybeCapture)
-    view.webContents.on('did-navigate-in-page', maybeCapture)
-    view.webContents.on('did-finish-load', maybeCapture)
-  }
-
-  private wirePassiveCapture(profileId: string, appId: AppId, view: WebContentsView): void {
-    const key = viewKey(profileId, appId)
-    if (this.captureWired.has(key)) {
-      return
-    }
-    this.captureWired.add(key)
-    this.wireEmbedNavigation(profileId, appId, view)
-
-    const maybeCapture = (): void => {
-      const prev = this.captureDebounce.get(key)
-      if (prev) clearTimeout(prev)
-      this.captureDebounce.set(
-        key,
-        setTimeout(() => {
-          this.captureDebounce.delete(key)
-          void this.emitWorkspaceSeen(profileId, appId)
-        }, 900)
-      )
-    }
-    view.webContents.on('did-navigate', maybeCapture)
-    view.webContents.on('did-navigate-in-page', maybeCapture)
-    view.webContents.on('did-finish-load', maybeCapture)
+    return detectCardPartitionSlackTeam(projectId)
   }
 
   activate(
@@ -1260,7 +479,7 @@ export class BrowserViewManager {
       if (prev && mainWindow.contentView.children.includes(prev)) {
         mainWindow.contentView.removeChildView(prev)
       }
-      this.lastEmittedThemeKey = null
+      this.themeSampler.resetLastEmittedThemeKey()
     }
 
     this.activeKey = key
@@ -1288,104 +507,19 @@ export class BrowserViewManager {
     mainWindow: BrowserWindow,
     bounds: Rectangle
   ): void {
-    const key = customLinkKey(profileId, linkId)
-    let view = this.views.get(key)
-    if (!view || view.webContents.isDestroyed()) {
-      view = new WebContentsView({
-        webPreferences: {
-          partition: `persist:profile-${profileId}-link-${linkId}`,
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true
-        }
-      })
-      view.setBackgroundColor('#0C0D11')
-      view.webContents.setWindowOpenHandler(({ url: openUrl }) => {
-        void view?.webContents.loadURL(openUrl)
-        return { action: 'deny' }
-      })
-      void view.webContents.loadURL(url)
-      this.views.set(key, view)
-    } else {
-      const currentUrl = view.webContents.getURL()
-      if (url && url !== currentUrl && url !== 'about:blank') {
-        void view.webContents.loadURL(url)
-      }
-    }
-
-    this.lastBounds = bounds
-
-    if (this.cardEmbedKey) {
-      const cardView = this.views.get(this.cardEmbedKey)
-      if (cardView && mainWindow.contentView.children.includes(cardView)) {
-        mainWindow.contentView.removeChildView(cardView)
-      }
-      this.cardEmbedKey = null
-      this.cardEmbedBounds = null
-    }
-
-    if (this.activeKey && this.activeKey !== key) {
-      const prev = this.views.get(this.activeKey)
-      if (prev && mainWindow.contentView.children.includes(prev)) {
-        mainWindow.contentView.removeChildView(prev)
-      }
-      this.lastEmittedThemeKey = null
-    }
-
-    this.activeKey = key
-
-    if (this.embedHidden) {
-      log.info('custom link view activated (hidden for overlay)', { profileId, linkId })
-      return
-    }
-
-    if (!this.embedHidden) {
-      if (!mainWindow.contentView.children.includes(view)) {
-        mainWindow.contentView.addChildView(view)
-      }
-      view.setBounds(bounds)
-    }
-    this.noteActivity()
-    log.info('custom link view activated', { profileId, linkId, url })
+    this.customLinkManager.activateCustomLink(profileId, linkId, url, mainWindow, bounds)
   }
 
   reloadCustomLink(profileId: string, linkId: string): void {
-    const key = customLinkKey(profileId, linkId)
-    const view = this.views.get(key)
-    if (view && !view.webContents.isDestroyed()) {
-      view.webContents.reload()
-      log.info('custom link view reloaded', { profileId, linkId })
-    }
+    this.customLinkManager.reloadCustomLink(profileId, linkId)
   }
 
   destroyCustomLink(profileId: string, linkId: string, mainWindow?: BrowserWindow): void {
-    const key = customLinkKey(profileId, linkId)
-    const view = this.views.get(key)
-    if (view) {
-      if (mainWindow && mainWindow.contentView.children.includes(view)) {
-        mainWindow.contentView.removeChildView(view)
-      }
-      if (!view.webContents.isDestroyed()) {
-        view.webContents.close()
-      }
-      this.views.delete(key)
-      if (this.activeKey === key) {
-        this.activeKey = null
-      }
-      log.info('custom link view destroyed', { profileId, linkId })
-    }
+    this.customLinkManager.destroyCustomLink(profileId, linkId, mainWindow)
   }
 
   navigateCustomLink(profileId: string, linkId: string, direction: 'back' | 'forward'): void {
-    const key = customLinkKey(profileId, linkId)
-    const view = this.views.get(key)
-    if (view && !view.webContents.isDestroyed()) {
-      if (direction === 'back' && view.webContents.canGoBack()) {
-        view.webContents.goBack()
-      } else if (direction === 'forward' && view.webContents.canGoForward()) {
-        view.webContents.goForward()
-      }
-    }
+    this.customLinkManager.navigateCustomLink(profileId, linkId, direction)
   }
 
   activateSecondary(
@@ -1406,7 +540,6 @@ export class BrowserViewManager {
     this.secondaryKey = key
     if (this.embedHidden) return
     if (this.activeKey === key) {
-      // Same as primary — just update bounds later via updateSplitBounds
       return
     }
     if (!mainWindow.contentView.children.includes(next)) {
@@ -1439,14 +572,10 @@ export class BrowserViewManager {
     const key = projectId ? cardViewKey(projectId, appId) : viewKey(profileId, appId)
     const view = projectId ? this.getOrCreateCardView(projectId, appId) : this.getOrCreate(profileId, appId)
 
-    // Propagate the profile's Google session cookies into the card partition so that
-    // "Continue with Google" OAuth flows inside the card are pre-seeded with the
-    // profile's Google identity.  Slack / Teams / WhatsApp cookies are never copied.
     if (projectId && profileId) {
       void syncGoogleSessionFromProfileToCard(profileId, projectId, appId).catch(() => undefined)
     }
 
-    // Detach any profile-level active view if attached
     if (this.activeKey) {
       const activeView = this.views.get(this.activeKey)
       if (activeView && mainWindow.contentView.children.includes(activeView)) {
@@ -1454,7 +583,6 @@ export class BrowserViewManager {
       }
     }
 
-    // If switching card views, detach the previously embedded view first
     if (this.cardEmbedKey && this.cardEmbedKey !== key) {
       const prevView = this.views.get(this.cardEmbedKey)
       if (prevView && mainWindow.contentView.children.includes(prevView)) {
@@ -1477,55 +605,22 @@ export class BrowserViewManager {
       }
     }
 
-    // Ensure we are navigated appropriately
-    if (appId === 'slack') {
-      // If a card has an authenticated partition, resolve its real team ID dynamically
-      let effectiveTeam = teamId
-      if (projectId) {
-        const detected = this.detectCardPartitionSlackTeam(projectId)
-        if (detected?.teamId) {
-          effectiveTeam = detected.teamId
-        }
-      }
-
-      const isRealTeamId = Boolean(effectiveTeam && /^T[A-Z0-9]+$/i.test(effectiveTeam))
-      const currentUrl = view.webContents.getURL()
-      if (isRealTeamId) {
-        if (!currentUrl || !currentUrl.includes(effectiveTeam)) {
-          if (projectId) {
-            void view.webContents.loadURL(`https://app.slack.com/client/${effectiveTeam}`)
-          } else {
-            try {
-              await this.navigateToWorkspace(profileId, 'slack', { teamId: effectiveTeam })
-            } catch (err) {
-              log.warn('Card live slack navigate failed or partially loaded', { profileId, teamId: effectiveTeam, err: String(err) })
-            }
-          }
-        }
-      } else {
-        // teamId is missing or placeholder. If not on Slack or if stuck on glitch page, load SLACK_CLIENT_URL
-        if (!currentUrl || !currentUrl.includes('slack.com') || currentUrl.includes('/client/team')) {
-          void view.webContents.loadURL(SLACK_CLIENT_URL)
-        }
-      }
-    } else if (appId === 'whatsapp') {
-      const currentUrl = view.webContents.getURL()
-      if (!currentUrl || !currentUrl.includes('web.whatsapp.com')) {
-        void view.webContents.loadURL(WHATSAPP_WEB_URL)
-      }
-    } else if (appId === 'teams') {
-      const currentUrl = view.webContents.getURL() || ''
-      const isKnownTeamsHost =
-        currentUrl.includes('teams.microsoft.com') ||
-        currentUrl.includes('teams.live.com') ||
-        currentUrl.includes('login.microsoftonline.com') ||
-        currentUrl.includes('login.live.com') ||
-        currentUrl.includes('account.live.com') ||
-        currentUrl.includes('login.microsoft.com')
-      if (!currentUrl || currentUrl === 'about:blank' || !isKnownTeamsHost) {
-        void view.webContents.loadURL(TEAMS_HOME_URL)
+    let effectiveTeam = teamId
+    if (appId === 'slack' && projectId) {
+      const detected = this.detectCardPartitionSlackTeam(projectId)
+      if (detected?.teamId) {
+        effectiveTeam = detected.teamId
       }
     }
+
+    await navigateCardEmbedApp(
+      view,
+      appId,
+      effectiveTeam,
+      profileId,
+      projectId,
+      (profId, app, input) => this.navigateToWorkspace(profId, app, input)
+    )
 
     this.noteActivity()
     log.info('card live embed activated', { profileId, appId, teamId, bounds, projectId })
@@ -1542,20 +637,7 @@ export class BrowserViewManager {
     const key = `card:link:${projectId || profileId}:${linkId}`
     let view = this.views.get(key)
     if (!view || view.webContents.isDestroyed()) {
-      view = new WebContentsView({
-        webPreferences: {
-          partition: `persist:profile-${profileId || 'default'}-link-${linkId}`,
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true
-        }
-      })
-      view.setBackgroundColor('#0C0D11')
-      view.webContents.setWindowOpenHandler(({ url: openUrl }) => {
-        void view?.webContents.loadURL(openUrl)
-        return { action: 'deny' }
-      })
-      void view.webContents.loadURL(url)
+      view = createCardWebEmbedView(profileId, linkId, url)
       this.views.set(key, view)
     } else {
       const currentUrl = view.webContents.getURL()
@@ -1564,7 +646,6 @@ export class BrowserViewManager {
       }
     }
 
-    // Detach any profile-level active view if attached
     if (this.activeKey) {
       const activeView = this.views.get(this.activeKey)
       if (activeView && mainWindow.contentView.children.includes(activeView)) {
@@ -1608,85 +689,11 @@ export class BrowserViewManager {
   }
 
   async isCardSessionAuthenticated(projectId: string, appId: AppId = 'slack'): Promise<boolean> {
-    const partition = partitionForCard(projectId, appId)
-    const key = cardViewKey(projectId, appId)
-    const existingView = this.views.get(key)
-
-    if (appId === 'slack') {
-      try {
-        const sess = session.fromPartition(partition)
-        const cookies = await sess.cookies.get({ domain: '.slack.com' })
-        const hasAuthCookie = cookies.some((c) => (c.name === 'd' || c.name === 'd-s') && Boolean(c.value))
-        if (hasAuthCookie) return true
-      } catch {}
-
-      if (existingView && !existingView.webContents.isDestroyed()) {
-        const url = existingView.webContents.getURL() || ''
-        if (url.includes('/client/T') && !url.includes('/client/team')) {
-          return true
-        }
-      }
-      return false
-    }
-
-    if (appId === 'teams') {
-      if (existingView && !existingView.webContents.isDestroyed()) {
-        const url = existingView.webContents.getURL() || ''
-        if (isTeamsSignedInUrl(url)) {
-          try {
-            const ok = await existingView.webContents.executeJavaScript(VERIFY_TEAMS_SESSION_SCRIPT, true)
-            if (ok === true) return true
-          } catch {}
-        }
-      }
-
-      try {
-        const sess = session.fromPartition(partition)
-        const cookies = await sess.cookies.get({})
-        const hasMsCookie = cookies.some((c) => {
-          const dom = (c.domain || '').toLowerCase()
-          if (!/(?:^|\.)(?:microsoft\.com|microsoftonline\.com|live\.com|teams\.microsoft\.com)$/i.test(dom)) {
-            return false
-          }
-          const name = (c.name || '').toUpperCase()
-          return (
-            name === 'ESTSAUTH' ||
-            name === 'ESTSAUTHPERSISTENT' ||
-            name === 'AUTHTOKEN' ||
-            name === 'SKYPETOKEN_ASM' ||
-            name === 'SSOCOOKIEPPU' ||
-            name === 'WLSSC' ||
-            (dom.includes('teams.microsoft.com') && Boolean(c.value))
-          )
-        })
-        if (hasMsCookie) return true
-      } catch {}
-
-      return false
-    }
-
-    if (appId === 'whatsapp') {
-      if (existingView && !existingView.webContents.isDestroyed()) {
-        try {
-          const ok = await existingView.webContents.executeJavaScript(VERIFY_WHATSAPP_SESSION_SCRIPT, true)
-          if (ok === true) return true
-        } catch {}
-      }
-
-      try {
-        const sess = session.fromPartition(partition)
-        const cookies = await sess.cookies.get({})
-        const hasWaCookie = cookies.some((c) => {
-          const dom = (c.domain || '').toLowerCase()
-          return (dom.includes('whatsapp.com') || dom.includes('wa.me')) && (c.name === 'wa_ul' || Boolean(c.value))
-        })
-        if (hasWaCookie) return true
-      } catch {}
-
-      return false
-    }
-
-    return false
+    return checkCardSessionAuthenticated(
+      projectId,
+      appId,
+      this.views.get(cardViewKey(projectId, appId))
+    )
   }
 
   updateCardSlackEmbedBounds(mainWindow: BrowserWindow, bounds: Rectangle): void {
@@ -1733,7 +740,10 @@ export class BrowserViewManager {
       return
     }
     if (targetKey && this.cardEmbedKey !== targetKey) {
-      log.info('card live slack embed clear ignored for outdated key', { targetKey, activeKey: this.cardEmbedKey })
+      log.info('card live slack embed clear ignored for outdated key', {
+        targetKey,
+        activeKey: this.cardEmbedKey
+      })
       return
     }
     const view = this.views.get(this.cardEmbedKey)
@@ -1797,8 +807,6 @@ export class BrowserViewManager {
         view.webContents.close()
       }
       this.views.delete(key)
-      this.captureWired.delete(key)
-      this.unreadWired.delete(key)
       if (this.activeKey === key) this.activeKey = null
       if (this.secondaryKey === key) this.secondaryKey = null
       removed += 1
@@ -1824,7 +832,6 @@ export class BrowserViewManager {
   updateBounds(mainWindow: BrowserWindow, bounds: Rectangle): void {
     this.lastBounds = bounds
     if (this.cardEmbedKey) {
-      // In-card embed is actively positioned inside a card; do not overwrite with full viewport bounds
       return
     }
     if (!this.activeKey || this.embedHidden) {
@@ -1910,15 +917,11 @@ export class BrowserViewManager {
         view.webContents.close()
       }
       this.views.delete(key)
-      this.captureWired.delete(key)
-      this.unreadWired.delete(key)
-      this.unreadCounts.delete(key)
     }
     if (this.secondaryKey?.startsWith(`${profileId}:`)) {
       this.secondaryKey = null
     }
-    // Destroy custom links associated with this profile
-    const prefix = `link:${profileId}:`
+    const prefix = `${profileId}:link:`
     for (const key of [...this.views.keys()]) {
       if (key.startsWith(prefix)) {
         const view = this.views.get(key)
