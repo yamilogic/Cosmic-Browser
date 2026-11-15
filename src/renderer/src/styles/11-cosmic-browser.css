@@ -1340,16 +1340,24 @@ svg {
 .cosmic-start-principle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  font-style: italic;
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.04);
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  padding: 4px 14px;
+  padding: 5px 16px;
   border-radius: 20px;
   margin-bottom: 28px;
   letter-spacing: 0.2px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.cosmic-start-principle-quote {
+  color: #c084fc;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 /* Firefox-Style Clean Dark Search Pill */
@@ -1357,7 +1365,7 @@ svg {
   display: flex;
   align-items: center;
   width: 100%;
-  max-width: 660px;
+  max-width: 680px;
   height: 50px;
   background: #23222b;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1393,24 +1401,25 @@ svg {
   color: #8f8f9d;
 }
 
-/* Clean Dark Card for Quotes */
+/* Clean Dark Card for Quotes - High Legibility & Refined Typography */
 .cosmic-start-quote-card {
   width: 100%;
-  max-width: 660px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 20px 24px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  max-width: 680px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  padding: 22px 28px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transition: all 0.2s ease;
+  gap: 16px;
+  transition: all 0.25s ease;
 }
 
 .cosmic-start-quote-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(168, 85, 247, 0.3);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .cosmic-start-quote-header {
@@ -1423,42 +1432,75 @@ svg {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: #c084fc;
+  background: rgba(192, 132, 252, 0.12);
+  border: 1px solid rgba(192, 132, 252, 0.28);
+  padding: 3px 10px;
+  border-radius: 20px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+}
+
+.cosmic-quote-badge-sparkle {
+  color: #d8b4fe;
+  font-size: 12px;
 }
 
 .cosmic-start-quote-refresh-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 4px 10px;
-  color: #a8a29e;
-  font-size: 11.5px;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  padding: 5px 12px;
+  color: #cbd5e1;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.2s ease;
 }
 
 .cosmic-start-quote-refresh-btn:hover {
-  background: rgba(168, 85, 247, 0.15);
-  border-color: rgba(168, 85, 247, 0.4);
-  color: #f8fafc;
+  background: rgba(168, 85, 247, 0.2);
+  border-color: rgba(168, 85, 247, 0.5);
+  color: #ffffff;
   transform: translateY(-1px);
 }
 
 .cosmic-start-quote-text {
-  font-size: 14px;
-  line-height: 1.65;
-  color: #e2e8f0;
-  font-style: italic;
   margin: 0;
   user-select: text;
+  display: block;
+}
+
+.cosmic-quote-mark {
+  color: #c084fc;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 0;
+  vertical-align: -3px;
+  opacity: 0.85;
+}
+
+.cosmic-quote-mark-open {
+  margin-right: 4px;
+}
+
+.cosmic-quote-mark-close {
+  margin-left: 4px;
+}
+
+.cosmic-quote-body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 15.5px;
+  font-weight: 450;
+  line-height: 1.75;
+  color: #f1f5f9;
+  letter-spacing: 0.15px;
 }
 
 /* --- 7. Modal & Drawer Styles --- */

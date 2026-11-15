@@ -69,9 +69,9 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
 
       {/* Permanent Core Principle Motto */}
       <div className="cosmic-start-principle" data-testid="cosmic-start-principle">
-        <span>“</span>
-        <span>{CORE_PRINCIPLE}</span>
-        <span>”</span>
+        <span className="cosmic-start-principle-quote">“</span>
+        <span className="cosmic-start-principle-text">{CORE_PRINCIPLE}</span>
+        <span className="cosmic-start-principle-quote">”</span>
       </div>
 
       {/* Centered Minimal Google Search Box */}
@@ -124,7 +124,7 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
       <div className="cosmic-start-quote-card" data-testid="cosmic-start-quote-card">
         <div className="cosmic-start-quote-header">
           <div className="cosmic-start-quote-badge">
-            <span>✦</span>
+            <span className="cosmic-quote-badge-sparkle">✦</span>
             <span>Perspective</span>
           </div>
           <button
@@ -135,7 +135,7 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
             title="Next perspective (refresh quote)"
             aria-label="Next quote"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             <span>Next Quote</span>
@@ -143,7 +143,9 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
         </div>
 
         <blockquote className="cosmic-start-quote-text" data-testid="cosmic-quote-text">
-          “{currentQuote.text}”
+          <span className="cosmic-quote-mark cosmic-quote-mark-open">“</span>
+          <span className="cosmic-quote-body">{currentQuote.text}</span>
+          <span className="cosmic-quote-mark cosmic-quote-mark-close">”</span>
         </blockquote>
       </div>
     </div>
