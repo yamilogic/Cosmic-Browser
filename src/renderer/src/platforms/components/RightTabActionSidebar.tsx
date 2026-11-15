@@ -104,21 +104,25 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   }, [width, onWidthChange])
 
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : ''
-  const resolvedPlatform = (platform || (isDashboard ? 'dashboard' : 'slack')).toLowerCase()
+  const resolvedPlatform = (platform || (isDashboard ? 'dashboard' : 'web')).toLowerCase()
   const platformLabel = isDashboard
     ? 'Dashboard Analytics'
     : resolvedPlatform === 'teams'
       ? 'Teams'
       : resolvedPlatform === 'whatsapp'
         ? 'WhatsApp'
-        : 'Slack'
+        : resolvedPlatform === 'slack'
+          ? 'Slack'
+          : 'Web Platform'
   const platformIcon = isDashboard
     ? '📊'
     : resolvedPlatform === 'teams'
       ? '👥'
       : resolvedPlatform === 'whatsapp'
         ? '📱'
-        : '⚡'
+        : resolvedPlatform === 'slack'
+          ? '⚡'
+          : '🌐'
   const resolvedAgentTitle = agentName || (isDashboard ? 'Dashboard Analytical Copilot' : `${platformLabel} Agent`)
   const resolvedShortModel = formatShortModelName(agentModel || 'nvidia/nemotron-3.5')
 
@@ -369,6 +373,29 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               }}
             >
               ⚙️
+            </button>
+          )}
+
+          {!isDashboard && onOpenTabObservability && (
+            <button
+              type="button"
+              onClick={() => onOpenTabObservability('security')}
+              className="right-sidebar-observability-btn"
+              data-testid="right-sidebar-observability-btn"
+              title="Observability & Ban Risk Radar"
+              aria-label="Open Observability & Security"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: '4px 6px',
+                borderRadius: 4,
+                fontSize: 14,
+                lineHeight: 1
+              }}
+            >
+              🛡️
             </button>
           )}
 
@@ -689,7 +716,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                   >
                     <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Card / App Type</div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {platform ? `⚡ ${platform.toUpperCase()}` : `🌐 ${cardType || 'Web Tab'}`}
+                      {platform ? `${platformIcon} ${platform.toUpperCase()}` : `🌐 ${cardType || 'Web Tab'}`}
                     </div>
                   </div>
                 </div>

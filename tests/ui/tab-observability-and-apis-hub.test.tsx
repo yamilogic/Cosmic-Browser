@@ -32,7 +32,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
             statusCode: 200,
             requestHeaders: {},
             durationMs: 110,
-            timestamp: Date.now(),
+            timestamp: Date.now() - 30000,
             isPolling: true,
             pollIntervalSeconds: 30
           },
@@ -107,6 +107,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       )
 
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-rail-tab-btn').textContent).toContain('📊')
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
       expect(screen.getByTestId('right-rail-dashboard-settings-btn')).toBeTruthy()
       expect(screen.queryByTestId('right-rail-observability-btn')).toBeNull()
@@ -115,7 +116,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       expect(onOpenDashboardSettings).toHaveBeenCalledTimes(1)
     })
 
-    it('on Non-Dashboard tab (isDashboard=false), shows exactly 3 logos (Tab, Agent, Observability at bottom)', () => {
+    it('on Slack tab (isDashboard=false), shows exactly 3 logos (⚡ Tab, 🤖 Agent, 🛡️ Observability at bottom)', () => {
       const onOpenTabObservability = vi.fn()
       render(
         <RightTabActionSidebar
@@ -128,6 +129,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       )
 
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-rail-tab-btn').textContent).toContain('⚡')
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
       expect(screen.queryByTestId('right-rail-dashboard-settings-btn')).toBeNull()
       const obsBtn = screen.getByTestId('right-rail-observability-btn')
@@ -135,6 +137,23 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
 
       fireEvent.click(obsBtn)
       expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+    })
+
+    it('on Generic Webview or null platform (isDashboard=false), shows 🌐 icon (not ⚡)', () => {
+      render(
+        <RightTabActionSidebar
+          open={false}
+          onClose={vi.fn()}
+          isDashboard={false}
+          platform={null}
+          currentUrl="https://github.com/trending"
+        />
+      )
+
+      const tabBtn = screen.getByTestId('right-rail-tab-btn')
+      expect(tabBtn.textContent).toContain('🌐')
+      expect(tabBtn.textContent).not.toContain('⚡')
+      expect(screen.getByTestId('right-rail-observability-btn')).toBeTruthy()
     })
   })
 
@@ -157,6 +176,12 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
           onOpenTabObservability={onOpenTabObservability}
         />
       )
+
+      // Header Observability shortcut
+      const headerObsBtn = screen.getByTestId('right-sidebar-observability-btn')
+      expect(headerObsBtn).toBeTruthy()
+      fireEvent.click(headerObsBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
 
       // 1. Platform Control
       const controlBtn = screen.getByTestId('right-sidebar-platform-control-btn')
@@ -192,7 +217,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
           open={true}
           onClose={vi.fn()}
           isDashboard={false}
-          platform={null}
+          platform="web"
           currentUrl="https://github.com/trending"
           activeTabTitle="GitHub Trending"
           onOpenTabObservability={onOpenTabObservability}
@@ -240,10 +265,27 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       fireEvent.click(screen.getByTestId('close-tab-observability-btn'))
       expect(onClose).toHaveBeenCalledTimes(1)
     })
+
+    it('for generic web tab (platform=null), shows Web Platform label and 🌐 icon', () => {
+      render(
+        <TabObservabilityHubModal
+          open={true}
+          initialTab="apis"
+          onClose={vi.fn()}
+          platform={null}
+          currentUrl="https://news.ycombinator.com"
+          tabTitle="Hacker News"
+        />
+      )
+
+      const title = screen.getByTestId('tab-observability-hub-modal')
+      expect(title.textContent).toContain('Web Platform')
+      expect(title.textContent).toContain('🌐')
+    })
   })
 
-  describe('TabApisSection: Live cURL & Test Runner', () => {
-    it('filters endpoints, generates cURL, and executes in-browser API test call', async () => {
+  describe('TabApisSection: Live cURL, Category Filtering & Test Runner', () => {
+    it('filters endpoints strictly by category (WRITE only shows WRITE, not UPDATE or DELETE)', async () => {
       render(
         <TabApisSection
           platform="slack"
@@ -252,20 +294,50 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
         />
       )
 
-      // Shows endpoint list
-      expect(screen.getByTestId('tab-apis-section')).toBeTruthy()
-      const searchInput = screen.getByTestId('apis-search-input')
-      expect(searchInput).toBeTruthy()
+      // Initial state: ALL shows all endpoints
+      expect(screen.getByTestId('endpoint-item-slack-read-conversations')).toBeTruthy()
+      expect(screen.getByTestId('endpoint-item-slack-write-post')).toBeTruthy()
 
-      // cURL preview container
-      const curlPreview = screen.getByTestId('curl-command-preview')
-      expect(curlPreview).toBeTruthy()
-      expect(curlPreview.textContent).toContain('curl -X')
+      // Filter by WRITE: should only show chat.postMessage, not chat.update or chat.delete
+      fireEvent.click(screen.getByTestId('filter-method-write'))
+      expect(screen.getByTestId('endpoint-item-slack-write-post')).toBeTruthy()
+      expect(screen.queryByTestId('endpoint-item-slack-read-conversations')).toBeNull()
+      expect(screen.queryByTestId('endpoint-item-slack-update-chat')).toBeNull()
+      expect(screen.queryByTestId('endpoint-item-slack-delete-chat')).toBeNull()
+
+      // Filter by POLLING: should only show client.counts
+      fireEvent.click(screen.getByTestId('filter-method-polling'))
+      expect(screen.getByTestId('endpoint-item-slack-read-counts')).toBeTruthy()
+      expect(screen.queryByTestId('endpoint-item-slack-write-post')).toBeNull()
+    })
+
+    it('generates authenticated cURL with Cookie: d=... and executes in-browser API test call', async () => {
+      render(
+        <TabApisSection
+          platform="slack"
+          tabTitle="Engineering Slack"
+          partitionKey="persist:slack-test"
+        />
+      )
+
+      // cURL preview container has d= cookie
+      await waitFor(() => {
+        const curlPreview = screen.getByTestId('curl-command-preview')
+        expect(curlPreview.textContent).toContain('Cookie: d=xoxd-cookie-abcde')
+      })
 
       // Copy cURL
       const copyBtn = screen.getByTestId('copy-curl-btn')
       fireEvent.click(copyBtn)
       expect(navigator.clipboard.writeText).toHaveBeenCalled()
+
+      // Select WRITE endpoint
+      fireEvent.click(screen.getByTestId('endpoint-item-slack-write-post'))
+
+      // Payload editor is rendered for POST endpoint
+      const editor = screen.getByTestId('api-payload-editor') as HTMLTextAreaElement
+      expect(editor).toBeTruthy()
+      fireEvent.change(editor, { target: { value: JSON.stringify({ channel: 'C01234', text: 'Custom test message' }) } })
 
       // Run / Replay API
       const runBtn = screen.getByTestId('execute-api-btn')
@@ -276,11 +348,18 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
         expect(screen.getByTestId('api-execution-result')).toBeTruthy()
       })
       expect(screen.getByTestId('api-execution-result').textContent).toContain('HTTP 200')
+      expect((window as any).api.network.executeRequest).toHaveBeenCalledWith(
+        'persist:slack-test',
+        expect.objectContaining({
+          url: 'https://slack.com/api/chat.postMessage',
+          method: 'POST'
+        })
+      )
     })
   })
 
   describe('TabStorageSection: Live Cookies & Hit Counters', () => {
-    it('displays live cookies with security badges, hit counts, and masked toggle', async () => {
+    it('displays live cookies AND LocalStorage tokens when live cookies are present', async () => {
       render(
         <TabStorageSection
           platform="slack"
@@ -291,6 +370,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
 
       expect(screen.getByTestId('tab-storage-section')).toBeTruthy()
 
+      // Cookies from IPC
       await waitFor(() => {
         expect(screen.getByTestId('storage-row-d')).toBeTruthy()
       })
@@ -300,21 +380,30 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       expect(row.textContent).toContain('HttpOnly')
       expect(row.textContent).toContain('hits')
 
+      // Switch to LocalStorage & Tokens subtab
+      fireEvent.click(screen.getByTestId('storage-tab-local_storage'))
+
+      // LocalStorage tokens MUST be present even when live cookies exist
+      await waitFor(() => {
+        expect(screen.getByTestId('storage-row-xoxc_client_token')).toBeTruthy()
+      })
+      expect(screen.getByTestId('storage-row-xoxc_client_token').textContent).toContain('localStorage')
+
       // Toggle reveal
-      const revealBtn = screen.getByTestId('toggle-visibility-d')
+      const revealBtn = screen.getByTestId('toggle-visibility-xoxc_client_token')
       expect(revealBtn.textContent).toBe('Reveal')
       fireEvent.click(revealBtn)
       expect(revealBtn.textContent).toBe('Hide')
 
       // Copy storage
-      const copyBtn = screen.getByTestId('copy-storage-d')
+      const copyBtn = screen.getByTestId('copy-storage-xoxc_client_token')
       fireEvent.click(copyBtn)
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('xoxd-cookie-abcde')
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('xoxc-client-67890')
     })
   })
 
-  describe('TabSecurityRadarSection: 4-Factor Ban Risk Radar', () => {
-    it('computes 4-factor ban risk analysis and call volume breakdown', async () => {
+  describe('TabSecurityRadarSection: 4-Factor Ban Risk Radar & Call Breakdown', () => {
+    it('computes 4-factor ban risk analysis, call volume breakdown, and endpoint frequencies', async () => {
       render(
         <TabSecurityRadarSection
           platform="slack"
@@ -339,6 +428,50 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       expect(screen.getByTestId('risk-factor-row-1')).toBeTruthy()
       expect(screen.getByTestId('risk-factor-row-2')).toBeTruthy()
       expect(screen.getByTestId('risk-factor-row-3')).toBeTruthy()
+
+      // Endpoint Call Frequency breakdown table
+      expect(screen.getByTestId('endpoint-frequencies-table')).toBeTruthy()
+      expect(screen.getByTestId('endpoint-freq-row-0')).toBeTruthy()
+    })
+
+    it('detects high ban risk when rapid polling (<5s) is captured', async () => {
+      ;(window as any).api.network.getRequests = vi.fn().mockResolvedValue([
+        {
+          id: 'req-rapid-1',
+          partitionKey: 'persist:slack-test',
+          method: 'GET',
+          url: 'https://slack.com/api/client.counts',
+          pathname: '/api/client.counts',
+          statusCode: 200,
+          timestamp: Date.now() - 3000,
+          isPolling: true,
+          pollIntervalSeconds: 2 // rapid < 5s!
+        },
+        {
+          id: 'req-rapid-2',
+          partitionKey: 'persist:slack-test',
+          method: 'GET',
+          url: 'https://slack.com/api/client.counts',
+          pathname: '/api/client.counts',
+          statusCode: 200,
+          timestamp: Date.now(),
+          isPolling: true,
+          pollIntervalSeconds: 3 // rapid < 5s!
+        }
+      ])
+
+      render(
+        <TabSecurityRadarSection
+          platform="slack"
+          tabTitle="Engineering Slack"
+          partitionKey="persist:slack-test"
+        />
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('risk-factor-row-0').textContent).toContain('DANGER')
+      })
+      expect(screen.getByTestId('risk-factor-row-0').textContent).toContain('Rapid interval (<5s) detected')
     })
   })
 })

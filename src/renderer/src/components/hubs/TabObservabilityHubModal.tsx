@@ -34,7 +34,7 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
 
   if (!open) return null
 
-  const resolvedPlatform = (platform || 'slack').toLowerCase()
+  const resolvedPlatform = (platform || 'web').toLowerCase()
   const platformIcon =
     resolvedPlatform === 'whatsapp'
       ? '📱'

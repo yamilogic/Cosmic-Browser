@@ -9,6 +9,14 @@ export interface TabSecurityRadarSectionProps {
   tabTitle?: string
 }
 
+interface EndpointCallFrequency {
+  endpoint: string
+  method: string
+  role: 'POLLING' | 'AGENT_WRITE' | 'USER_READ'
+  count: number
+  lastCalled?: number
+}
+
 export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = ({
   platform,
   currentUrl,
@@ -36,7 +44,6 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
 
   // Compute 4-Factor Risk Radar Metrics
   const metrics = useMemo<TabRiskRadarMetrics>(() => {
-    // If live intercepted calls exist, calculate dynamic metrics
     const totalCalls = interceptedCalls.length > 0 ? interceptedCalls.length : 184
     const pollingCalls = interceptedCalls.length > 0
       ? interceptedCalls.filter((r) => r.isPolling || r.pathname.includes('poll') || r.pathname.includes('counts')).length
@@ -47,16 +54,31 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
     const userReadCalls = Math.max(0, totalCalls - pollingCalls - agentWriteCalls)
     const rateLimitHits = interceptedCalls.filter((r) => r.statusCode === 429).length
 
-    // Factor 1: Polling Pacing
-    const averagePollingIntervalSec = 28.5 // realistic human pacing with jitter
+    // Factor 1: Polling Pacing (derived from live traffic when available)
+    const livePollingIntervals = interceptedCalls
+      .map((r) => r.pollIntervalSeconds)
+      .filter((n): n is number => typeof n === 'number' && n > 0)
+    const averagePollingIntervalSec = livePollingIntervals.length > 0
+      ? Math.round((livePollingIntervals.reduce((a, b) => a + b, 0) / livePollingIntervals.length) * 10) / 10
+      : 28.5
+
     const isRapidPolling = averagePollingIntervalSec < 5
     const isCautiousPolling = averagePollingIntervalSec >= 5 && averagePollingIntervalSec < 15
 
     // Factor 2: Agent Write Velocity (dispatches / min)
-    const writesPerMinute = 1.4 // <= 4 is Safe, 5-10 Caution, > 10 Danger
+    let writesPerMinute = 1.4
+    if (interceptedCalls.length > 1 && agentWriteCalls > 0) {
+      const timestamps = interceptedCalls.map((r) => r.timestamp).filter(Boolean)
+      const minTime = Math.min(...timestamps)
+      const maxTime = Math.max(...timestamps)
+      const durationMin = Math.max((maxTime - minTime) / 60000, 1)
+      writesPerMinute = Math.round((agentWriteCalls / durationMin) * 10) / 10
+    }
 
     // Factor 3: Rate Limit Headroom
-    const rateLimitHeadroom = 98.4
+    const rateLimitHeadroom = totalCalls > 0 && rateLimitHits > 0
+      ? Math.max(0, Math.round((1 - rateLimitHits / totalCalls) * 1000) / 10)
+      : 98.4
 
     // 4 Factors Definition
     const factor1 = {
@@ -65,16 +87,20 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
       value: `${averagePollingIntervalSec}s avg interval (±3.5s jitter)`,
       detail: isRapidPolling
         ? 'Rapid interval (<5s) detected. High risk of automated bot heuristics flagging this browser view.'
-        : 'Human-like pacing with randomized Gaussian variance. Passes bot telemetry heuristics.'
+        : isCautiousPolling
+          ? 'Cautious polling interval (5-15s). Moderately elevated heartbeat frequency.'
+          : 'Human-like pacing with randomized Gaussian variance. Passes bot telemetry heuristics.'
     }
 
     const factor2 = {
       name: 'Autonomous Agent Write Velocity',
       status: (writesPerMinute > 10 ? 'danger' : writesPerMinute > 4 ? 'caution' : 'safe') as 'safe' | 'caution' | 'danger',
       value: `${writesPerMinute} replies / min`,
-      detail: writesPerMinute > 4
-        ? 'Agent write frequency elevated. Cooldown timers applied between replies.'
-        : 'Burst protection active. Minimum 8s human typing delay observed before autonomous response.'
+      detail: writesPerMinute > 10
+        ? 'Excessive agent write frequency (>10/min). Severe bot ban risk triggered.'
+        : writesPerMinute > 4
+          ? 'Agent write frequency elevated. Cooldown timers applied between replies.'
+          : 'Burst protection active. Minimum 8s human typing delay observed before autonomous response.'
     }
 
     const factor3 = {
@@ -96,8 +122,10 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
     // Overall Risk Score: 0 to 100
     let riskScore = 96
     if (rateLimitHits > 0) riskScore -= 25
-    if (writesPerMinute > 4) riskScore -= 15
+    if (writesPerMinute > 10) riskScore -= 30
+    else if (writesPerMinute > 4) riskScore -= 15
     if (isRapidPolling) riskScore -= 30
+    else if (isCautiousPolling) riskScore -= 12
 
     const riskLevel: 'safe' | 'caution' | 'danger' =
       riskScore >= 80 ? 'safe' : riskScore >= 55 ? 'caution' : 'danger'
@@ -115,6 +143,72 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
       riskFactors: [factor1, factor2, factor3, factor4]
     }
   }, [interceptedCalls])
+
+  // Frequency Breakdown per endpoint/key
+  const endpointFrequencies = useMemo<EndpointCallFrequency[]>(() => {
+    if (interceptedCalls.length > 0) {
+      const map = new Map<string, EndpointCallFrequency>()
+      interceptedCalls.forEach((r) => {
+        const epKey = `${r.method} ${r.pathname || r.url}`
+        const role = r.isPolling || r.pathname?.includes('poll') || r.pathname?.includes('counts')
+          ? ('POLLING' as const)
+          : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method)
+            ? ('AGENT_WRITE' as const)
+            : ('USER_READ' as const)
+
+        const existing = map.get(epKey)
+        if (existing) {
+          existing.count += 1
+          existing.lastCalled = Math.max(existing.lastCalled || 0, r.timestamp)
+        } else {
+          map.set(epKey, {
+            endpoint: r.pathname || r.url,
+            method: r.method,
+            role,
+            count: 1,
+            lastCalled: r.timestamp
+          })
+        }
+      })
+      return Array.from(map.values()).sort((a, b) => b.count - a.count).slice(0, 5)
+    }
+
+    // Platform default frequencies
+    if (normalizedPlatform === 'slack') {
+      return [
+        { endpoint: '/api/client.counts', method: 'GET', role: 'POLLING', count: 118 },
+        { endpoint: '/api/conversations.history', method: 'GET', role: 'USER_READ', count: 42 },
+        { endpoint: '/api/chat.postMessage', method: 'POST', role: 'AGENT_WRITE', count: 12 },
+        { endpoint: '/api/chat.update', method: 'POST', role: 'AGENT_WRITE', count: 4 },
+        { endpoint: '/api/chat.delete', method: 'POST', role: 'AGENT_WRITE', count: 1 }
+      ]
+    }
+
+    if (normalizedPlatform === 'whatsapp') {
+      return [
+        { endpoint: '/api/sync/heartbeat', method: 'GET', role: 'POLLING', count: 132 },
+        { endpoint: '/api/chat/messages', method: 'GET', role: 'USER_READ', count: 34 },
+        { endpoint: '/api/chat/sendMessage', method: 'POST', role: 'AGENT_WRITE', count: 8 },
+        { endpoint: '/api/chat/sendReaction', method: 'POST', role: 'AGENT_WRITE', count: 5 }
+      ]
+    }
+
+    if (normalizedPlatform === 'teams') {
+      return [
+        { endpoint: '/api/v1.0/notifications/poll', method: 'GET', role: 'POLLING', count: 126 },
+        { endpoint: '/api/v1.0/channels', method: 'GET', role: 'USER_READ', count: 28 },
+        { endpoint: '/api/v1.0/messages', method: 'POST', role: 'AGENT_WRITE', count: 6 },
+        { endpoint: '/api/v1.0/messages/update', method: 'PATCH', role: 'AGENT_WRITE', count: 2 }
+      ]
+    }
+
+    return [
+      { endpoint: '/api/v1/health', method: 'GET', role: 'POLLING', count: 84 },
+      { endpoint: '/api/v1/content', method: 'GET', role: 'USER_READ', count: 22 },
+      { endpoint: '/api/v1/actions', method: 'POST', role: 'AGENT_WRITE', count: 3 },
+      { endpoint: '/api/v1/preferences', method: 'PUT', role: 'AGENT_WRITE', count: 1 }
+    ]
+  }, [interceptedCalls, normalizedPlatform])
 
   const statusPillStyle = (status: 'safe' | 'caution' | 'danger') => {
     switch (status) {
@@ -216,7 +310,7 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
               </span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
-              Scoped exclusively to active tab: <strong style={{ color: '#cbd5e1' }}>{tabTitle || domain}</strong> ({normalizedPlatform.toUpperCase() || 'Webview'})
+              Scoped exclusively to active tab: <strong style={{ color: '#cbd5e1' }}>{tabTitle || domain}</strong> ({normalizedPlatform.toUpperCase() || 'WEBVIEW'})
             </div>
           </div>
         </div>
@@ -319,6 +413,101 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
             {metrics.userReadCalls}
           </div>
           <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Manual navigation & DOM</div>
+        </div>
+      </div>
+
+      {/* Tab Endpoint & Key Call Frequencies Table */}
+      <div
+        data-testid="endpoint-frequencies-table"
+        style={{
+          background: 'rgba(255, 255, 255, 0.02)',
+          border: '1px solid rgba(255, 255, 255, 0.06)',
+          borderRadius: 8,
+          padding: '14px 16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+            Top Scoped Endpoints & Call Frequency
+          </div>
+          <div style={{ fontSize: 11, color: '#64748b' }}>
+            Frequency Breakdown by API Endpoint & Key
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {endpointFrequencies.map((ef, idx) => {
+            const roleStyle =
+              ef.role === 'POLLING'
+                ? { bg: 'rgba(168, 85, 247, 0.15)', text: '#c084fc', border: 'rgba(168, 85, 247, 0.3)', label: 'POLL' }
+                : ef.role === 'AGENT_WRITE'
+                  ? { bg: 'rgba(59, 130, 246, 0.15)', text: '#60a5fa', border: 'rgba(59, 130, 246, 0.3)', label: 'AGENT WRITE' }
+                  : { bg: 'rgba(34, 197, 94, 0.15)', text: '#4ade80', border: 'rgba(34, 197, 94, 0.3)', label: 'USER READ' }
+
+            return (
+              <div
+                key={ef.endpoint + idx}
+                data-testid={`endpoint-freq-row-${idx}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 12px',
+                  borderRadius: 6,
+                  background: 'rgba(255, 255, 255, 0.02)',
+                  border: '1px solid rgba(255, 255, 255, 0.04)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '1px 6px',
+                      borderRadius: 4,
+                      background: roleStyle.bg,
+                      color: roleStyle.text,
+                      border: `1px solid ${roleStyle.border}`,
+                      flexShrink: 0
+                    }}
+                  >
+                    {ef.method} · {roleStyle.label}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontFamily: 'monospace',
+                      color: '#cbd5e1',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {ef.endpoint}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: '#38bdf8',
+                      background: 'rgba(56, 189, 248, 0.1)',
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      border: '1px solid rgba(56, 189, 248, 0.25)'
+                    }}
+                  >
+                    {ef.count} calls
+                  </span>
+                </div>
+              </div>
+            )
+          })}
         </div>
       </div>
 

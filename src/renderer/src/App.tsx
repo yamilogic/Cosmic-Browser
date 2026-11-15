@@ -1581,13 +1581,21 @@ function App(): React.JSX.Element {
 
   const activeAgentPlatform = useMemo(() => {
     if (isDashboardActive) return 'dashboard'
-    return activePlatformControl?.platform || activePlatformSource?.platform || 'slack'
-  }, [isDashboardActive, activePlatformControl, activePlatformSource])
+    if (topbarMode === 'browser') return 'web'
+    if (activePlatformControl?.platform) return activePlatformControl.platform
+    if (activePlatformSource?.platform) return activePlatformSource.platform
+    if (basicActiveTab === 'slack') return 'slack'
+    if (basicActiveTab === 'teams' || basicActiveTab === 'c:teams') return 'teams'
+    if (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp') return 'whatsapp'
+    if (basicActiveTab?.startsWith('c:link:') || basicActiveTab?.startsWith('c:preset:')) return 'web'
+    return 'web'
+  }, [isDashboardActive, topbarMode, activePlatformControl, activePlatformSource, basicActiveTab])
 
   const activeAgentName = useMemo(() => {
     if (activeAgentPlatform === 'dashboard') return 'Dashboard Analytical Copilot'
     if (activeAgentPlatform === 'teams') return 'Teams Agent'
     if (activeAgentPlatform === 'whatsapp') return 'WhatsApp Agent'
+    if (activeAgentPlatform === 'web') return 'Webview Copilot'
     return 'Slack Agent'
   }, [activeAgentPlatform])
 

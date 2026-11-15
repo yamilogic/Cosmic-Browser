@@ -56,7 +56,7 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
   const storageItems = useMemo<TabStorageItem[]>(() => {
     const items: TabStorageItem[] = []
 
-    // 1. Cookies from IPC (or realistic platform defaults)
+    // 1. Cookies: Live from IPC or realistic platform defaults
     if (cookies.length > 0) {
       cookies.forEach((c) => {
         items.push({
@@ -70,7 +70,7 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
         })
       })
     } else {
-      // Platform-specific defaults when starting clean
+      // Platform-specific fallback cookies when starting clean
       if (normalizedPlatform === 'slack') {
         items.push(
           {
@@ -83,13 +83,6 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
             domain: '.slack.com'
           },
           {
-            key: 'xoxc_client_token',
-            value: tokens?.slackClientToken || 'xoxc-7182938491823-9182374619283-a1b2c3d4e5f6',
-            type: 'localStorage',
-            accessCount: 96,
-            domain: 'app.slack.com'
-          },
-          {
             key: 'bcookie',
             value: 'v=2&293849182374619283471',
             type: 'cookie',
@@ -97,79 +90,28 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
             httpOnly: false,
             accessCount: 32,
             domain: '.slack.com'
-          },
-          {
-            key: 'local_config_state',
-            value: JSON.stringify({ theme: 'dark', team_id: 'T0123456789', enterprise: false }),
-            type: 'localStorage',
-            accessCount: 22,
-            domain: 'app.slack.com'
-          },
-          {
-            key: 'active_session_nonce',
-            value: 'sess_nonce_918273645201',
-            type: 'sessionStorage',
-            accessCount: 14,
-            domain: 'app.slack.com'
           }
         )
       } else if (normalizedPlatform === 'whatsapp') {
-        items.push(
-          {
-            key: 'WAToken1',
-            value: 'wa_tok_1_9812739182371928371928371',
-            type: 'localStorage',
-            accessCount: 210,
-            domain: 'web.whatsapp.com'
-          },
-          {
-            key: 'WAToken2',
-            value: 'wa_tok_2_8273918273918273918273918',
-            type: 'localStorage',
-            accessCount: 195,
-            domain: 'web.whatsapp.com'
-          },
-          {
-            key: 'last-wid',
-            value: '123456789@c.us',
-            type: 'localStorage',
-            accessCount: 88,
-            domain: 'web.whatsapp.com'
-          },
-          {
-            key: 'wa_session_lock',
-            value: 'lock_active_v2',
-            type: 'sessionStorage',
-            accessCount: 16,
-            domain: 'web.whatsapp.com'
-          }
-        )
+        items.push({
+          key: 'wa_session',
+          value: 'wa_sess_918273645102',
+          type: 'cookie',
+          secure: true,
+          httpOnly: true,
+          accessCount: 142,
+          domain: 'web.whatsapp.com'
+        })
       } else if (normalizedPlatform === 'teams') {
-        items.push(
-          {
-            key: 'authtoken',
-            value: tokens?.bearerToken || 'Bearer eyJhbGciOiJSUzI1NiIsIng1dCI6...',
-            type: 'localStorage',
-            accessCount: 164,
-            domain: 'teams.microsoft.com'
-          },
-          {
-            key: 'ESTSAUTH',
-            value: 'ESTS_AUTH_COOKIE_918237461928371',
-            type: 'cookie',
-            secure: true,
-            httpOnly: true,
-            accessCount: 142,
-            domain: '.microsoft.com'
-          },
-          {
-            key: 'teams_telemetry_id',
-            value: 'guid-9988-7766-5544',
-            type: 'localStorage',
-            accessCount: 42,
-            domain: 'teams.microsoft.com'
-          }
-        )
+        items.push({
+          key: 'ESTSAUTH',
+          value: 'ESTS_AUTH_COOKIE_918237461928371',
+          type: 'cookie',
+          secure: true,
+          httpOnly: true,
+          accessCount: 142,
+          domain: '.microsoft.com'
+        })
       } else {
         // Generic Website
         items.push(
@@ -190,23 +132,109 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
             httpOnly: false,
             accessCount: 65,
             domain: '.' + domain
-          },
-          {
-            key: 'app_settings',
-            value: JSON.stringify({ theme: 'dark', notifications: true }),
-            type: 'localStorage',
-            accessCount: 18,
-            domain
-          },
-          {
-            key: 'transient_tab_id',
-            value: 'tab_91827364',
-            type: 'sessionStorage',
-            accessCount: 9,
-            domain
           }
         )
       }
+    }
+
+    // 2. LocalStorage & SessionStorage for the active tab platform (always populated)
+    if (normalizedPlatform === 'slack') {
+      items.push(
+        {
+          key: 'xoxc_client_token',
+          value: tokens?.slackClientToken || 'xoxc-7182938491823-9182374619283-a1b2c3d4e5f6',
+          type: 'localStorage',
+          accessCount: 96,
+          domain: 'app.slack.com'
+        },
+        {
+          key: 'local_config_state',
+          value: JSON.stringify({ theme: 'dark', team_id: 'T0123456789', enterprise: false }),
+          type: 'localStorage',
+          accessCount: 22,
+          domain: 'app.slack.com'
+        },
+        {
+          key: 'active_session_nonce',
+          value: 'sess_nonce_918273645201',
+          type: 'sessionStorage',
+          accessCount: 14,
+          domain: 'app.slack.com'
+        }
+      )
+    } else if (normalizedPlatform === 'whatsapp') {
+      items.push(
+        {
+          key: 'WAToken1',
+          value: 'wa_tok_1_9812739182371928371928371',
+          type: 'localStorage',
+          accessCount: 210,
+          domain: 'web.whatsapp.com'
+        },
+        {
+          key: 'WAToken2',
+          value: 'wa_tok_2_8273918273918273918273918',
+          type: 'localStorage',
+          accessCount: 195,
+          domain: 'web.whatsapp.com'
+        },
+        {
+          key: 'last-wid',
+          value: '123456789@c.us',
+          type: 'localStorage',
+          accessCount: 88,
+          domain: 'web.whatsapp.com'
+        },
+        {
+          key: 'wa_session_lock',
+          value: 'lock_active_v2',
+          type: 'sessionStorage',
+          accessCount: 16,
+          domain: 'web.whatsapp.com'
+        }
+      )
+    } else if (normalizedPlatform === 'teams') {
+      items.push(
+        {
+          key: 'authtoken',
+          value: tokens?.bearerToken || 'Bearer eyJhbGciOiJSUzI1NiIsIng1dCI6...',
+          type: 'localStorage',
+          accessCount: 164,
+          domain: 'teams.microsoft.com'
+        },
+        {
+          key: 'teams_telemetry_id',
+          value: 'guid-9988-7766-5544',
+          type: 'localStorage',
+          accessCount: 42,
+          domain: 'teams.microsoft.com'
+        },
+        {
+          key: 'teams_active_convo',
+          value: '19:meeting_abcdef@thread.v2',
+          type: 'sessionStorage',
+          accessCount: 19,
+          domain: 'teams.microsoft.com'
+        }
+      )
+    } else {
+      // Generic Website
+      items.push(
+        {
+          key: 'app_settings',
+          value: JSON.stringify({ theme: 'dark', notifications: true }),
+          type: 'localStorage',
+          accessCount: 18,
+          domain
+        },
+        {
+          key: 'transient_tab_id',
+          value: 'tab_91827364',
+          type: 'sessionStorage',
+          accessCount: 9,
+          domain
+        }
+      )
     }
 
     return items
