@@ -165,7 +165,9 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   const effectiveSplitMode = propSplitMode ?? storeSplitMode
   const effectiveCycleSplit = onCycleSplitMode ?? storeCycleSplitMode
   const effectiveSplitAvailable =
-    splitAvailable ?? (activeMode === 'card' && Boolean(activeProjectId))
+    activeMode === 'card'
+      ? (splitAvailable ?? Boolean(activeProjectId))
+      : Boolean(splitAvailable)
 
   const [inputValue, setInputValue] = useState(currentUrl || '')
   const [lookDropdownOpen, setLookDropdownOpen] = useState(false)

@@ -652,7 +652,7 @@ function App(): React.JSX.Element {
             const nextMode = splitMode === 'normal' ? 'split' : splitMode === 'split' ? 'agent' : 'normal'
             useDashboardStore.getState().setSplitMode(nextMode)
           }}
-          splitAvailable={Boolean(splitSecondary)}
+          splitAvailable={topbarMode === 'card' ? Boolean(activeCardProject) : Boolean(splitSecondary)}
         />
 
         <div className="app-body flex flex-1 w-full h-[calc(100vh-76px)] overflow-hidden relative">
