@@ -93,15 +93,19 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
     }
   })
 
-  describe('Collapsed Right Rail (Symmetrical 3-Logo Invariant)', () => {
-    it('on Dashboard (isDashboard=true), shows exactly 3 logos (Tab, Agent, Settings at bottom)', () => {
-      const onOpenDashboardSettings = vi.fn()
+  describe('Collapsed Right Rail Symmetrical Layout', () => {
+    it('on Dashboard (isDashboard=true), shows Tab, Agent, Dashboard Edit at top and Observability + Project Settings at bottom', () => {
+      const onOpenDashboardEdit = vi.fn()
+      const onOpenTabObservability = vi.fn()
+      const onOpenProjectSettings = vi.fn()
       render(
         <RightTabActionSidebar
           open={false}
           onClose={vi.fn()}
           isDashboard={true}
-          onOpenDashboardSettings={onOpenDashboardSettings}
+          onOpenDashboardEdit={onOpenDashboardEdit}
+          onOpenTabObservability={onOpenTabObservability}
+          onOpenProjectSettings={onOpenProjectSettings}
           platform="dashboard"
         />
       )
@@ -109,15 +113,18 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
       expect(screen.getByTestId('right-rail-tab-btn').textContent).toContain('📊')
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
-      expect(screen.getByTestId('right-rail-dashboard-settings-btn')).toBeTruthy()
-      expect(screen.queryByTestId('right-rail-observability-btn')).toBeNull()
+      const editBtn = screen.getByTestId('right-rail-dashboard-edit-btn')
+      expect(editBtn).toBeTruthy()
+      fireEvent.click(editBtn)
+      expect(onOpenDashboardEdit).toHaveBeenCalledTimes(1)
 
-      fireEvent.click(screen.getByTestId('right-rail-dashboard-settings-btn'))
-      expect(onOpenDashboardSettings).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('right-rail-observability-btn')).toBeTruthy()
+      expect(screen.getByTestId('right-rail-project-settings-btn')).toBeTruthy()
     })
 
-    it('on Slack tab (isDashboard=false), shows exactly 3 logos (⚡ Tab, 🤖 Agent, 🛡️ Observability at bottom)', () => {
+    it('on Slack tab (isDashboard=false), shows ⚡ Tab & 🤖 Agent at top and 🛡️ Observability & ⚙️ Project Settings at bottom', () => {
       const onOpenTabObservability = vi.fn()
+      const onOpenProjectSettings = vi.fn()
       render(
         <RightTabActionSidebar
           open={false}
@@ -125,18 +132,24 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
           isDashboard={false}
           platform="slack"
           onOpenTabObservability={onOpenTabObservability}
+          onOpenProjectSettings={onOpenProjectSettings}
         />
       )
 
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
       expect(screen.getByTestId('right-rail-tab-btn').textContent).toContain('⚡')
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
-      expect(screen.queryByTestId('right-rail-dashboard-settings-btn')).toBeNull()
+      expect(screen.queryByTestId('right-rail-dashboard-edit-btn')).toBeNull()
       const obsBtn = screen.getByTestId('right-rail-observability-btn')
       expect(obsBtn).toBeTruthy()
 
       fireEvent.click(obsBtn)
       expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+
+      const settingsBtn = screen.getByTestId('right-rail-project-settings-btn')
+      expect(settingsBtn).toBeTruthy()
+      fireEvent.click(settingsBtn)
+      expect(onOpenProjectSettings).toHaveBeenCalledTimes(1)
     })
 
     it('on Generic Webview or null platform (isDashboard=false), shows 🌐 icon (not ⚡)', () => {
@@ -147,6 +160,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
           isDashboard={false}
           platform={null}
           currentUrl="https://github.com/trending"
+          onOpenTabObservability={vi.fn()}
         />
       )
 
@@ -409,12 +423,15 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
           platform="slack"
           tabTitle="Engineering Slack"
           partitionKey="persist:slack-test"
+          connectionStatus="Connected"
         />
       )
 
       expect(screen.getByTestId('tab-security-radar-section')).toBeTruthy()
       expect(screen.getByTestId('radar-risk-level-badge')).toBeTruthy()
-      expect(screen.getByTestId('radar-risk-level-badge').textContent).toContain('Safe & Undetected')
+      await waitFor(() => {
+        expect(screen.getByTestId('radar-risk-level-badge').textContent).toContain('Safe & Undetected')
+      })
       expect(screen.getByTestId('radar-score-pill').textContent).toContain('/ 100')
 
       // 4 Metrics
@@ -465,6 +482,7 @@ describe('Tab Observability, APIs & Security Hub Suite', () => {
           platform="slack"
           tabTitle="Engineering Slack"
           partitionKey="persist:slack-test"
+          connectionStatus="Connected"
         />
       )
 

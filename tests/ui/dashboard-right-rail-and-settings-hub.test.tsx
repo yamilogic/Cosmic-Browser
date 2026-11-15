@@ -64,8 +64,9 @@ describe('Right Rail Scoping, Clean Header, and Centered Dashboard Settings Hub'
       expect(screen.getByRole('button', { name: /close sidebar/i })).toBeTruthy()
     })
 
-    it('when collapsed on standard page or Slack/Teams (isDashboard=false), shows exactly 3 buttons with observability at bottom', () => {
+    it('when collapsed on standard page or Slack/Teams (isDashboard=false), shows symmetrical rail with observability and project settings at bottom', () => {
       const onOpenTabObservability = vi.fn()
+      const onOpenProjectSettings = vi.fn()
       render(
         <RightTabActionSidebar
           open={false}
@@ -73,38 +74,56 @@ describe('Right Rail Scoping, Clean Header, and Centered Dashboard Settings Hub'
           isDashboard={false}
           platform="slack"
           onOpenTabObservability={onOpenTabObservability}
+          onOpenProjectSettings={onOpenProjectSettings}
         />
       )
 
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
-      expect(screen.queryByTestId('right-rail-dashboard-settings-btn')).toBeNull()
+      expect(screen.queryByTestId('right-rail-dashboard-edit-btn')).toBeNull()
       const obsBtn = screen.getByTestId('right-rail-observability-btn')
       expect(obsBtn).toBeTruthy()
       fireEvent.click(obsBtn)
       expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+
+      const settingsBtn = screen.getByTestId('right-rail-project-settings-btn')
+      expect(settingsBtn).toBeTruthy()
+      fireEvent.click(settingsBtn)
+      expect(onOpenProjectSettings).toHaveBeenCalledTimes(1)
     })
 
-    it('when collapsed on Dashboard (isDashboard=true), shows 3 buttons including settings button at bottom', () => {
-      const onOpenDashboardSettings = vi.fn()
+    it('when collapsed on Dashboard (isDashboard=true), shows Dashboard Edit at top and Observability + Project Settings at bottom', () => {
+      const onOpenDashboardEdit = vi.fn()
+      const onOpenTabObservability = vi.fn()
+      const onOpenProjectSettings = vi.fn()
       render(
         <RightTabActionSidebar
           open={false}
           onClose={vi.fn()}
           isDashboard={true}
-          onOpenDashboardSettings={onOpenDashboardSettings}
+          onOpenDashboardEdit={onOpenDashboardEdit}
+          onOpenTabObservability={onOpenTabObservability}
+          onOpenProjectSettings={onOpenProjectSettings}
           platform="slack"
         />
       )
 
       expect(screen.getByTestId('right-rail-tab-btn')).toBeTruthy()
       expect(screen.getByTestId('right-rail-agent-btn')).toBeTruthy()
-      const settingsBtn = screen.getByTestId('right-rail-dashboard-settings-btn')
-      expect(settingsBtn).toBeTruthy()
+      const editBtn = screen.getByTestId('right-rail-dashboard-edit-btn')
+      expect(editBtn).toBeTruthy()
+      fireEvent.click(editBtn)
+      expect(onOpenDashboardEdit).toHaveBeenCalledTimes(1)
 
-      // Clicking settings button triggers callback
+      const obsBtn = screen.getByTestId('right-rail-observability-btn')
+      expect(obsBtn).toBeTruthy()
+      fireEvent.click(obsBtn)
+      expect(onOpenTabObservability).toHaveBeenCalledWith('security')
+
+      const settingsBtn = screen.getByTestId('right-rail-project-settings-btn')
+      expect(settingsBtn).toBeTruthy()
       fireEvent.click(settingsBtn)
-      expect(onOpenDashboardSettings).toHaveBeenCalledTimes(1)
+      expect(onOpenProjectSettings).toHaveBeenCalledTimes(1)
     })
   })
 

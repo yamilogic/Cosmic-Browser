@@ -30,7 +30,7 @@ export function getDefaultApiEndpoints(
           Authorization: authHeader,
           'Content-Type': 'application/json; charset=utf-8'
         },
-        callCount: 142
+        callCount: 0
       },
       {
         id: 'slack-read-counts',
@@ -44,7 +44,7 @@ export function getDefaultApiEndpoints(
           Authorization: authHeader,
           'Content-Type': 'application/json'
         },
-        callCount: 618
+        callCount: 0
       },
       {
         id: 'slack-write-post',
@@ -66,7 +66,7 @@ export function getDefaultApiEndpoints(
           null,
           2
         ),
-        callCount: 12
+        callCount: 0
       },
       {
         id: 'slack-update-chat',
@@ -89,7 +89,7 @@ export function getDefaultApiEndpoints(
           null,
           2
         ),
-        callCount: 4
+        callCount: 0
       },
       {
         id: 'slack-delete-chat',
@@ -111,7 +111,7 @@ export function getDefaultApiEndpoints(
           null,
           2
         ),
-        callCount: 1
+        callCount: 0
       }
     ]
   }
@@ -130,7 +130,7 @@ export function getDefaultApiEndpoints(
           'X-Cosmic-Partition': partitionKey || 'persist:profile-whatsapp',
           'Content-Type': 'application/json'
         },
-        callCount: 98
+        callCount: 0
       },
       {
         id: 'wa-poll-sync',
@@ -144,7 +144,7 @@ export function getDefaultApiEndpoints(
           'X-Cosmic-Partition': partitionKey || 'persist:profile-whatsapp',
           'Content-Type': 'application/json'
         },
-        callCount: 412
+        callCount: 0
       },
       {
         id: 'wa-write-send',
@@ -166,7 +166,7 @@ export function getDefaultApiEndpoints(
           null,
           2
         ),
-        callCount: 8
+        callCount: 0
       },
       {
         id: 'wa-update-react',
@@ -181,7 +181,7 @@ export function getDefaultApiEndpoints(
           'Content-Type': 'application/json'
         },
         sampleBody: JSON.stringify({ messageId: 'wamid.HB12345', emoji: '👍' }, null, 2),
-        callCount: 5
+        callCount: 0
       },
       {
         id: 'wa-delete-message',
@@ -214,7 +214,7 @@ export function getDefaultApiEndpoints(
           Authorization: authHeader,
           'Content-Type': 'application/json'
         },
-        callCount: 45
+        callCount: 0
       },
       {
         id: 'teams-poll-notifications',
@@ -228,7 +228,7 @@ export function getDefaultApiEndpoints(
           Authorization: authHeader,
           'Content-Type': 'application/json'
         },
-        callCount: 380
+        callCount: 0
       },
       {
         id: 'teams-write-reply',
@@ -250,7 +250,7 @@ export function getDefaultApiEndpoints(
           null,
           2
         ),
-        callCount: 6
+        callCount: 0
       },
       {
         id: 'teams-update-message',
@@ -265,7 +265,7 @@ export function getDefaultApiEndpoints(
           'Content-Type': 'application/json'
         },
         sampleBody: JSON.stringify({ content: 'Status: Completed 100%' }, null, 2),
-        callCount: 2
+        callCount: 0
       },
       {
         id: 'teams-delete-message',
@@ -298,7 +298,7 @@ export function getDefaultApiEndpoints(
         'Content-Type': 'application/json',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cosmic/1.0'
       },
-      callCount: 32
+      callCount: 0
     },
     {
       id: 'web-poll-health',
@@ -312,7 +312,7 @@ export function getDefaultApiEndpoints(
         'Content-Type': 'application/json',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cosmic/1.0'
       },
-      callCount: 154
+      callCount: 0
     },
     {
       id: 'web-write-action',
@@ -327,7 +327,7 @@ export function getDefaultApiEndpoints(
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cosmic/1.0'
       },
       sampleBody: JSON.stringify({ action: 'trigger_sync', timestamp: Date.now() }, null, 2),
-      callCount: 3
+      callCount: 0
     },
     {
       id: 'web-update-config',
@@ -341,7 +341,7 @@ export function getDefaultApiEndpoints(
         'Content-Type': 'application/json'
       },
       sampleBody: JSON.stringify({ notifications: true, theme: 'dark' }, null, 2),
-      callCount: 1
+      callCount: 0
     },
     {
       id: 'web-delete-cache',

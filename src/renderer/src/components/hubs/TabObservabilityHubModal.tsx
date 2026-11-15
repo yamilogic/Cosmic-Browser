@@ -13,6 +13,8 @@ export interface TabObservabilityHubModalProps {
   partitionKey?: string
   projectName?: string | null
   companyName?: string | null
+  connectionStatus?: string | null
+  scheduleIntervalMinutes?: number | null
 }
 
 export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> = ({
@@ -24,7 +26,9 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
   tabTitle,
   partitionKey,
   projectName,
-  companyName
+  companyName,
+  connectionStatus,
+  scheduleIntervalMinutes
 }) => {
   const [activeCategory, setActiveCategory] = useState<'apis' | 'storage' | 'security'>(initialTab)
 
@@ -333,6 +337,8 @@ export const TabObservabilityHubModal: React.FC<TabObservabilityHubModalProps> =
                 currentUrl={currentUrl}
                 partitionKey={partitionKey}
                 tabTitle={tabTitle}
+                connectionStatus={connectionStatus}
+                scheduleIntervalMinutes={scheduleIntervalMinutes}
               />
             )}
           </main>

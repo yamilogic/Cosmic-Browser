@@ -37,6 +37,7 @@ import { DashboardSettingsHubView } from './components/hubs/DashboardSettingsHub
 import { AgentPromptHubModal } from './components/hubs/AgentPromptHubModal'
 import { AgentWorkingHubModal } from './components/hubs/AgentWorkingHubModal'
 import { TabObservabilityHubModal } from './components/hubs/TabObservabilityHubModal'
+import { ProjectSettingsHubModal } from './components/hubs/ProjectSettingsHubModal'
 import type { AgentPromptConfig } from '../../shared/agent-audit-types'
 import { XomniSidebarPanel } from './components/dashboard/XomniSidebarPanel'
 import { RightTabActionSidebar } from './platforms/components/RightTabActionSidebar'
@@ -152,6 +153,7 @@ function App(): React.JSX.Element {
   const [activeTabId, setActiveTabId] = useState('tab_start')
   const [showCompanyObservability, setShowCompanyObservability] = useState(false)
   const [showDashboardSettingsHub, setShowDashboardSettingsHub] = useState(false)
+  const [showProjectSettingsModal, setShowProjectSettingsModal] = useState(false)
   const [showAgentPromptHub, setShowAgentPromptHub] = useState(false)
   const [showAgentWorkingHub, setShowAgentWorkingHub] = useState(false)
   const [tabObservabilityOpen, setTabObservabilityOpen] = useState(false)
@@ -801,12 +803,6 @@ function App(): React.JSX.Element {
     },
     [snapshot, activeProfileId]
   )
-
-  const activePartitionKey = useMemo(() => {
-    if (cosmicSelectedCardId) return `persist:card-${cosmicSelectedCardId}`
-    if (activeProfileId) return `persist:profile-${activeProfileId}`
-    return 'persist:default'
-  }, [cosmicSelectedCardId, activeProfileId])
 
   const handleCreateCompany = useCallback(
     async (name: string): Promise<void> => {
@@ -1591,6 +1587,17 @@ function App(): React.JSX.Element {
     return 'web'
   }, [isDashboardActive, topbarMode, activePlatformControl, activePlatformSource, basicActiveTab])
 
+  const activePartitionKey = useMemo(() => {
+    if (activeCardProject?.id) {
+      const platform = (activeAgentPlatform && activeAgentPlatform !== 'dashboard')
+        ? activeAgentPlatform
+        : (activeCardProject.sources?.[0]?.platform || 'slack')
+      return `persist:card-${activeCardProject.id}-${platform}`
+    }
+    if (activeProfileId) return `persist:profile-${activeProfileId}`
+    return 'persist:default'
+  }, [activeCardProject?.id, activeCardProject?.sources, activeAgentPlatform, activeProfileId])
+
   const activeAgentName = useMemo(() => {
     if (activeAgentPlatform === 'dashboard') return 'Dashboard Analytical Copilot'
     if (activeAgentPlatform === 'teams') return 'Teams Agent'
@@ -2153,7 +2160,7 @@ function App(): React.JSX.Element {
             projectClient={activeCardProject?.clientName}
             projectDescription={activeCardProject?.workflowStatus ? `Workflow Status: ${activeCardProject.workflowStatus}` : undefined}
             platform={activeAgentPlatform}
-            connectionStatus="Connected"
+            connectionStatus={activePlatformSource?.status === 'needs-login' ? 'Disconnected / Awaiting Login' : 'Connected'}
             cardType={topbarMode === 'browser' ? 'Web Tab' : basicActiveTab}
             agentName={activeAgentName}
             agentModel="Nemotron 3.5"
@@ -2165,6 +2172,8 @@ function App(): React.JSX.Element {
             }}
             isDashboard={isDashboardActive}
             onOpenDashboardSettings={() => setShowDashboardSettingsHub(true)}
+            onOpenDashboardEdit={() => setShowDashboardSettingsHub(true)}
+            onOpenProjectSettings={() => setShowProjectSettingsModal(true)}
             onOpenAgentPrompt={() => setShowAgentPromptHub(true)}
             onOpenAgentWorking={() => setShowAgentWorkingHub(true)}
             onOpenTabObservability={(initialTab = 'apis') => {
@@ -2301,6 +2310,24 @@ function App(): React.JSX.Element {
           partitionKey={activePartitionKey}
           projectName={activeCardProject?.name || activeCardProject?.teamName}
           companyName={activeCompany?.name}
+          connectionStatus={activePlatformSource?.status === 'needs-login' ? 'Disconnected / Awaiting Login' : 'Connected'}
+          scheduleIntervalMinutes={activePlatformSource?.scheduleIntervalMinutes ?? 0.5}
+        />
+      )}
+
+      {/* Centered Project Card Settings Hub Modal */}
+      {showProjectSettingsModal && activeCardProject && (
+        <ProjectSettingsHubModal
+          open={showProjectSettingsModal}
+          project={activeCardProject}
+          onClose={() => setShowProjectSettingsModal(false)}
+          onSaved={() => {
+            setToast(`Settings updated for "${activeCardProject.name}"`)
+          }}
+          onOpenDashboardRules={() => {
+            setShowProjectSettingsModal(false)
+            setShowDashboardSettingsHub(true)
+          }}
         />
       )}
 

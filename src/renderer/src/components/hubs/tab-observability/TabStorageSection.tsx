@@ -25,7 +25,6 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
   const [isLoading, setIsLoading] = useState(false)
 
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : 'workspace.local'
-  const normalizedPlatform = (platform || '').toLowerCase()
 
   // Load live cookies from IPC and fallback tokens
   const loadStorage = useCallback(async () => {
@@ -56,7 +55,7 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
   const storageItems = useMemo<TabStorageItem[]>(() => {
     const items: TabStorageItem[] = []
 
-    // 1. Cookies: Live from IPC or realistic platform defaults
+    // 1. Cookies: Live from IPC or extracted session tokens
     if (cookies.length > 0) {
       cookies.forEach((c) => {
         items.push({
@@ -65,180 +64,55 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
           type: 'cookie',
           secure: c.secure,
           httpOnly: c.httpOnly,
-          accessCount: c.accessCount || 4,
+          accessCount: c.accessCount || 1,
           domain: c.domain
         })
       })
-    } else {
-      // Platform-specific fallback cookies when starting clean
-      if (normalizedPlatform === 'slack') {
-        items.push(
-          {
-            key: 'd',
-            value: tokens?.slackCookie || 'xoxd-7182938491823-9182374619283-a9f8e7d6c5b4',
-            type: 'cookie',
-            secure: true,
-            httpOnly: true,
-            accessCount: 184,
-            domain: '.slack.com'
-          },
-          {
-            key: 'bcookie',
-            value: 'v=2&293849182374619283471',
-            type: 'cookie',
-            secure: true,
-            httpOnly: false,
-            accessCount: 32,
-            domain: '.slack.com'
-          }
-        )
-      } else if (normalizedPlatform === 'whatsapp') {
-        items.push({
-          key: 'wa_session',
-          value: 'wa_sess_918273645102',
-          type: 'cookie',
-          secure: true,
-          httpOnly: true,
-          accessCount: 142,
-          domain: 'web.whatsapp.com'
-        })
-      } else if (normalizedPlatform === 'teams') {
-        items.push({
-          key: 'ESTSAUTH',
-          value: 'ESTS_AUTH_COOKIE_918237461928371',
-          type: 'cookie',
-          secure: true,
-          httpOnly: true,
-          accessCount: 142,
-          domain: '.microsoft.com'
-        })
-      } else {
-        // Generic Website
-        items.push(
-          {
-            key: 'session_id',
-            value: tokens?.sessionCookie || 'sess_998877665544332211',
-            type: 'cookie',
-            secure: true,
-            httpOnly: true,
-            accessCount: 78,
-            domain: '.' + domain
-          },
-          {
-            key: 'csrf_token',
-            value: 'csrf_tok_abc123xyz987',
-            type: 'cookie',
-            secure: true,
-            httpOnly: false,
-            accessCount: 65,
-            domain: '.' + domain
-          }
-        )
-      }
+    } else if (tokens?.slackCookie) {
+      items.push({
+        key: 'd',
+        value: tokens.slackCookie,
+        type: 'cookie',
+        secure: true,
+        httpOnly: true,
+        accessCount: 1,
+        domain: '.slack.com'
+      })
+    } else if (tokens?.sessionCookie) {
+      items.push({
+        key: 'session_id',
+        value: tokens.sessionCookie,
+        type: 'cookie',
+        secure: true,
+        httpOnly: true,
+        accessCount: 1,
+        domain: '.' + domain
+      })
     }
 
-    // 2. LocalStorage & SessionStorage for the active tab platform (always populated)
-    if (normalizedPlatform === 'slack') {
-      items.push(
-        {
-          key: 'xoxc_client_token',
-          value: tokens?.slackClientToken || 'xoxc-7182938491823-9182374619283-a1b2c3d4e5f6',
-          type: 'localStorage',
-          accessCount: 96,
-          domain: 'app.slack.com'
-        },
-        {
-          key: 'local_config_state',
-          value: JSON.stringify({ theme: 'dark', team_id: 'T0123456789', enterprise: false }),
-          type: 'localStorage',
-          accessCount: 22,
-          domain: 'app.slack.com'
-        },
-        {
-          key: 'active_session_nonce',
-          value: 'sess_nonce_918273645201',
-          type: 'sessionStorage',
-          accessCount: 14,
-          domain: 'app.slack.com'
-        }
-      )
-    } else if (normalizedPlatform === 'whatsapp') {
-      items.push(
-        {
-          key: 'WAToken1',
-          value: 'wa_tok_1_9812739182371928371928371',
-          type: 'localStorage',
-          accessCount: 210,
-          domain: 'web.whatsapp.com'
-        },
-        {
-          key: 'WAToken2',
-          value: 'wa_tok_2_8273918273918273918273918',
-          type: 'localStorage',
-          accessCount: 195,
-          domain: 'web.whatsapp.com'
-        },
-        {
-          key: 'last-wid',
-          value: '123456789@c.us',
-          type: 'localStorage',
-          accessCount: 88,
-          domain: 'web.whatsapp.com'
-        },
-        {
-          key: 'wa_session_lock',
-          value: 'lock_active_v2',
-          type: 'sessionStorage',
-          accessCount: 16,
-          domain: 'web.whatsapp.com'
-        }
-      )
-    } else if (normalizedPlatform === 'teams') {
-      items.push(
-        {
-          key: 'authtoken',
-          value: tokens?.bearerToken || 'Bearer eyJhbGciOiJSUzI1NiIsIng1dCI6...',
-          type: 'localStorage',
-          accessCount: 164,
-          domain: 'teams.microsoft.com'
-        },
-        {
-          key: 'teams_telemetry_id',
-          value: 'guid-9988-7766-5544',
-          type: 'localStorage',
-          accessCount: 42,
-          domain: 'teams.microsoft.com'
-        },
-        {
-          key: 'teams_active_convo',
-          value: '19:meeting_abcdef@thread.v2',
-          type: 'sessionStorage',
-          accessCount: 19,
-          domain: 'teams.microsoft.com'
-        }
-      )
-    } else {
-      // Generic Website
-      items.push(
-        {
-          key: 'app_settings',
-          value: JSON.stringify({ theme: 'dark', notifications: true }),
-          type: 'localStorage',
-          accessCount: 18,
-          domain
-        },
-        {
-          key: 'transient_tab_id',
-          value: 'tab_91827364',
-          type: 'sessionStorage',
-          accessCount: 9,
-          domain
-        }
-      )
+    // 2. LocalStorage & SessionStorage from extracted session tokens
+    if (tokens?.slackClientToken) {
+      items.push({
+        key: 'xoxc_client_token',
+        value: tokens.slackClientToken,
+        type: 'localStorage',
+        accessCount: 1,
+        domain: 'app.slack.com'
+      })
+    }
+
+    if (tokens?.bearerToken) {
+      items.push({
+        key: 'authtoken',
+        value: tokens.bearerToken,
+        type: 'localStorage',
+        accessCount: 1,
+        domain: domain || 'teams.microsoft.com'
+      })
     }
 
     return items
-  }, [cookies, tokens, normalizedPlatform, domain])
+  }, [cookies, tokens, domain])
 
   // Filter items
   const filteredItems = useMemo(() => {
@@ -388,7 +262,11 @@ export const TabStorageSection: React.FC<TabStorageSectionProps> = ({
       >
         {filteredItems.length === 0 ? (
           <div style={{ padding: 40, textAlign: 'center', color: '#64748b', fontSize: 13 }}>
-            No storage keys or cookies matching your filter.
+            {activeSubTab === 'COOKIES'
+              ? `No cookies stored for ${platform || 'workspace'} in this partition (Awaiting session login)`
+              : activeSubTab === 'LOCAL_STORAGE'
+                ? `No localStorage tokens found for ${platform || 'workspace'} in this partition (Awaiting session login)`
+                : `No storage keys or cookies stored for ${platform || 'workspace'} in this partition (Awaiting session login)`}
           </div>
         ) : (
           <table

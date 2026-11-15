@@ -4,7 +4,7 @@ import type {
   ApiMethodCategory,
   LiveApiExecuteResult
 } from '../../../../../shared/tab-observability-types'
-import type { ExtractedAuthTokens } from '../../../../../shared/network-contract'
+import type { ExtractedAuthTokens, InterceptedHttpRequest } from '../../../../../shared/network-contract'
 import { getDefaultApiEndpoints } from './tab-api-endpoints'
 
 export interface TabApisSectionProps {
@@ -28,17 +28,25 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
   const [executionResult, setExecutionResult] = useState<LiveApiExecuteResult | null>(null)
   const [copiedCurl, setCopiedCurl] = useState(false)
   const [customPayloads, setCustomPayloads] = useState<Record<string, string>>({})
+  const [interceptedCalls, setInterceptedCalls] = useState<InterceptedHttpRequest[]>([])
 
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : 'workspace.local'
   const origin = currentUrl ? currentUrl.replace(/^(https?:\/\/[^/]+).*/i, '$1') : 'https://' + domain
 
-  // Load tokens if partitionKey is available
+  // Load tokens & intercepted calls if partitionKey is available
   useEffect(() => {
     let mounted = true
-    if (partitionKey && window.api?.network?.getTokens) {
-      window.api.network.getTokens(partitionKey).then((tok) => {
-        if (mounted && tok) setTokens(tok)
-      }).catch(() => {})
+    if (partitionKey) {
+      if (window.api?.network?.getTokens) {
+        window.api.network.getTokens(partitionKey).then((tok) => {
+          if (mounted && tok) setTokens(tok)
+        }).catch(() => {})
+      }
+      if (window.api?.network?.getRequests) {
+        window.api.network.getRequests(partitionKey).then((reqs) => {
+          if (mounted && reqs) setInterceptedCalls(reqs)
+        }).catch(() => {})
+      }
     }
     return () => {
       mounted = false
@@ -50,16 +58,28 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
     return getDefaultApiEndpoints(platform, tokens, tabTitle, domain, origin, partitionKey)
   }, [platform, tokens, tabTitle, domain, origin, partitionKey])
 
+  // Enhance endpoints with real intercepted call counts
+  const endpointsWithCounts = useMemo<ApiEndpointSpec[]>(() => {
+    return defaultEndpoints.map((ep) => {
+      if (interceptedCalls.length === 0) return { ...ep, callCount: 0 }
+      const matched = interceptedCalls.filter((r) => {
+        const path = r.pathname || r.url || ''
+        return path.includes(ep.name) || ep.url.includes(path) || path.endsWith(ep.name)
+      })
+      return { ...ep, callCount: matched.length }
+    })
+  }, [defaultEndpoints, interceptedCalls])
+
   // Select initial endpoint
   useEffect(() => {
-    if (!selectedEndpointId && defaultEndpoints.length > 0) {
-      setSelectedEndpointId(defaultEndpoints[0].id)
+    if (!selectedEndpointId && endpointsWithCounts.length > 0) {
+      setSelectedEndpointId(endpointsWithCounts[0].id)
     }
-  }, [defaultEndpoints, selectedEndpointId])
+  }, [endpointsWithCounts, selectedEndpointId])
 
   // Filter endpoints strictly by category and query
   const filteredEndpoints = useMemo(() => {
-    return defaultEndpoints.filter((ep) => {
+    return endpointsWithCounts.filter((ep) => {
       const matchCat = selectedCategory === 'ALL' || ep.category === selectedCategory
       const matchQuery =
         !searchQuery ||
@@ -69,11 +89,11 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
 
       return matchCat && matchQuery
     })
-  }, [defaultEndpoints, selectedCategory, searchQuery])
+  }, [endpointsWithCounts, selectedCategory, searchQuery])
 
   const selectedEndpoint = useMemo(() => {
-    return defaultEndpoints.find((ep) => ep.id === selectedEndpointId) || defaultEndpoints[0]
-  }, [defaultEndpoints, selectedEndpointId])
+    return endpointsWithCounts.find((ep) => ep.id === selectedEndpointId) || endpointsWithCounts[0]
+  }, [endpointsWithCounts, selectedEndpointId])
 
   const currentPayload = useMemo(() => {
     if (!selectedEndpoint) return ''

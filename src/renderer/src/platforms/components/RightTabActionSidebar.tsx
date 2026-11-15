@@ -33,6 +33,8 @@ export interface RightTabActionSidebarProps {
   defaultView?: 'tab' | 'agent'
   isDashboard?: boolean
   onOpenDashboardSettings?: () => void
+  onOpenDashboardEdit?: () => void
+  onOpenProjectSettings?: () => void
   onOpenAgentPrompt?: () => void
   onOpenAgentWorking?: () => void
   onOpenTabObservability?: (initialTab?: 'apis' | 'storage' | 'security') => void
@@ -64,6 +66,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   defaultView = 'tab',
   isDashboard = false,
   onOpenDashboardSettings,
+  onOpenDashboardEdit,
+  onOpenProjectSettings,
   onOpenAgentPrompt,
   onOpenAgentWorking,
   onOpenTabObservability
@@ -126,6 +130,81 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   const resolvedAgentTitle = agentName || (isDashboard ? 'Dashboard Analytical Copilot' : `${platformLabel} Agent`)
   const resolvedShortModel = formatShortModelName(agentModel || 'nvidia/nemotron-3.5')
 
+  const actionBtnStyle = (bg: string, border: string): React.CSSProperties => ({
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 12,
+    padding: '12px 14px',
+    background: bg,
+    border: `1px solid ${border}`,
+    borderRadius: 8,
+    cursor: 'pointer',
+    textAlign: 'left',
+    color: '#f8fafc',
+    transition: 'all 0.15s ease'
+  })
+
+  const railBtnStyle: React.CSSProperties = {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    background: 'transparent',
+    border: '1px solid transparent',
+    color: '#94a3b8',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    fontSize: 16
+  }
+
+  const infoBoxStyle: React.CSSProperties = {
+    background: 'rgba(255, 255, 255, 0.02)',
+    border: '1px solid rgba(255, 255, 255, 0.05)',
+    borderRadius: 6,
+    padding: '8px 10px'
+  }
+
+  const headerBtnStyle: React.CSSProperties = {
+    background: 'transparent',
+    border: 'none',
+    color: '#94a3b8',
+    cursor: 'pointer',
+    padding: '4px 6px',
+    borderRadius: 4,
+    fontSize: 14,
+    lineHeight: 1
+  }
+
+  const agentBtnBaseStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '9px 14px',
+    borderRadius: 8,
+    cursor: 'pointer',
+    fontSize: 12.5,
+    fontWeight: 650,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    transition: 'all 0.15s ease'
+  }
+
+  const footerBtnStyle = (bg: string, border: string): React.CSSProperties => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    width: '100%',
+    padding: '9px 12px',
+    background: bg,
+    border: `1px solid ${border}`,
+    borderRadius: 8,
+    cursor: 'pointer',
+    textAlign: 'left',
+    color: '#f8fafc',
+    transition: 'all 0.15s ease'
+  })
+
   // Collapsed Mode: 44px Slim Vertical Rail (Symmetrical to Left Sidebar Rail)
   if (!open) {
     return (
@@ -161,19 +240,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           }}
           title={`Current Tab: ${activeTabTitle || 'Platform Webview'} (Click to open Tab Tools)`}
           aria-label="Open Current Tab tools"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 8,
-            background: 'transparent',
-            border: '1px solid transparent',
-            color: '#94a3b8',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            fontSize: 16
-          }}
+          style={railBtnStyle}
         >
           <span>{platformIcon}</span>
         </button>
@@ -189,97 +256,66 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
           }}
           title={`Current Agent: ${resolvedAgentTitle} · ${projectName || 'Project'} (Click to view Agent Info)`}
           aria-label="Open Current Agent info"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 8,
-            background: 'transparent',
-            border: '1px solid transparent',
-            color: '#94a3b8',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            fontSize: 16
-          }}
+          style={railBtnStyle}
         >
           <span>🤖</span>
         </button>
 
-        {/* Button 3: Bottom Button (Dashboard Settings on Dashboard, Observability on Any Other Tab) */}
-        {isDashboard ? (
-          onOpenDashboardSettings && (
-            <div
-              style={{
-                marginTop: 'auto',
-                paddingTop: 8,
-                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center'
-              }}
-            >
-              <button
-                type="button"
-                className="right-rail-icon-btn right-rail-settings-btn"
-                data-testid="right-rail-dashboard-settings-btn"
-                onClick={onOpenDashboardSettings}
-                title="Dashboard Settings: Manage visible cards & rule overrides"
-                aria-label="Open Dashboard Settings"
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: 'transparent',
-                  border: '1px solid transparent',
-                  color: '#94a3b8',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  fontSize: 16
-                }}
-              >
-                <span>⚙️</span>
-              </button>
-            </div>
-          )
-        ) : (
-          <div
-            style={{
-              marginTop: 'auto',
-              paddingTop: 8,
-              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center'
-            }}
+        {/* Button 3 (Dashboard Only): Dashboard Edit */}
+        {isDashboard && (onOpenDashboardEdit || onOpenDashboardSettings) && (
+          <button
+            type="button"
+            className="right-rail-icon-btn right-rail-dashboard-edit-btn"
+            data-testid="right-rail-dashboard-edit-btn"
+            onClick={onOpenDashboardEdit || onOpenDashboardSettings}
+            title="Dashboard Edit: Manage visible cards & rule overrides"
+            aria-label="Open Dashboard Edit"
+            style={railBtnStyle}
           >
+            <span>🎛️</span>
+          </button>
+        )}
+
+        {/* Bottom Symmetrical Group: Project Observability & Project Settings (On ALL Tabs) */}
+        <div
+          style={{
+            marginTop: 'auto',
+            paddingTop: 8,
+            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 8
+          }}
+        >
+          {onOpenTabObservability && (
             <button
               type="button"
               className="right-rail-icon-btn right-rail-observability-btn"
               data-testid="right-rail-observability-btn"
-              onClick={() => onOpenTabObservability?.('security')}
-              title="Current Tab Observability & Security (Ban risk radar, live APIs & cookies)"
-              aria-label="Open Current Tab Observability & Security"
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                background: 'transparent',
-                border: '1px solid transparent',
-                color: '#94a3b8',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                fontSize: 16
-              }}
+              onClick={() => onOpenTabObservability('security')}
+              title="Project Observability & Security (Ban risk radar, live APIs & cookies)"
+              aria-label="Open Project Observability & Security"
+              style={railBtnStyle}
             >
               <span>🛡️</span>
             </button>
-          </div>
-        )}
+          )}
+
+          {(onOpenProjectSettings || onOpenDashboardSettings) && (
+            <button
+              type="button"
+              className="right-rail-icon-btn right-rail-settings-btn right-rail-project-settings-btn"
+              data-testid="right-rail-project-settings-btn"
+              onClick={onOpenProjectSettings || onOpenDashboardSettings}
+              title="Project Card Settings: Manage active card schedules, channels & rules"
+              aria-label="Open Project Card Settings"
+              style={railBtnStyle}
+            >
+              <span>⚙️</span>
+            </button>
+          )}
+        </div>
       </aside>
     )
   }
@@ -353,30 +389,21 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {isDashboard && onOpenDashboardSettings && (
+          {isDashboard && (onOpenDashboardEdit || onOpenDashboardSettings) && (
             <button
               type="button"
-              onClick={onOpenDashboardSettings}
-              className="right-sidebar-settings-btn"
-              data-testid="right-sidebar-dashboard-settings-btn"
-              title="Dashboard Settings: Manage visible cards & rule overrides"
-              aria-label="Open Dashboard Settings"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#94a3b8',
-                cursor: 'pointer',
-                padding: '4px 6px',
-                borderRadius: 4,
-                fontSize: 14,
-                lineHeight: 1
-              }}
+              onClick={onOpenDashboardEdit || onOpenDashboardSettings}
+              className="right-sidebar-settings-btn right-sidebar-dashboard-edit-btn"
+              data-testid="right-sidebar-header-dashboard-edit-btn"
+              title="Dashboard Edit: Manage visible cards & rule overrides"
+              aria-label="Open Dashboard Edit"
+              style={headerBtnStyle}
             >
-              ⚙️
+              🎛️
             </button>
           )}
 
-          {!isDashboard && onOpenTabObservability && (
+          {onOpenTabObservability && (
             <button
               type="button"
               onClick={() => onOpenTabObservability('security')}
@@ -384,34 +411,30 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               data-testid="right-sidebar-observability-btn"
               title="Observability & Ban Risk Radar"
               aria-label="Open Observability & Security"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#94a3b8',
-                cursor: 'pointer',
-                padding: '4px 6px',
-                borderRadius: 4,
-                fontSize: 14,
-                lineHeight: 1
-              }}
+              style={headerBtnStyle}
             >
               🛡️
+            </button>
+          )}
+
+          {(onOpenProjectSettings || onOpenDashboardSettings) && (
+            <button
+              type="button"
+              onClick={onOpenProjectSettings || onOpenDashboardSettings}
+              className="right-sidebar-settings-btn right-sidebar-project-settings-btn"
+              data-testid="right-sidebar-header-project-settings-btn"
+              title="Project Card Settings"
+              aria-label="Open Project Card Settings"
+              style={headerBtnStyle}
+            >
+              ⚙️
             </button>
           )}
 
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#94a3b8',
-              cursor: 'pointer',
-              padding: 4,
-              borderRadius: 4,
-              fontSize: 16,
-              lineHeight: 1
-            }}
+            style={headerBtnStyle}
             title="Collapse sidebar to rail"
             aria-label="Close sidebar"
           >
@@ -501,14 +524,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               {/* Context Details Grid */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {/* Project Card */}
-                <div
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
-                    borderRadius: 6,
-                    padding: '8px 10px'
-                  }}
-                >
+                <div style={infoBoxStyle}>
                   <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Associated Project Card</div>
                   <div style={{ fontSize: 12.5, fontWeight: 650, color: '#c084fc', marginTop: 2 }}>
                     📁 {projectName || 'Standalone Card'}
@@ -522,28 +538,14 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
 
                 {/* Company & Model Grid */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <div
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(255, 255, 255, 0.05)',
-                      borderRadius: 6,
-                      padding: '8px 10px'
-                    }}
-                  >
+                  <div style={infoBoxStyle}>
                     <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Company Scope</div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       🏢 {companyName || 'Default Company'}
                     </div>
                   </div>
 
-                  <div
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(255, 255, 255, 0.05)',
-                      borderRadius: 6,
-                      padding: '8px 10px'
-                    }}
-                  >
+                  <div style={infoBoxStyle}>
                     <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>AI Model</div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#93c5fd', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={agentModel || 'Nemotron 3.5'}>
                       🧠 {resolvedShortModel}
@@ -558,20 +560,10 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                     data-testid="right-sidebar-agent-prompt-btn"
                     onClick={onOpenAgentPrompt}
                     style={{
-                      width: '100%',
-                      padding: '9px 14px',
-                      borderRadius: 8,
+                      ...agentBtnBaseStyle,
                       background: isDashboard ? 'rgba(234, 179, 8, 0.15)' : 'rgba(99, 102, 241, 0.15)',
                       border: `1px solid ${isDashboard ? 'rgba(234, 179, 8, 0.35)' : 'rgba(99, 102, 241, 0.35)'}`,
-                      color: isDashboard ? '#fde047' : '#a5b4fc',
-                      cursor: 'pointer',
-                      fontSize: 12.5,
-                      fontWeight: 650,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      transition: 'all 0.15s ease'
+                      color: isDashboard ? '#fde047' : '#a5b4fc'
                     }}
                   >
                     <span>{isDashboard ? '📊' : '📝'}</span>
@@ -583,20 +575,10 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                     data-testid="right-sidebar-agent-working-btn"
                     onClick={onOpenAgentWorking}
                     style={{
-                      width: '100%',
-                      padding: '9px 14px',
-                      borderRadius: 8,
+                      ...agentBtnBaseStyle,
                       background: 'rgba(234, 179, 8, 0.12)',
                       border: '1px solid rgba(234, 179, 8, 0.3)',
-                      color: '#fde047',
-                      cursor: 'pointer',
-                      fontSize: 12.5,
-                      fontWeight: 650,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      transition: 'all 0.15s ease'
+                      color: '#fde047'
                     }}
                   >
                     <span>⚡</span>
@@ -685,35 +667,15 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               {/* Context Details Grid */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 2 }}>
                 {/* Row 1: Company Scope and Card / App Type */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 8
-                  }}
-                >
-                  <div
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(255, 255, 255, 0.05)',
-                      borderRadius: 6,
-                      padding: '8px 10px'
-                    }}
-                  >
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={infoBoxStyle}>
                     <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Company Scope</div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       🏢 {companyName || 'Default Company'}
                     </div>
                   </div>
 
-                  <div
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(255, 255, 255, 0.05)',
-                      borderRadius: 6,
-                      padding: '8px 10px'
-                    }}
-                  >
+                  <div style={infoBoxStyle}>
                     <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Card / App Type</div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {platform ? `${platformIcon} ${platform.toUpperCase()}` : `🌐 ${cardType || 'Web Tab'}`}
@@ -722,14 +684,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 </div>
 
                 {/* Row 2: Profile Identity */}
-                <div
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
-                    borderRadius: 6,
-                    padding: '8px 10px'
-                  }}
-                >
+                <div style={infoBoxStyle}>
                   <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Profile Identity</div>
                   <div
                     style={{
@@ -752,14 +707,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                 </div>
 
                 {/* Row 3: Project Card */}
-                <div
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
-                    borderRadius: 6,
-                    padding: '8px 10px'
-                  }}
-                >
+                <div style={infoBoxStyle}>
                   <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Project Card</div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={projectName || 'Standalone Tab'}>
                     📁 {projectName || 'Standalone Tab'}
@@ -790,7 +738,69 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             </div>
 
             {/* Available Actions Section */}
-            {!isDashboard && (
+            {isDashboard ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
+                  Dashboard Actions
+                </div>
+
+                {/* 1. Dashboard Edit */}
+                <button
+                  type="button"
+                  data-testid="right-sidebar-dashboard-edit-btn"
+                  onClick={onOpenDashboardEdit || onOpenDashboardSettings}
+                  style={actionBtnStyle('linear-gradient(135deg, rgba(234, 179, 8, 0.15) 0%, rgba(161, 98, 7, 0.2) 100%)', 'rgba(234, 179, 8, 0.4)')}
+                >
+                  <span style={{ fontSize: 20 }}>🎛️</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 650, fontSize: 13, color: '#fde047' }}>
+                      Dashboard Edit: Cards & Rules
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                      Manage visible cards, chat feeds, rule overrides, and alert settings
+                    </div>
+                  </div>
+                </button>
+
+                {/* 2. Project Observability & Security */}
+                <button
+                  type="button"
+                  data-testid="right-sidebar-project-observability-btn"
+                  onClick={() => onOpenTabObservability?.('security')}
+                  style={actionBtnStyle('rgba(34, 197, 94, 0.08)', 'rgba(34, 197, 94, 0.25)')}
+                >
+                  <span style={{ fontSize: 20 }}>🛡️</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 650, fontSize: 13, color: '#4ade80' }}>
+                      Project Observability & Security
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                      4-factor ban detection radar, pacing jitter, and live network telemetry
+                    </div>
+                  </div>
+                </button>
+
+                {/* 3. Project Card Settings */}
+                {(onOpenProjectSettings || onOpenDashboardSettings) && (
+                  <button
+                    type="button"
+                    data-testid="right-sidebar-project-settings-action-btn"
+                    onClick={onOpenProjectSettings || onOpenDashboardSettings}
+                    style={actionBtnStyle('rgba(59, 130, 246, 0.08)', 'rgba(59, 130, 246, 0.25)')}
+                  >
+                    <span style={{ fontSize: 20 }}>⚙️</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 650, fontSize: 13, color: '#60a5fa' }}>
+                        Project Card Settings
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                        Configure scrape intervals (20s, 30s, 1m, 5m), engine mode & channels
+                      </div>
+                    </div>
+                  </button>
+                )}
+              </div>
+            ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
                   Available Actions
@@ -802,19 +812,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                     type="button"
                     onClick={platformControl.onClick}
                     data-testid="right-sidebar-platform-control-btn"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 12,
-                      padding: '12px 14px',
-                      background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(30, 58, 138, 0.2) 100%)',
-                      border: '1px solid rgba(59, 130, 246, 0.4)',
-                      borderRadius: 8,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      color: '#f8fafc',
-                      transition: 'all 0.15s ease'
-                    }}
+                    style={actionBtnStyle('linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(30, 58, 138, 0.2) 100%)', 'rgba(59, 130, 246, 0.4)')}
                   >
                     <span style={{ fontSize: 20 }}>⚙️</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -833,19 +831,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                   type="button"
                   data-testid="right-sidebar-all-apis-btn"
                   onClick={() => onOpenTabObservability?.('apis')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 12,
-                    padding: '12px 14px',
-                    background: 'rgba(59, 130, 246, 0.08)',
-                    border: '1px solid rgba(59, 130, 246, 0.25)',
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    color: '#f8fafc',
-                    transition: 'all 0.15s ease'
-                  }}
+                  style={actionBtnStyle('rgba(59, 130, 246, 0.08)', 'rgba(59, 130, 246, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🌐</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -863,19 +849,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                   type="button"
                   data-testid="right-sidebar-all-caches-btn"
                   onClick={() => onOpenTabObservability?.('storage')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 12,
-                    padding: '12px 14px',
-                    background: 'rgba(168, 85, 247, 0.08)',
-                    border: '1px solid rgba(168, 85, 247, 0.25)',
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    color: '#f8fafc',
-                    transition: 'all 0.15s ease'
-                  }}
+                  style={actionBtnStyle('rgba(168, 85, 247, 0.08)', 'rgba(168, 85, 247, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🍪</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -893,19 +867,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                   type="button"
                   data-testid="right-sidebar-tab-security-btn"
                   onClick={() => onOpenTabObservability?.('security')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 12,
-                    padding: '12px 14px',
-                    background: 'rgba(34, 197, 94, 0.08)',
-                    border: '1px solid rgba(34, 197, 94, 0.25)',
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    color: '#f8fafc',
-                    transition: 'all 0.15s ease'
-                  }}
+                  style={actionBtnStyle('rgba(34, 197, 94, 0.08)', 'rgba(34, 197, 94, 0.25)')}
                 >
                   <span style={{ fontSize: 20 }}>🛡️</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -923,8 +885,8 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
         )}
       </div>
 
-      {/* Locked Sticky Footer: Re-authenticate Workspace Button (Only in Tab view) */}
-      {activeView === 'tab' && onReauthenticate && (
+      {/* Sticky Footer: Project Settings & Workspace Re-auth */}
+      {activeView === 'tab' && (
         <div
           className="right-sidebar-sticky-footer"
           style={{
@@ -932,38 +894,51 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
             borderTop: '1px solid rgba(255, 255, 255, 0.08)',
             background: 'rgba(22, 23, 29, 0.95)',
             backdropFilter: 'blur(8px)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
             flexShrink: 0
           }}
         >
-          <button
-            type="button"
-            onClick={onReauthenticate}
-            className="right-sidebar-reauth-btn"
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 12,
-              width: '100%',
-              padding: '12px 14px',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              borderRadius: 8,
-              cursor: 'pointer',
-              textAlign: 'left',
-              color: '#f8fafc',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: 20 }}>🔄</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 650, fontSize: 13, color: '#f87171' }}>
-                Re-authenticate Workspace
+          {(onOpenProjectSettings || onOpenDashboardSettings) && (
+            <button
+              type="button"
+              onClick={onOpenProjectSettings || onOpenDashboardSettings}
+              className="right-sidebar-project-settings-btn"
+              data-testid="right-sidebar-sticky-project-settings-btn"
+              style={footerBtnStyle('rgba(59, 130, 246, 0.1)', 'rgba(59, 130, 246, 0.3)')}
+            >
+              <span style={{ fontSize: 18 }}>⚙️</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 650, fontSize: 12.5, color: '#93c5fd' }}>
+                  Project Card Settings
+                </div>
+                <div style={{ fontSize: 10.5, color: '#94a3b8' }}>
+                  Scrape intervals, engine mode & channel matrix
+                </div>
               </div>
-              <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
-                Refresh session tokens, SSO login, or update credentials
+            </button>
+          )}
+
+          {onReauthenticate && (
+            <button
+              type="button"
+              onClick={onReauthenticate}
+              className="right-sidebar-reauth-btn"
+              data-testid="right-sidebar-reauth-btn"
+              style={footerBtnStyle('rgba(239, 68, 68, 0.08)', 'rgba(239, 68, 68, 0.25)')}
+            >
+              <span style={{ fontSize: 18 }}>🔄</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 650, fontSize: 12.5, color: '#f87171' }}>
+                  Re-authenticate Workspace
+                </div>
+                <div style={{ fontSize: 10.5, color: '#94a3b8' }}>
+                  Refresh session tokens, SSO login, or update credentials
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+          )}
         </div>
       )}
     </aside>

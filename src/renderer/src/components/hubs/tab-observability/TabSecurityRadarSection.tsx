@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import type { TabRiskRadarMetrics, RiskFactorItem } from '../../../../../shared/tab-observability-types'
-import type { InterceptedHttpRequest } from '../../../../../shared/network-contract'
+import type { ExtractedAuthTokens, InterceptedHttpRequest } from '../../../../../shared/network-contract'
 
 export interface TabSecurityRadarSectionProps {
   platform?: string | null
   currentUrl?: string
   partitionKey?: string
   tabTitle?: string
+  connectionStatus?: string | null
+  scheduleIntervalMinutes?: number | null
 }
 
 interface EndpointCallFrequency {
@@ -21,36 +23,112 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
   platform,
   currentUrl,
   partitionKey,
-  tabTitle
+  tabTitle,
+  connectionStatus,
+  scheduleIntervalMinutes
 }) => {
   const [interceptedCalls, setInterceptedCalls] = useState<InterceptedHttpRequest[]>([])
+  const [tokens, setTokens] = useState<ExtractedAuthTokens | null>(null)
   const domain = currentUrl ? currentUrl.replace(/^https?:\/\//i, '').split('/')[0] : 'workspace.local'
   const normalizedPlatform = (platform || '').toLowerCase()
 
-  // Load intercepted calls from IPC if available
+  // Load intercepted calls & auth tokens from IPC for this specific partition
   useEffect(() => {
     let mounted = true
-    if (partitionKey && window.api?.network?.getRequests) {
-      window.api.network.getRequests(partitionKey).then((reqs) => {
-        if (mounted && reqs && reqs.length > 0) {
-          setInterceptedCalls(reqs)
-        }
-      }).catch(() => {})
+    if (partitionKey) {
+      if (window.api?.network?.getRequests) {
+        window.api.network.getRequests(partitionKey).then((reqs) => {
+          if (mounted && reqs && reqs.length > 0) {
+            setInterceptedCalls(reqs)
+          }
+        }).catch(() => {})
+      }
+      if (window.api?.network?.getTokens) {
+        window.api.network.getTokens(partitionKey).then((tok) => {
+          if (mounted && tok) {
+            setTokens(tok)
+          }
+        }).catch(() => {})
+      }
     }
     return () => {
       mounted = false
     }
   }, [partitionKey])
 
+  const isDisconnected = Boolean(
+    connectionStatus &&
+      (connectionStatus.toLowerCase().includes('disconnected') ||
+        connectionStatus.toLowerCase().includes('awaiting login'))
+  )
+
+  const isAuthed =
+    !isDisconnected &&
+    Boolean(
+      tokens?.bearerToken ||
+        tokens?.slackCookie ||
+        tokens?.slackClientToken ||
+        tokens?.sessionCookie ||
+        (connectionStatus && connectionStatus.toLowerCase().startsWith('connect'))
+    )
+
   // Compute 4-Factor Risk Radar Metrics
   const metrics = useMemo<TabRiskRadarMetrics>(() => {
-    const totalCalls = interceptedCalls.length > 0 ? interceptedCalls.length : 184
-    const pollingCalls = interceptedCalls.length > 0
-      ? interceptedCalls.filter((r) => r.isPolling || r.pathname.includes('poll') || r.pathname.includes('counts')).length
-      : 142
-    const agentWriteCalls = interceptedCalls.length > 0
-      ? interceptedCalls.filter((r) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method)).length
-      : 6
+    // If no calls are intercepted, display genuine 0s without mock fallback numbers
+    if (interceptedCalls.length === 0) {
+      const configuredSec = scheduleIntervalMinutes
+        ? Math.round(scheduleIntervalMinutes * 60 * 10) / 10
+        : 0
+
+      const factor1: RiskFactorItem = {
+        name: 'Polling Interval & Timing Jitter',
+        status: 'safe',
+        value: configuredSec > 0 ? `${configuredSec}s configured interval` : '0s (Awaiting calls)',
+        detail: configuredSec > 0
+          ? `Configured polling schedule (${configuredSec}s). Awaiting live network traffic in this partition.`
+          : 'Zero active periodic polling calls intercepted in this partition.'
+      }
+
+      const factor2: RiskFactorItem = {
+        name: 'Autonomous Agent Write Velocity',
+        status: 'safe',
+        value: '0 replies / min',
+        detail: 'Zero agent auto-replies dispatched in this session. Write cooldown protection active.'
+      }
+
+      const factor3: RiskFactorItem = {
+        name: 'HTTP 429 & Rate-Limit Headroom',
+        status: 'safe',
+        value: '100% remaining (0 429 hits)',
+        detail: 'Zero rate limit spikes detected. Full API quota headroom available in active token tier.'
+      }
+
+      const factor4: RiskFactorItem = {
+        name: 'Session Token Durability & Freshness',
+        status: 'safe',
+        value: isAuthed ? 'Session Active · Durability 100%' : '⚪ Disconnected / Awaiting Login',
+        detail: isAuthed
+          ? 'Partition session initialized. Ready to record incoming network calls.'
+          : 'Partition session awaiting login. No tokens or cookies recorded yet.'
+      }
+
+      return {
+        totalCalls: 0,
+        pollingCalls: 0,
+        agentWriteCalls: 0,
+        userReadCalls: 0,
+        averagePollingIntervalSec: configuredSec,
+        writesPerMinute: 0,
+        rateLimitHits: 0,
+        riskLevel: 'safe',
+        riskScore: 100,
+        riskFactors: [factor1, factor2, factor3, factor4]
+      }
+    }
+
+    const totalCalls = interceptedCalls.length
+    const pollingCalls = interceptedCalls.filter((r) => r.isPolling || r.pathname?.includes('poll') || r.pathname?.includes('counts')).length
+    const agentWriteCalls = interceptedCalls.filter((r) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method)).length
     const userReadCalls = Math.max(0, totalCalls - pollingCalls - agentWriteCalls)
     const rateLimitHits = interceptedCalls.filter((r) => r.statusCode === 429).length
 
@@ -60,13 +138,13 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
       .filter((n): n is number => typeof n === 'number' && n > 0)
     const averagePollingIntervalSec = livePollingIntervals.length > 0
       ? Math.round((livePollingIntervals.reduce((a, b) => a + b, 0) / livePollingIntervals.length) * 10) / 10
-      : 28.5
+      : (scheduleIntervalMinutes ? Math.round(scheduleIntervalMinutes * 60 * 10) / 10 : 28.5)
 
-    const isRapidPolling = averagePollingIntervalSec < 5
+    const isRapidPolling = averagePollingIntervalSec < 5 && averagePollingIntervalSec > 0
     const isCautiousPolling = averagePollingIntervalSec >= 5 && averagePollingIntervalSec < 15
 
     // Factor 2: Agent Write Velocity (dispatches / min)
-    let writesPerMinute = 1.4
+    let writesPerMinute = 0
     if (interceptedCalls.length > 1 && agentWriteCalls > 0) {
       const timestamps = interceptedCalls.map((r) => r.timestamp).filter(Boolean)
       const minTime = Math.min(...timestamps)
@@ -78,7 +156,7 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
     // Factor 3: Rate Limit Headroom
     const rateLimitHeadroom = totalCalls > 0 && rateLimitHits > 0
       ? Math.max(0, Math.round((1 - rateLimitHits / totalCalls) * 1000) / 10)
-      : 98.4
+      : 100
 
     // 4 Factors Definition
     const factor1 = {
@@ -109,7 +187,7 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
       value: `${rateLimitHeadroom}% remaining (${rateLimitHits} 429 hits)`,
       detail: rateLimitHits > 0
         ? 'Rate limit warnings detected. Backoff algorithm engaged.'
-        : 'Zero rate limit spikes detected. 98.4% capacity remaining in active token tier.'
+        : 'Zero rate limit spikes detected. Full capacity remaining in active token tier.'
     }
 
     const factor4 = {
@@ -142,73 +220,37 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
       riskScore,
       riskFactors: [factor1, factor2, factor3, factor4]
     }
-  }, [interceptedCalls])
+  }, [interceptedCalls, scheduleIntervalMinutes, isAuthed])
 
-  // Frequency Breakdown per endpoint/key
+  // Frequency Breakdown per endpoint/key (Empty when no calls intercepted)
   const endpointFrequencies = useMemo<EndpointCallFrequency[]>(() => {
-    if (interceptedCalls.length > 0) {
-      const map = new Map<string, EndpointCallFrequency>()
-      interceptedCalls.forEach((r) => {
-        const epKey = `${r.method} ${r.pathname || r.url}`
-        const role = r.isPolling || r.pathname?.includes('poll') || r.pathname?.includes('counts')
-          ? ('POLLING' as const)
-          : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method)
-            ? ('AGENT_WRITE' as const)
-            : ('USER_READ' as const)
+    if (interceptedCalls.length === 0) return []
 
-        const existing = map.get(epKey)
-        if (existing) {
-          existing.count += 1
-          existing.lastCalled = Math.max(existing.lastCalled || 0, r.timestamp)
-        } else {
-          map.set(epKey, {
-            endpoint: r.pathname || r.url,
-            method: r.method,
-            role,
-            count: 1,
-            lastCalled: r.timestamp
-          })
-        }
-      })
-      return Array.from(map.values()).sort((a, b) => b.count - a.count).slice(0, 5)
-    }
+    const map = new Map<string, EndpointCallFrequency>()
+    interceptedCalls.forEach((r) => {
+      const epKey = `${r.method} ${r.pathname || r.url}`
+      const role = r.isPolling || r.pathname?.includes('poll') || r.pathname?.includes('counts')
+        ? ('POLLING' as const)
+        : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method)
+          ? ('AGENT_WRITE' as const)
+          : ('USER_READ' as const)
 
-    // Platform default frequencies
-    if (normalizedPlatform === 'slack') {
-      return [
-        { endpoint: '/api/client.counts', method: 'GET', role: 'POLLING', count: 118 },
-        { endpoint: '/api/conversations.history', method: 'GET', role: 'USER_READ', count: 42 },
-        { endpoint: '/api/chat.postMessage', method: 'POST', role: 'AGENT_WRITE', count: 12 },
-        { endpoint: '/api/chat.update', method: 'POST', role: 'AGENT_WRITE', count: 4 },
-        { endpoint: '/api/chat.delete', method: 'POST', role: 'AGENT_WRITE', count: 1 }
-      ]
-    }
-
-    if (normalizedPlatform === 'whatsapp') {
-      return [
-        { endpoint: '/api/sync/heartbeat', method: 'GET', role: 'POLLING', count: 132 },
-        { endpoint: '/api/chat/messages', method: 'GET', role: 'USER_READ', count: 34 },
-        { endpoint: '/api/chat/sendMessage', method: 'POST', role: 'AGENT_WRITE', count: 8 },
-        { endpoint: '/api/chat/sendReaction', method: 'POST', role: 'AGENT_WRITE', count: 5 }
-      ]
-    }
-
-    if (normalizedPlatform === 'teams') {
-      return [
-        { endpoint: '/api/v1.0/notifications/poll', method: 'GET', role: 'POLLING', count: 126 },
-        { endpoint: '/api/v1.0/channels', method: 'GET', role: 'USER_READ', count: 28 },
-        { endpoint: '/api/v1.0/messages', method: 'POST', role: 'AGENT_WRITE', count: 6 },
-        { endpoint: '/api/v1.0/messages/update', method: 'PATCH', role: 'AGENT_WRITE', count: 2 }
-      ]
-    }
-
-    return [
-      { endpoint: '/api/v1/health', method: 'GET', role: 'POLLING', count: 84 },
-      { endpoint: '/api/v1/content', method: 'GET', role: 'USER_READ', count: 22 },
-      { endpoint: '/api/v1/actions', method: 'POST', role: 'AGENT_WRITE', count: 3 },
-      { endpoint: '/api/v1/preferences', method: 'PUT', role: 'AGENT_WRITE', count: 1 }
-    ]
-  }, [interceptedCalls, normalizedPlatform])
+      const existing = map.get(epKey)
+      if (existing) {
+        existing.count += 1
+        existing.lastCalled = Math.max(existing.lastCalled || 0, r.timestamp)
+      } else {
+        map.set(epKey, {
+          endpoint: r.pathname || r.url,
+          method: r.method,
+          role,
+          count: 1,
+          lastCalled: r.timestamp
+        })
+      }
+    })
+    return Array.from(map.values()).sort((a, b) => b.count - a.count).slice(0, 5)
+  }, [interceptedCalls])
 
   const statusPillStyle = (status: 'safe' | 'caution' | 'danger') => {
     switch (status) {
@@ -299,13 +341,16 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
                   gap: 4
                 }}
               >
-                <span>{overallStyle.icon}</span>
                 <span>
-                  {metrics.riskLevel === 'safe'
-                    ? 'Safe & Undetected'
-                    : metrics.riskLevel === 'caution'
-                      ? 'Moderate Caution'
-                      : 'High Ban Risk'}
+                  {interceptedCalls.length === 0
+                    ? (isAuthed ? '⚪ Neutral / Idle (0 calls)' : '⚪ Disconnected / Awaiting Login')
+                    : `${overallStyle.icon} ${
+                        metrics.riskLevel === 'safe'
+                          ? 'Safe & Undetected'
+                          : metrics.riskLevel === 'caution'
+                            ? 'Moderate Caution'
+                            : 'High Ban Risk'
+                      }`}
                 </span>
               </span>
             </div>
@@ -439,7 +484,23 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {endpointFrequencies.map((ef, idx) => {
+          {endpointFrequencies.length === 0 ? (
+            <div
+              data-testid="endpoint-frequencies-empty"
+              style={{
+                padding: '20px 16px',
+                textAlign: 'center',
+                color: '#94a3b8',
+                fontSize: 12,
+                background: 'rgba(255, 255, 255, 0.01)',
+                borderRadius: 6,
+                border: '1px dashed rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              No network traffic intercepted yet for this partition. Log into the platform or trigger an action to start recording.
+            </div>
+          ) : (
+            endpointFrequencies.map((ef, idx) => {
             const roleStyle =
               ef.role === 'POLLING'
                 ? { bg: 'rgba(168, 85, 247, 0.15)', text: '#c084fc', border: 'rgba(168, 85, 247, 0.3)', label: 'POLL' }
@@ -507,7 +568,7 @@ export const TabSecurityRadarSection: React.FC<TabSecurityRadarSectionProps> = (
                 </div>
               </div>
             )
-          })}
+          }))}
         </div>
       </div>
 
