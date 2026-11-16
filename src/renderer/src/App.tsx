@@ -25,6 +25,7 @@ import { useAppBootstrap } from './layout/useAppBootstrap'
 import { useAppNavigation } from './layout/useAppNavigation'
 import { useCardOmnibox } from './layout/useCardOmnibox'
 import { pickControlProject, platformControlFor } from './layout/platform-control'
+import { useTopbarMenuStore } from './lib/topbar-menu-store'
 import { AppViewRouter } from './layout/AppViewRouter'
 import { ModalOrchestrator } from './layout/ModalOrchestrator'
 import { ProjectCardLogsModal } from './components/dashboard/ProjectCardLogsModal'
@@ -380,11 +381,8 @@ function App(): React.JSX.Element {
   }, [activePlatformSource, setRightControlSidebarOpen])
 
   const activePlatformControl = useMemo(() => {
-    const control = platformControlFor({
-      topbarMode,
-      hasProject: Boolean(pickControlProject(activeCardProject, resolvedActiveCardProject)),
-      basicActiveTab
-    })
+    const hasProject = Boolean(pickControlProject(activeCardProject, resolvedActiveCardProject))
+    const control = platformControlFor({ topbarMode, hasProject, basicActiveTab })
     return control ? { ...control, onClick: handleOpenPlatformControl } : undefined
   }, [topbarMode, activeCardProject, resolvedActiveCardProject, basicActiveTab, handleOpenPlatformControl])
 
@@ -411,6 +409,7 @@ function App(): React.JSX.Element {
     !createCardModalOpen
   )
 
+  const topbarMenuOpen = useTopbarMenuStore((s) => s.open) // a top-bar dropdown is open
   const isAnyOverlayModalOpen = Boolean(
     controlModalSource ||
     unifiedSettingsOpen ||
@@ -429,7 +428,8 @@ function App(): React.JSX.Element {
     cardPickerOpen ||
     cardAddProject ||
     sidebarDeleteTarget ||
-    createCardModalOpen
+    createCardModalOpen ||
+    topbarMenuOpen
   )
 
   useEffect(() => {

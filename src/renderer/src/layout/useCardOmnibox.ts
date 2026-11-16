@@ -9,6 +9,7 @@ import { getBaseLayoutItems } from '../../../shared/base-app-presets'
 import { useDashboardStore } from '../hooks/useDashboard'
 import { useProfileStore } from '../hooks/useProfiles'
 import { viewportBounds } from './AppGeometry'
+import { selectProjectFromNavbar, visibleNavbarProjects } from './navbar-project'
 
 export interface UseCardOmniboxProps {
   companies: Company[]
@@ -387,8 +388,7 @@ export function useCardOmnibox({
     setActiveHub(null)
     const p = snapshot?.projects.find((proj) => proj.project.id === projectId)
     const pProfileId = p?.project.profileId || 'all'
-    useDashboardStore.getState().setCosmicNavigation(pProfileId, projectId)
-    useDashboardStore.getState().openDashboard()
+    selectProjectFromNavbar(projectId, pProfileId)
   }, [snapshot, setShowCompanyObservability, setActiveHub])
 
   const handleCreateCompany = useCallback(async (name: string) => {
@@ -401,8 +401,8 @@ export function useCardOmnibox({
 
   const allProjectsList = useMemo(() => {
     if (!snapshot?.projects) return []
-    return snapshot.projects.map((p) => (p as any).project ?? p) as DashboardProject[]
-  }, [snapshot])
+    return visibleNavbarProjects(snapshot.projects.map((p) => (p as any).project ?? p) as DashboardProject[], activeCompany, companies)
+  }, [snapshot, activeCompany, companies])
 
   const companyProfiles = useMemo(() => {
     if (!activeCompany) return profiles

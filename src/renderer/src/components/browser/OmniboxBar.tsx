@@ -6,6 +6,7 @@ import type { Company } from '../../../../shared/company-contract'
 import type { Profile } from '../../../../shared/types'
 import type { DashboardProject } from '../../../../shared/dashboard-contract'
 import { useDashboardStore, type SplitViewMode } from '../../hooks/useDashboard'
+import { useReportTopbarMenuOpen } from '../../lib/topbar-menu-store'
 
 export function SplitModeIcon({ mode }: { mode: 'normal' | 'split' | 'agent' }): React.JSX.Element {
   if (mode === 'split') {
@@ -172,12 +173,11 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
   const [inputValue, setInputValue] = useState(currentUrl || '')
   const [lookDropdownOpen, setLookDropdownOpen] = useState(false)
   const lookDropdownRef = useRef<HTMLDivElement>(null)
-
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const profileDropdownRef = useRef<HTMLDivElement>(null)
-
   const [cardDropdownOpen, setCardDropdownOpen] = useState(false)
   const cardDropdownRef = useRef<HTMLDivElement>(null)
+  useReportTopbarMenuOpen(lookDropdownOpen || profileDropdownOpen || cardDropdownOpen) // hides the native view under menus
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent): void => {
