@@ -1248,10 +1248,10 @@ export function UnifiedSettingsModal({
                           cursor: 'pointer'
                         }}
                       >
-                        <option value="none">Option 0: Minimal (No base apps — show only added websites)</option>
-                        <option value="standard">Option 1 (Default): Standard 3 apps (Slack, Teams, WhatsApp)</option>
-                        <option value="extended">Option 2: Extended (Slack, Teams, WhatsApp + Claude, ChatGPT)</option>
-                        <option value="full">Option 3: All-in-One (Slack, Teams, WhatsApp + 6 top tools)</option>
+                        <option value="none">Option 0: Minimal (Dashboard + Agent only, no preset websites; a card's own Slack/Teams/WhatsApp tabs still show)</option>
+                        <option value="standard">Option 1 (Default): Standard (Dashboard + Agent + Slack, Teams, WhatsApp tabs)</option>
+                        <option value="extended">Option 2: Extended (Standard + Claude, ChatGPT)</option>
+                        <option value="full">Option 3: All-in-One (Standard + 6 top tools)</option>
                       </select>
                     </div>
                   </div>
