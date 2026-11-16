@@ -159,6 +159,8 @@ export const IpcChannels = {
   AppAdminLogout: 'app:admin-logout',
 
   LogsGetRecent: 'logs:get-recent',
+  LogsGetProjectLogs: 'logs:get-project-logs',
+  LogsClearProjectLogs: 'logs:clear-project-logs',
   LogsSetRetention: 'logs:set-retention',
   LogsClear: 'logs:clear',
   LogsExport: 'logs:export',
@@ -688,6 +690,8 @@ export interface IpcApi {
   }
   logs: {
     getRecent: (filter?: LogFilter) => Promise<LogEntry[]>
+    getProjectLogs: (projectId: string, filter?: LogFilter) => Promise<LogEntry[]>
+    clearProjectLogs: (projectId: string) => Promise<void>
     setRetention: (minutes: number) => Promise<void>
     clear: () => Promise<void>
     export: () => Promise<{ ok: boolean; count: number; content: string }>
@@ -712,7 +716,22 @@ export interface IpcApi {
 }
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'security'
-export type LogCategory = 'ui' | 'nav' | 'ipc' | 'sync' | 'auth' | 'sec' | 'system' | 'error'
+export type LogCategory =
+  | 'ui'
+  | 'nav'
+  | 'ipc'
+  | 'sync'
+  | 'auth'
+  | 'sec'
+  | 'system'
+  | 'error'
+  | 'schedule'
+  | 'scrape'
+  | 'ai'
+  | 'permission'
+  | 'dispatch'
+  | 'throttle'
+  | 'a2a'
 
 export interface LogEntry {
   id: string
@@ -721,12 +740,15 @@ export interface LogEntry {
   message: string
   meta?: unknown
   ts: string
+  projectId?: string
+  cardName?: string
 }
 
 export interface LogFilter {
   level?: LogLevel | 'all'
   category?: LogCategory | 'all'
   query?: string
+  projectId?: string
 }
 
 export type {

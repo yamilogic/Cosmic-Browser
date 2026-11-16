@@ -4,6 +4,7 @@
  * a key must be safe to log, never the token itself.
  */
 import { createHash } from 'node:crypto'
+import { log } from '../logging'
 
 /** Slack tolerates a small burst per token; 2 in flight stays well under 429s. */
 const MAX_IN_FLIGHT_PER_TOKEN = 2
@@ -76,6 +77,10 @@ export function withSlackLimit<T>(tokenKey: string, fn: () => Promise<T>): Promi
       start()
       return
     }
+    log.action('throttle', 'warn', `Slack API call queued behind concurrency cap for key ${tokenKey}`, {
+      inFlight: gate.inFlight,
+      queueLength: gate.queue.length + 1
+    })
     gate.queue.push(start)
     pump(tokenKey)
   })
@@ -85,5 +90,10 @@ export function withSlackLimit<T>(tokenKey: string, fn: () => Promise<T>): Promi
 export function reportSlackRateLimit(tokenKey: string, retryAfterMs: number): void {
   const gate = gateFor(tokenKey)
   gate.blockedUntilMs = Math.max(gate.blockedUntilMs, Date.now() + Math.max(0, retryAfterMs))
+  log.action('throttle', 'error', `Slack 429 Rate Limit hit. Backing off key ${tokenKey} for ${retryAfterMs}ms`, {
+    tokenKey,
+    retryAfterMs,
+    blockedUntil: new Date(gate.blockedUntilMs).toISOString()
+  })
   pump(tokenKey)
 }

@@ -22,6 +22,7 @@ import type {
 import type { DashboardProjectSnapshot } from '../../shared/dashboard-contract'
 import type { DashboardSyncEngine } from './sync-engine'
 import type { StoredSchedules } from './schedule-store'
+import { log } from '../logging'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -378,6 +379,16 @@ export class DashboardScheduler {
     try {
       const results = await this.engine.syncAll({ includeBrowserSources: false })
       await this.triggerBroadcastSnapshot()
+      for (const snap of results) {
+        log.project(
+          snap.project.id,
+          'info',
+          'schedule',
+          `Scheduler triggered ${trigger} sync: ${snap.newMessageCount ?? 0} new messages`,
+          { trigger, newMessages: snap.newMessageCount, syncState: snap.syncState },
+          snap.project.name
+        )
+      }
       const finishedAt = new Date(this.now()).toISOString()
       const run = this.slackRun(trigger, results, startedAt, finishedAt)
       await this.store.recordRun(run)

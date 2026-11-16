@@ -73,7 +73,9 @@ function write(
   level: LogLevel,
   message: string,
   meta?: unknown,
-  category: LogCategory = 'system'
+  category: LogCategory = 'system',
+  projectId?: string,
+  cardName?: string
 ): LogEntry {
   sweepExpiredLogs()
 
@@ -83,7 +85,9 @@ function write(
     category,
     message: redactString(message),
     ...(meta !== undefined ? { meta: redact(meta) } : {}),
-    ts: new Date().toISOString()
+    ts: new Date().toISOString(),
+    ...(projectId ? { projectId } : {}),
+    ...(cardName ? { cardName } : {})
   }
 
   logBuffer.push(entry)
@@ -136,10 +140,44 @@ export const log = {
     message: string,
     meta?: unknown
   ): LogEntry => write(level, message, meta, category),
+  project: (
+    projectId: string,
+    level: LogLevel,
+    category: LogCategory,
+    message: string,
+    meta?: unknown,
+    cardName?: string
+  ): LogEntry => write(level, message, meta, category, projectId, cardName),
 
   getRecent: (filter?: LogFilter): LogEntry[] => {
     sweepExpiredLogs()
     let list = [...logBuffer]
+
+    if (filter?.projectId && filter.projectId !== 'all') {
+      list = list.filter((e) => e.projectId === filter.projectId)
+    }
+    if (filter?.level && filter.level !== 'all') {
+      list = list.filter((e) => e.level === filter.level)
+    }
+    if (filter?.category && filter.category !== 'all') {
+      list = list.filter((e) => e.category === filter.category)
+    }
+    if (filter?.query && filter.query.trim()) {
+      const q = filter.query.toLowerCase().trim()
+      list = list.filter(
+        (e) =>
+          e.message.toLowerCase().includes(q) ||
+          e.category.toLowerCase().includes(q) ||
+          (e.meta ? JSON.stringify(e.meta).toLowerCase().includes(q) : false)
+      )
+    }
+
+    return list
+  },
+
+  getProjectLogs: (projectId: string, filter?: LogFilter): LogEntry[] => {
+    sweepExpiredLogs()
+    let list = logBuffer.filter((e) => e.projectId === projectId)
 
     if (filter?.level && filter.level !== 'all') {
       list = list.filter((e) => e.level === filter.level)
@@ -158,6 +196,10 @@ export const log = {
     }
 
     return list
+  },
+
+  clearProjectLogs: (projectId: string): void => {
+    logBuffer = logBuffer.filter((e) => e.projectId !== projectId)
   },
 
   setRetention: (minutes: number): void => {

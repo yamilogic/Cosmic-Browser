@@ -33,6 +33,7 @@ import type { InsightHistoryEntry } from './history-store'
 import type { MonitorStore } from './monitor-store'
 import type { WorkspaceMappingStore } from './workspace-mapping-store'
 import { summarizeProject } from './summary-engine'
+import { log } from '../logging'
 import { computeMetrics } from './metrics'
 import { shouldAutoReplyToMessage } from './agent-action-engine'
 
@@ -500,6 +501,16 @@ export class DashboardSyncEngine {
           clientDeltas.push(...result.deltas)
         }
       }
+
+      const totalNewMsgs = clientDeltas.reduce((acc, d) => acc + (d.newMessageCount ?? 0), 0)
+      log.project(
+        project.id,
+        'info',
+        'scrape',
+        `Sync completed for ${project.name}: ${totalNewMsgs} new messages in ${clientDeltas.length} channels`,
+        { totalNewMessages: totalNewMsgs, channels: clientDeltas.map((d) => d.channelName) },
+        project.name
+      )
 
       // Our team workspace is additive: if it fails, the client sync still
       // counts and the card keeps showing the data it already had.

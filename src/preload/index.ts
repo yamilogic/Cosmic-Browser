@@ -539,6 +539,10 @@ const api: IpcApi = {
   },
   logs: {
     getRecent: (filter) => ipcRenderer.invoke(IpcChannels.LogsGetRecent, { filter }),
+    getProjectLogs: (projectId, filter) =>
+      ipcRenderer.invoke(IpcChannels.LogsGetProjectLogs, { projectId, filter }),
+    clearProjectLogs: (projectId) =>
+      ipcRenderer.invoke(IpcChannels.LogsClearProjectLogs, { projectId }),
     setRetention: (minutes) => ipcRenderer.invoke(IpcChannels.LogsSetRetention, { minutes }),
     clear: () => ipcRenderer.invoke(IpcChannels.LogsClear),
     export: () => ipcRenderer.invoke(IpcChannels.LogsExport),

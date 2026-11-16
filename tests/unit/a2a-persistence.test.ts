@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
-import { mkdir, rm, readFile } from 'fs/promises'
+import { mkdir, rm } from 'fs/promises'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { ProjectChatService } from '../../src/main/dashboard/project-chat-service'
@@ -11,6 +11,13 @@ describe('A2A Task & Result Persistence in ProjectChatService', () => {
   const testProject: DashboardProject = {
     id: 'proj-a2a-test',
     name: 'A2A Test Project',
+    clientName: 'Test Client',
+    profileId: 'prof-test',
+    teamId: 'team-test',
+    appId: 'slack',
+    tokenSource: 'manual',
+    monitors: [],
+    sources: [],
     createdAt: new Date().toISOString()
   }
 

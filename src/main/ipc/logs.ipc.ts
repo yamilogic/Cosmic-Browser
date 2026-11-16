@@ -28,6 +28,22 @@ export function registerLogsIpc(): () => void {
     return log.getRecent(payload?.filter)
   })
 
+  handleInvoke(
+    IpcChannels.LogsGetProjectLogs,
+    async (payload: { projectId: string; filter?: LogFilter }) => {
+      if (!payload?.projectId) return []
+      return log.getProjectLogs(payload.projectId, payload.filter)
+    }
+  )
+
+  handleInvoke(
+    IpcChannels.LogsClearProjectLogs,
+    async (payload: { projectId: string }) => {
+      if (!payload?.projectId) return
+      log.clearProjectLogs(payload.projectId)
+    }
+  )
+
   handleInvoke(IpcChannels.LogsSetRetention, async (payload: { minutes: number }) => {
     log.setRetention(payload?.minutes ?? 15)
   })

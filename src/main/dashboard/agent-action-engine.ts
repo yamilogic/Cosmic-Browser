@@ -140,8 +140,11 @@ export async function executeAgentAction(
         // Strict security guardrail: check agentWrite permission
         if (!channel.agentWrite) {
           locked.push({ id: channel.id, name: channel.name })
+          log.project(projectId, 'warn', 'permission', `Agent write disabled for channel #${channel.name}`, { channelId: channel.id }, project.name)
           continue
         }
+
+        log.project(projectId, 'info', 'permission', `Agent write authorized for channel #${channel.name}`, { channelId: channel.id }, project.name)
 
         try {
           const sendRes = await chatService.sendMessage({
@@ -153,12 +156,14 @@ export async function executeAgentAction(
 
           if (sendRes.ok) {
             delivered.push({ id: channel.id, name: channel.name, ts: sendRes.message?.ts })
+            log.project(projectId, 'info', 'dispatch', `Delivered message to #${channel.name}`, { channelId: channel.id, ts: sendRes.message?.ts }, project.name)
           } else {
             failed.push({
               id: channel.id,
               name: channel.name,
               error: sendRes.error || 'Message dispatch rejected by platform'
             })
+            log.project(projectId, 'error', 'dispatch', `Message dispatch to #${channel.name} rejected: ${sendRes.error}`, { channelId: channel.id }, project.name)
           }
         } catch (err) {
           log.error(`send_slack dispatch failed for ${channel.name}:`, err)
@@ -607,6 +612,8 @@ export async function executeAgentAction(
           history: historyRows
         })
       }
+
+      log.project(projectId, 'info', 'ai', `Synthesized AI response with [${persona}] persona for #${channel.name}`, { persona, length: synthesizedText.length }, project.name)
 
       if (!chatService) {
         return wrapCardReply({
