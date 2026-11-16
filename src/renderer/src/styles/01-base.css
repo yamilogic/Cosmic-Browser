@@ -359,6 +359,37 @@ body.is-resizing-sidebar webview {
     border-color 0.25s ease;
 }
 
+/*
+ * Projects sidebar panel: the <aside class="sidebar"> must fill the panel height so the
+ * bottom actions (Settings, Observer, Profiles) sit at the bottom and the project list
+ * scrolls above them. Without this the aside is content-height and `margin-top: auto`
+ * on the footer has no free space to absorb, leaving a large empty gap below Settings.
+ */
+.sidebar-panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar-panel-body > .sidebar {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  /* the footer carries its own bottom padding; avoid a second empty strip under Settings */
+  padding-bottom: 0;
+}
+
+/* Footer actions: pinned to the bottom, always visible, divided from the list above. */
+.sidebar-bottom-actions-pinned {
+  position: sticky;
+  bottom: 0;
+  background: inherit;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .sidebar-brand {
   margin-bottom: 4px;
 }

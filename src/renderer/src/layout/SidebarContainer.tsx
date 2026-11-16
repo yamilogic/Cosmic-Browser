@@ -151,7 +151,7 @@ export function SidebarContainer({
                 </button>
               </div>
             </div>
-            <div className="flex-1 w-full min-h-0 overflow-hidden">
+            <div className="sidebar-panel-body">
               <ProfileSidebar
                 dashboardSlot={<DashboardRail />}
                 profiles={companyProfiles}
