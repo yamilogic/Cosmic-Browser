@@ -1477,6 +1477,15 @@ svg {
   font-size: 12px;
 }
 
+.cosmic-quote-counter {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #e9d5ff;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+  margin-left: 2px;
+}
+
 .cosmic-start-quote-refresh-btn {
   display: inline-flex;
   align-items: center;

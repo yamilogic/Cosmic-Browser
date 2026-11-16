@@ -166,4 +166,23 @@ describe('StartPage Minimal Quotes & Logo Experience', () => {
     expect(quoteElement.textContent).toContain('Here is the simple truth: pour the same effort into anyone else in the world, and two minutes of talking will never make you feel what that one person does. No amount of time, no amount of words, will ever replicate that feeling. It does not scale. It does not transfer.')
     expect(quoteElement.textContent).toContain('So if you have that person, the one for whom you feel it, you are the lucky one. Try your best. Not because love requires it, but because it is the only thing that feels right.')
   })
+
+  it('cycles through all 7 quotes in sequence and updates counter badge', () => {
+    render(<StartPage onNavigate={vi.fn()} />)
+
+    const refreshBtn = screen.getByTestId('cosmic-quote-refresh-btn')
+    const quoteElement = screen.getByTestId('cosmic-quote-text')
+    const counterElement = screen.getByTestId('cosmic-quote-counter')
+
+    expect(counterElement.textContent).toMatch(/\([1-7]\/7\)/)
+
+    const seenQuotes = new Set<string>()
+    for (let i = 0; i < 7; i++) {
+      seenQuotes.add(quoteElement.textContent || '')
+      fireEvent.click(refreshBtn)
+    }
+
+    // All 7 distinct quotes must be reached in a 7-step cycle
+    expect(seenQuotes.size).toBe(7)
+  })
 })

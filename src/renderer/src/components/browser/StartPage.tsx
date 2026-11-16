@@ -160,6 +160,9 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
           <div className="cosmic-start-quote-badge">
             <span className="cosmic-quote-badge-sparkle">✦</span>
             <span>Perspective</span>
+            <span className="cosmic-quote-counter" data-testid="cosmic-quote-counter">
+              ({quoteIndex + 1}/{PHILOSOPHY_QUOTES.length})
+            </span>
           </div>
           <button
             type="button"
