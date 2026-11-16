@@ -222,7 +222,7 @@ describe('Fresh Start Sidebar Defaults & Recents Cleanup', () => {
       />
     )
     expect(screen.getByRole('button', { name: 'New Freelancer Project Card' })).toBeTruthy()
-    expect(screen.getByText('+ Freelancer Card')).toBeTruthy()
+    expect(screen.getByText('+ Freelancer')).toBeTruthy()
   })
 
   it('shows streamlined Application Observability and Zoom controls in ChromiumColonMenu', () => {

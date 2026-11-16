@@ -536,18 +536,7 @@ export class MonitorStore {
             }
           }
 
-          // 2. If there are duplicate Slack sources where one has channels and another has 0 channels:
-          const slackSources = project.sources.filter((s) => s.platform === 'slack')
-          if (slackSources.length > 1) {
-            const hasChannelsSrc = slackSources.find((s) => (s.channels ?? []).length > 0)
-            const emptySrc = slackSources.find((s) => (s.channels ?? []).length === 0)
-            if (hasChannelsSrc && emptySrc) {
-              project.sources = project.sources.filter((s) => s.id !== emptySrc.id)
-              dirty = true
-            }
-          }
-
-          // 3. Heal channelOwners for Slack channels
+          // 2. Heal channelOwners for Slack channels
           if (data.channelOwners && effectiveSlackTeamId) {
             for (const s of project.sources) {
               if (s.platform === 'slack') {
@@ -579,7 +568,7 @@ export class MonitorStore {
       updatedAt: new Date().toISOString()
     }
     await mkdir(join(this.filePath, '..'), { recursive: true })
-    const tmpPath = `${this.filePath}.tmp`
+    const tmpPath = `${this.filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 7)}`
     await writeFile(tmpPath, JSON.stringify(record, null, 2), 'utf8')
     await rename(tmpPath, this.filePath)
   }

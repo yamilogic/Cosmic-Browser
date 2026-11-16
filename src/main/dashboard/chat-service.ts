@@ -187,18 +187,35 @@ export class DashboardChatService {
     project: DashboardProject,
     source: DashboardSource
   ): Promise<ChatWorkspace | null> {
-    if (source === 'ours' && this.teamWorkspace) {
-      const connection = await this.teamWorkspace.getConnection()
-      if (connection) {
-        return {
-          source: 'ours',
-          profileId: connection.profileId,
-          teamId: connection.teamId,
-          token: connection.token,
-          monitors: connection.channels
+    if (source === 'ours') {
+      if (this.teamWorkspace) {
+        const connection = await this.teamWorkspace.getConnection()
+        if (connection) {
+          return {
+            source: 'ours',
+            profileId: connection.profileId,
+            teamId: connection.teamId,
+            token: connection.token,
+            monitors: connection.channels
+          }
         }
       }
+      const resolved = resolveProjectMessageSources(project)
+      const matchingSource = resolved.find((w) => w.role === 'ours')
+      if (!matchingSource) return null
+      const roleMonitors = matchingSource.channels.map((c) => ({
+        channelId: c.channelId,
+        channelName: c.channelName
+      }))
+      return {
+        source: 'ours',
+        profileId: matchingSource.profileId ?? project.profileId,
+        teamId: matchingSource.teamId ?? project.teamId,
+        token: await this.tokenFor(project),
+        monitors: roleMonitors
+      }
     }
+
     const resolved = resolveProjectMessageSources(project)
     const matchingSource = resolved.find((w) => w.role === source) ?? resolved[0]
     const roleMonitors = resolved
@@ -212,7 +229,7 @@ export class DashboardChatService {
     }
 
     return {
-      source,
+      source: 'client',
       profileId: matchingSource?.profileId ?? project.profileId,
       teamId: matchingSource?.teamId ?? project.teamId,
       token: await this.tokenFor(project),
