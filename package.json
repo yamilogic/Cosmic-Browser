@@ -12,6 +12,7 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "verify": "npm run typecheck && vitest run",
     "pack": "node init && electron-vite build && electron-builder --linux AppImage",
     "unpack": "npm run build:unpack:linux",
     "run:dev": "npm run dev -- --noSandbox",
