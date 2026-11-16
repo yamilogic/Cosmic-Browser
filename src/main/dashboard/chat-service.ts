@@ -18,6 +18,8 @@ import type { MonitorStore } from './monitor-store'
 import { maskKey } from './ai-settings-store'
 import { SlackPoller } from './slack-poller'
 import { postViaDirectApiOrBrowser } from './direct-dispatch-helper'
+import { checkAgentWrite } from './channel-permissions'
+import { MISSING_SCOPE_MESSAGE, NOT_CONNECTED_MESSAGE, describeSlackSendFailure } from './slack-send-errors'
 import {
   ACTIVITY_CACHE_TTL_MS,
   emptyActivity,
@@ -94,11 +96,7 @@ const MAX_LIMIT = 200
 const MAX_TEXT_LENGTH = 4000
 const CONTEXT_TTL_MS = 5 * 60_000
 
-export const MISSING_SCOPE_MESSAGE =
-  "This Slack token is missing the chat:write scope, so Cosmic cannot post replies. Add chat:write to the Slack app's User Token Scopes (OAuth & Permissions), reinstall or reconnect the workspace, then try again."
-
-export const NOT_CONNECTED_MESSAGE =
-  'No Slack token is available for this workspace. Reconnect the workspace or add a manual token.'
+export { MISSING_SCOPE_MESSAGE, NOT_CONNECTED_MESSAGE }
 
 /** Rows must be sorted ascending by ts. Returns the newest `limit` older-than-`beforeTs` slice. */
 export function selectChatPage(
@@ -183,10 +181,28 @@ export class DashboardChatService {
     return this.oauthTokenProvider.tryGet(project.profileId, project.teamId)
   }
 
+  /**
+   * Token for ONE workspace. A source in a different workspace than the project's own must
+   * use that workspace's token, never the project's (Slack answers channel_not_found).
+   */
+  private async tokenForWorkspace(
+    project: DashboardProject,
+    profileId: string | undefined,
+    teamId: string | undefined
+  ): Promise<string | null> {
+    const isOtherWorkspace =
+      project.tokenSource !== 'manual' &&
+      /^T[A-Z0-9]+$/.test(teamId ?? '') &&
+      (teamId !== project.teamId || (profileId ?? project.profileId) !== project.profileId)
+    if (!isOtherWorkspace) return this.tokenFor(project)
+    return this.oauthTokenProvider.tryGet(profileId ?? project.profileId, teamId as string)
+  }
+
   /** Resolve the workspace a panel is reading: the card's own, or our team's. */
   private async workspaceFor(
     project: DashboardProject,
-    source: DashboardSource
+    source: DashboardSource,
+    owningSourceId?: string
   ): Promise<ChatWorkspace | null> {
     if (source === 'ours') {
       if (this.teamWorkspace) {
@@ -212,13 +228,16 @@ export class DashboardChatService {
         source: 'ours',
         profileId: matchingSource.profileId ?? project.profileId,
         teamId: matchingSource.teamId ?? project.teamId,
-        token: await this.tokenFor(project),
+        token: await this.tokenForWorkspace(project, matchingSource.profileId, matchingSource.teamId),
         monitors: roleMonitors
       }
     }
 
     const resolved = resolveProjectMessageSources(project)
-    const matchingSource = resolved.find((w) => w.role === source) ?? resolved[0]
+    const matchingSource =
+      resolved.find((w) => owningSourceId && w.projectSourceId === owningSourceId) ??
+      resolved.find((w) => w.role === source) ??
+      resolved[0]
     const roleMonitors = resolved
       .filter((w) => w.role === source)
       .flatMap((w) => w.channels.map((c) => ({ channelId: c.channelId, channelName: c.channelName })))
@@ -233,7 +252,7 @@ export class DashboardChatService {
       source: 'client',
       profileId: matchingSource?.profileId ?? project.profileId,
       teamId: matchingSource?.teamId ?? project.teamId,
-      token: await this.tokenFor(project),
+      token: await this.tokenForWorkspace(project, matchingSource?.profileId, matchingSource?.teamId),
       monitors: allMonitors
     }
   }
@@ -745,7 +764,7 @@ export class DashboardChatService {
     const source: DashboardSource =
       payload.source ?? (owningSource?.role === 'ours' ? 'ours' : 'client')
 
-    const workspace = await this.workspaceFor(project, source)
+    const workspace = await this.workspaceFor(project, source, owningSource?.id)
     if (!workspace) {
       return {
         ok: false,
@@ -783,16 +802,10 @@ export class DashboardChatService {
 
     // Security check: if this is an automated agent dispatch, verify agentWrite or autoReply permission
     if (payload.isAgent) {
-      const allChannels = (project.sources ?? []).flatMap((s) => s.channels ?? [])
-      const matched = allChannels.find(
-        (c) =>
-          c.id === monitor.channelId ||
-          c.id === payload.channelId ||
-          c.id.replace(/^[#@]+/, '').toLowerCase() === cleanId ||
-          c.name === payload.channelId ||
-          c.name.replace(/^[#@]+/, '').toLowerCase() === cleanId
-      )
-      if (!matched || (!matched.agentWrite && !matched.autoReply)) {
+      // One shared rule, checked on the OWNING source's entry (a stale duplicate cannot block it).
+      const byRef = checkAgentWrite(project, payload.channelId, owningSource?.id)
+      const perm = byRef.entry ? byRef : checkAgentWrite(project, monitor.channelId, owningSource?.id)
+      if (!perm.allowed) {
         return {
           ok: false,
           code: 'permission_denied',
@@ -826,6 +839,11 @@ export class DashboardChatService {
         source,
         workspace,
         deltaStore: this.deltaStore,
+        getViews: () => [
+          this.findViewForApp?.('slack', project.id, workspace.profileId),
+          this.getExistingCardView?.(project.id, 'slack'),
+          this.getExistingBrowserView?.(browserSource.profileId ?? project.profileId, 'slack')
+        ],
         log: (m) => this.log(m),
         toChatMessage: this.toChatMessage.bind(this)
       })
@@ -899,43 +917,20 @@ export class DashboardChatService {
         )
       }
     } catch (err) {
+      let fallbackError: string | undefined
       if (browserSource) {
-        this.log(`[dashboard] Token postMessage failed (${String(err)}), falling back to browser/Direct API`)
+        this.log(`[dashboard] Token postMessage failed (${(err as Error)?.stack ?? String(err)}), falling back to browser/Direct API`)
         const fallbackRes = await tryPostViaDirectApiOrBrowser()
-        if (fallbackRes.ok) {
-          return fallbackRes
-        }
+        if (fallbackRes.ok) return fallbackRes
+        fallbackError = fallbackRes.error // keep it: the user must see why the fallback failed too
       }
-
       const slackError = (err as Error & { slackError?: string }).slackError
-      if (slackError === 'missing_scope') {
-        return {
-          ok: false,
-          code: 'missing_scope',
-          missingScope: 'chat:write',
-          error: MISSING_SCOPE_MESSAGE
-        }
-      }
-      if (slackError === 'channel_not_found' || slackError === 'not_in_channel') {
-        return {
-          ok: false,
-          code: 'channel_not_found',
-          error: `Slack could not post to #${monitor.channelName}. Check that the channel still exists and the token can post there.`
-        }
-      }
-      if (
-        slackError === 'invalid_auth' ||
-        slackError === 'not_authed' ||
-        slackError === 'token_revoked'
-      ) {
-        return { ok: false, code: 'not_connected', error: NOT_CONNECTED_MESSAGE }
-      }
+      this.log(
+        `[dashboard] send failed ${JSON.stringify({ projectId: project.id, channelId: monitor.channelId, workspaceId: workspace.teamId, slackError, fallbackError })}`
+      )
       return {
         ok: false,
-        code: slackError ? 'slack_error' : 'unknown',
-        error: slackError
-          ? `Slack rejected the message: ${slackError}`
-          : 'Could not send the message to Slack.'
+        ...describeSlackSendFailure({ channelName: monitor.channelName, slackError, fallbackError })
       }
     }
   }
