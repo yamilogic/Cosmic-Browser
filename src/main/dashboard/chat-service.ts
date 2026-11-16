@@ -708,8 +708,18 @@ export class DashboardChatService {
     }
 
     // Locate channel's owning source across all project sources
+    // Normalize both sides so name-based lookups work (e.g. "agentworkprojecttesting" matches Slack ID "C08ABC123")
+    const cleanId = payload.channelId.replace(/^[#@]+/, '').toLowerCase()
     const owningSource = (project.sources ?? []).find(
-      (s) => s.enabled !== false && (s.channels ?? []).some((c) => c.id === payload.channelId)
+      (s) =>
+        s.enabled !== false &&
+        (s.channels ?? []).some(
+          (c) =>
+            c.id === payload.channelId ||
+            c.id.replace(/^[#@]+/, '').toLowerCase() === cleanId ||
+            c.name === payload.channelId ||
+            c.name.replace(/^[#@]+/, '').toLowerCase() === cleanId
+        )
     )
     const source: DashboardSource =
       payload.source ?? (owningSource?.role === 'ours' ? 'ours' : 'client')
@@ -723,9 +733,20 @@ export class DashboardChatService {
       }
     }
 
-    let monitor = workspace.monitors.find((m) => m.channelId === payload.channelId)
+    let monitor = workspace.monitors.find(
+      (m) =>
+        m.channelId === payload.channelId ||
+        m.channelId.replace(/^[#@]+/, '').toLowerCase() === cleanId ||
+        m.channelName?.replace(/^[#@]+/, '').toLowerCase() === cleanId
+    )
     if (!monitor && owningSource) {
-      const ch = owningSource.channels?.find((c) => c.id === payload.channelId)
+      const ch = owningSource.channels?.find(
+        (c) =>
+          c.id === payload.channelId ||
+          c.id.replace(/^[#@]+/, '').toLowerCase() === cleanId ||
+          c.name === payload.channelId ||
+          c.name.replace(/^[#@]+/, '').toLowerCase() === cleanId
+      )
       if (ch) {
         monitor = { channelId: ch.id, channelName: ch.name || ch.id }
       }
@@ -742,7 +763,14 @@ export class DashboardChatService {
     // Security check: if this is an automated agent dispatch, verify agentWrite or autoReply permission
     if (payload.isAgent) {
       const allChannels = (project.sources ?? []).flatMap((s) => s.channels ?? [])
-      const matched = allChannels.find((c) => c.id === payload.channelId)
+      const matched = allChannels.find(
+        (c) =>
+          c.id === monitor.channelId ||
+          c.id === payload.channelId ||
+          c.id.replace(/^[#@]+/, '').toLowerCase() === cleanId ||
+          c.name === payload.channelId ||
+          c.name.replace(/^[#@]+/, '').toLowerCase() === cleanId
+      )
       if (!matched || (!matched.agentWrite && !matched.autoReply)) {
         return {
           ok: false,
