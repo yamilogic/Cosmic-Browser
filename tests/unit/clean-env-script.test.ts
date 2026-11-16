@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
  * removed (Electron must open its GUI, not behave as plain Node), on Linux, macOS and Windows.
  */
 const SCRIPT = resolve(__dirname, '../../scripts/clean-env.mjs')
-const run = (args: string[], env: NodeJS.ProcessEnv = {}): ReturnType<typeof spawnSync> =>
+const run = (args: string[], env: NodeJS.ProcessEnv = {}): SpawnSyncReturns<string> =>
   spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
 
 describe('scripts/clean-env.mjs', () => {
@@ -17,7 +17,7 @@ describe('scripts/clean-env.mjs', () => {
       ELECTRON_RUN_AS_NODE: '1',
       KEEP_ME: 'yes'
     })
-    expect(r.stdout.trim()).toBe('undefined|yes')
+    expect(String(r.stdout).trim()).toBe('undefined|yes')
   })
 
   it("passes the child's exit code through", () => {
