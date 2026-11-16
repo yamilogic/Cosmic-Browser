@@ -6,6 +6,9 @@
   "main": "./out/main/index.js",
   "author": "slack-dashboard",
   "homepage": "https://electron-vite.org",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "format": "prettier --write .",
     "lint": "eslint --cache .",
@@ -18,11 +21,11 @@
     "run:dev": "npm run dev -- --noSandbox",
     "run:unpacked": "npm run start:cosmic",
     "run:appimage": "./dist/Cosmic-1.0.0.AppImage --no-sandbox --disable-dev-shm-usage --disable-gpu --ozone-platform=x11",
-    "start": "node init && env -u ELECTRON_RUN_AS_NODE electron .",
+    "start": "node init && node scripts/clean-env.mjs electron .",
     "start:cosmic": "node init && env -u ELECTRON_RUN_AS_NODE ELECTRON_OZONE_PLATFORM_HINT=x11 ./dist/linux-unpacked/Cosmic --no-sandbox --disable-dev-shm-usage --disable-gpu --disable-gpu-compositing --ozone-platform=x11",
     "start:comic": "node init && npm run start:cosmic",
-    "dev": "node init && node scripts/patch-electron-mac-identity.mjs && env -u ELECTRON_RUN_AS_NODE electron-vite dev",
-    "dev:cosmic": "node init && node scripts/patch-electron-mac-identity.mjs && env -u ELECTRON_RUN_AS_NODE electron-vite dev",
+    "dev": "node init && node scripts/patch-electron-mac-identity.mjs && node scripts/clean-env.mjs electron-vite dev",
+    "dev:cosmic": "node init && node scripts/patch-electron-mac-identity.mjs && node scripts/clean-env.mjs electron-vite dev",
     "dev:comic": "node init && npm run dev:cosmic",
     "build": "node init && npm run typecheck && electron-vite build",
     "postinstall": "electron-builder install-app-deps && node scripts/patch-electron-mac-identity.mjs",

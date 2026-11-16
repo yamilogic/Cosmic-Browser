@@ -71,8 +71,8 @@ Cosmic implements a pluggable architecture via `PlatformBackendRegistry` (`src/m
 ## 3. Core Specifications & Guides Index
 
 For exhaustive technical references, see the companion documents:
-- 📖 [COSMIC_SYSTEM_SPECIFICATION.md](file:///home/creator/Desktop/Orbit-Dashboards/Building-cosmic/docs/COSMIC_SYSTEM_SPECIFICATION.md): Deep-dive into dual-engine scraping, RAG context pipeline, message normalization, and slash commands.
-- 🛡️ [PERMISSIONS_AND_HIERARCHY.md](file:///home/creator/Desktop/Orbit-Dashboards/Building-cosmic/docs/PERMISSIONS_AND_HIERARCHY.md): Complete guide to global/client account hierarchy, the permission triad (`enabled`, `agentWrite`, `autoReply`), 6 Auto-Reply Policies, and 6 AI Personas.
-- 🎛️ [CONTROLLER_PAGE_GUIDE.md](file:///home/creator/Desktop/Orbit-Dashboards/Building-cosmic/docs/CONTROLLER_PAGE_GUIDE.md): Interactive manual for the Platform Control Modal, channel discovery, scheduling, audit logs, and engine switching.
-- 🏛️ [FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md](file:///home/creator/Desktop/Orbit-Dashboards/Building-cosmic/FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md): Dual-repo stabilization gates and zero-bloat invariants.
-- 📚 [GLOSSARY.md](file:///home/creator/Desktop/Orbit-Dashboards/Building-cosmic/GLOSSARY.md): Shared domain vocabulary.
+- 📖 [COSMIC_SYSTEM_SPECIFICATION.md](COSMIC_SYSTEM_SPECIFICATION.md): Deep-dive into dual-engine scraping, RAG context pipeline, message normalization, and slash commands.
+- 🛡️ [PERMISSIONS_AND_HIERARCHY.md](PERMISSIONS_AND_HIERARCHY.md): Complete guide to global/client account hierarchy, the permission triad (`enabled`, `agentWrite`, `autoReply`), 6 Auto-Reply Policies, and 6 AI Personas.
+- 🎛️ [CONTROLLER_PAGE_GUIDE.md](CONTROLLER_PAGE_GUIDE.md): Interactive manual for the Platform Control Modal, channel discovery, scheduling, audit logs, and engine switching.
+- 🏛️ [FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md](../FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md): Dual-repo stabilization gates and zero-bloat invariants.
+- 📚 [GLOSSARY.md](../GLOSSARY.md): Shared domain vocabulary.

@@ -1,148 +1,158 @@
 # Cosmic — Autonomous Agent Workstation & Multi-Platform Client
 
-**Cosmic** is a high-performance desktop workstation (Electron 44 + React 19) unifying communication, monitoring, and autonomous AI assistance across **Slack**, **Microsoft Teams**, and **WhatsApp Web**.
-
-Every platform account operates under an isolated session partition (`persist:profile-<id>-<platform>`), ensuring enterprise credentials, cookies, and local message caches never leak across workspaces.
+**Cosmic** is a desktop workstation (Electron 44 + React 19) that unifies **Slack**, **Microsoft Teams** and **WhatsApp Web** in one place, with isolated sessions per account and an AI agent that can read, answer and post for you.
 
 ---
 
-## Key Features & Capabilities
+## Run Cosmic in 3 steps
 
-- **⚡ Dual Ingestion Engines**:
-  - **Direct API Engine (~150ms Zero-DOM)**: Rapid message extraction without DOM overhead (Slack Web API, Teams IndexedDB `replychain`, WhatsApp `Store.Msg`).
-  - **Browser DOM Engine**: Headless WebContentsView fallback with channel navigation and DOM traversal.
-- **🤖 Autonomous AI Agent & RAG Grounding**:
-  - Automatically loads the **15 most recent messages** from the conversation to ground generated replies.
-  - Multi-persona dispatch (6 Personas: *Professional*, *Friendly & Warm*, *Direct & Concise*, *Empathetic*, *Technical & Detailed*, *Executive Summary*).
-  - Autonomous 6-Tier Auto-Reply policies (*No Auto-Reply*, *Reply to All*, *Smart Needs-Reply*, *Task Only*, *Mention & DM Only*, *Draft Approval Mode*).
-- **🎛️ Universal Platform Control Modal**:
-  - Granular per-channel permission triad (`enabled`, `agentWrite`, `autoReply`).
-  - Configurable polling intervals (20s / 0.33m up to 24h).
-  - Live scrape run audit history with message previews and engine badges.
-- **💬 Interactive Slash Commands & Composer Autocomplete**:
-  - `/send @account #channel : <text>`: Verbatim direct dispatch.
-  - `/ai-ans @account #channel [persona] : <query>`: Contextual AI response.
-  - `/scrape`: Immediate background sync.
-  - `/help` & `/help-slack`: Interactive cheatsheets.
-  - Autocomplete for `@accounts` and `#channels`.
-- **🛡️ Strict Session Isolation**:
-  - Per-profile session partitioning (`persist:profile-<id>-<platform>`).
-  - Offscreen view retention at `(-10000, -10000)` preserving native Chromium IME input and focus.
-  - Token and credential redaction across all logs and IPC channels.
+Pick your system. Each one is the same three steps: **1) install the tools, 2) get the code, 3) start it.** You need **Node.js 20.19 or newer** (22 LTS recommended) and **git**.
 
----
+### 🐧 Linux (Debian/Ubuntu, Fedora, Arch)
 
-## Documentation Index
-
-The following authoritative specifications and manuals live in [`docs/`](docs/):
-
-1. 📖 [COSMIC_SYSTEM_SPECIFICATION.md](docs/COSMIC_SYSTEM_SPECIFICATION.md): Complete architecture, dual-engine scraping, RAG pipeline, message normalization, and slash commands.
-2. 🛡️ [PERMISSIONS_AND_HIERARCHY.md](docs/PERMISSIONS_AND_HIERARCHY.md): Account hierarchy, permission flags (`enabled`, `agentWrite`, `autoReply`), 6 auto-reply policies, 6 personas, and controller suites.
-3. 🎛️ [CONTROLLER_PAGE_GUIDE.md](docs/CONTROLLER_PAGE_GUIDE.md): Interactive manual for the Platform Control Modal, channel discovery, scheduling, audit logs, and engine switching.
-4. 🏛️ [FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md](FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md): Dual-repo stabilization policy, zero-bloat invariants, and pre-push verification gates.
-5. 📚 [GLOSSARY.md](GLOSSARY.md): Shared domain vocabulary and entity definitions.
-
----
-
-## Quickstart & CLI Commands
-
-### Prerequisites
-- **Node.js**: >= 20.x
-- **Package Manager**: `npm` (bundled with Node.js) or `pnpm`
-
-### 1. Installation & Environment
+**1. Install the tools**
 ```bash
-# Clone the repository
+# Debian / Ubuntu (on Ubuntu 24.04+ use libasound2t64 instead of libasound2)
+sudo apt update && sudo apt install -y git curl libgtk-3-0 libnss3 libgbm1 libxss1 libasound2 libxtst6 xdg-utils
+# Fedora:  sudo dnf install -y git gtk3 nss mesa-libgbm libXScrnSaver alsa-lib libXtst xdg-utils
+# Arch:    sudo pacman -S --needed git gtk3 nss alsa-lib libxss libxtst xdg-utils
+# Node.js 22 LTS (any method works; this one needs no root):
+curl -fsSL https://fnm.vercel.app/install | bash && exec $SHELL && fnm install 22
+```
+
+**2. Get the code**
+```bash
 git clone https://github.com/yamilogic/Cosmic-Browser.git
 cd Cosmic-Browser
-
-# Install dependencies
 npm install
-
-# Copy environment template (optional - you can also configure keys in the UI)
-cp .env.example .env
 ```
 
-### 2. Multi-Platform Run Commands
-
-#### Linux
+**3. Start it**
 ```bash
-# Start in development mode (hot reloading)
-npm run dev
+npm run dev          # live-reload development mode
+# If Electron complains about the sandbox on your distro:  npm run dev -- --noSandbox
+```
+Optional: `./run.sh unpack` builds and launches a standalone binary, `./run.sh pack` builds an AppImage (`dist/Cosmic-1.0.0.AppImage`).
 
-# Or run unpacked production binary
-npm run start:cosmic
-# (Or using runner script: ./run.sh dev or ./run.sh unpack)
+### 🍎 macOS (Intel and Apple Silicon)
+
+**1. Install the tools**
+```bash
+xcode-select --install          # command line tools (git)
+brew install node git           # Homebrew: https://brew.sh
 ```
 
-#### Windows (PowerShell or Command Prompt)
+**2. Get the code**
+```bash
+git clone https://github.com/yamilogic/Cosmic-Browser.git
+cd Cosmic-Browser
+npm install
+```
+
+**3. Start it**
+```bash
+npm run dev
+```
+Build an app bundle: `npm run build:mac` (or `build:mac:arm` / `build:mac:intel`). If macOS blocks a locally built app, right-click it → **Open** once.
+
+### 🪟 Windows 10 / 11
+
+**1. Install the tools** (PowerShell)
 ```powershell
-# Start in development mode
+winget install OpenJS.NodeJS.LTS
+winget install Git.Git
+# close and reopen PowerShell so that node and git are on your PATH
+```
+
+**2. Get the code**
+```powershell
+git clone https://github.com/yamilogic/Cosmic-Browser.git
+cd Cosmic-Browser
+npm install
+```
+
+**3. Start it**
+```powershell
 npm run dev
-
-# Build Windows installer/binary
-npm run build:win
 ```
+Build an installer: `npm run build:win` (output in `dist\`).
 
-#### macOS (Intel & Apple Silicon)
-```bash
-# Start in development mode
-npm run dev
-
-# Build macOS app
-npm run build:mac
-```
-
-### 3. Verification & Testing
-```bash
-# 1. Full TypeScript Typecheck (Node + Web)
-npm run typecheck
-
-# 2. Run Complete Test Suite (146 files, 1298 tests)
-npm test
-
-# 3. Code formatting
-npm run format
-```
+> `pnpm install` / `pnpm run dev` work too. The npm scripts use `scripts/clean-env.mjs`, so the same commands run on all three systems.
 
 ---
 
-## Project Directory Layout
+## First launch: what you will see
+
+A short setup wizard appears the first time (nothing is signed in yet):
+
+1. **Company** — name the organisation that holds your profiles and project cards.
+2. **Profile** — your Google account (email); Cosmic opens a sign-in window for it.
+3. **AI key (optional)** — paste an NVIDIA NIM API key to enable the AI agent; you can skip it and add it later in Settings.
+
+Then add a **project card**, connect Slack / Teams / WhatsApp to it from the card's workspace, and open the platform tab. Each card has its own isolated session for every platform.
+
+**Optional `.env`** (copy `.env.example` to `.env`): Slack OAuth client id / secret, and the admin login. Everything else can be set in the app. **Never commit `.env`.** Note: `electron-builder.yml` bundles a local `.env` into installers you build yourself, so do not share those installers.
+
+---
+
+## What it does
+
+- **⚡ Dual ingestion engines** — a Direct API engine (~150 ms, no page scraping: Slack Web API, Teams IndexedDB, WhatsApp store) with an automatic Browser-DOM fallback.
+- **🤖 AI agent with grounding** — answers from the 15 most recent messages, 6 personas (*Professional, Friendly & Warm, Direct & Concise, Empathetic, Technical & Detailed, Executive Summary*), and 6 auto-reply policies (*none, all, smart, task, mention/DM, draft approval*).
+- **🎛️ Platform control** — per-channel `enabled` / `agentWrite` / `autoReply`, polling schedules, engine mode, live scrape history.
+- **🛡️ Strict session isolation** — `persist:profile-<id>-<platform>` and `persist:card-<id>-<platform>` partitions; tokens redacted in logs.
+- **📌 Pinned cards** appear in the bookmark bar; the **New Tab** page shows rotating perspectives and a search box.
+
+### Chatting with the agents
+
+**Xomni (parent agent)** answers your own questions and never posts by itself. To act through a platform, delegate to its child agent:
+
+| You type in the parent chat | What happens |
+|---|---|
+| `@slack #channel /send : your text` | the Slack agent posts exactly that text |
+| `@slack #channel /ai-ans [professional] : a request` | the agent writes the answer from its own knowledge and **posts** it |
+| `@slack #channel /ask : a question` | the agent answers **in chat only** (nothing is posted) |
+| anything without `@slack`, `@teams` or `@whatsapp` | answered by the parent only |
+
+The result (with the answer text) comes back into the parent chat and the whole exchange is saved in both chats.
+
+**Inside a channel (child agent chat)**: plain text is posted to that channel; `/ai-ans : request`, `/ask : question`, `/scrape`, `/help` are commands.
+
+---
+
+## Develop and verify
+
+```bash
+npm run typecheck        # TypeScript (main + renderer)
+npm test                 # all tests (Vitest)
+npm run verify           # typecheck + tests
+npm run verify:boundary  # repository boundary rules
+```
+Architecture guards run inside the test suite: no source file over 300 lines (existing large files may not grow) and import-direction rules (`tests/architecture/`).
+
+## Documentation
+
+1. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — process model, isolation, platform suites.
+2. [docs/COSMIC_SYSTEM_SPECIFICATION.md](docs/COSMIC_SYSTEM_SPECIFICATION.md) — engines, RAG pipeline, slash commands.
+3. [docs/PERMISSIONS_AND_HIERARCHY.md](docs/PERMISSIONS_AND_HIERARCHY.md) — accounts, permission flags, policies, personas.
+4. [docs/CONTROLLER_PAGE_GUIDE.md](docs/CONTROLLER_PAGE_GUIDE.md) — the platform control modal.
+5. [GLOSSARY.md](GLOSSARY.md) — shared vocabulary.
+6. [FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md](FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md) — stabilization policy.
+
+## Project layout
 
 ```
 Cosmic-Browser/
-├── docs/                                          # Authoritative system specifications
-│   ├── ARCHITECTURE.md                            # High-level architecture & boundaries
-│   ├── CONTROLLER_PAGE_GUIDE.md                   # Platform Control Modal & audit logs guide
-│   ├── COSMIC_SYSTEM_SPECIFICATION.md             # End-to-end system specification
-│   └── PERMISSIONS_AND_HIERARCHY.md               # Permissions, 6 policies, 6 personas
-├── GLOSSARY.md                                    # Domain vocabulary & shared definitions
-├── package.json                                   # Application dependencies and scripts
-├── electron-builder.yml                           # Electron packaging configuration
-├── electron.vite.config.ts                        # Electron Vite build pipeline
-├── run.sh                                         # Multi-platform Linux standalone runner
-├── scripts/
-│   ├── verify-cosmic-boundary.mjs                 # Boundary enforcement & bloat checker
-│   └── patch-electron-mac-identity.mjs            # macOS identity patcher
+├── docs/                    # specifications
+├── scripts/                 # clean-env.mjs (cross-platform launcher), boundary check, mac helpers
 ├── src/
-│   ├── main/                                      # Electron Main Process (Node.js)
-│   │   ├── dashboard/                             # SyncEngine, DeltaStore, ChatService, Actions
-│   │   ├── platforms/                             # Modular suites (Slack, Teams, WhatsApp)
-│   │   ├── profiles/                              # BrowserViewManager, Session Partitions
-│   │   └── teams-reader/, whatsapp-reader/        # Specialized platform view drivers
-│   ├── preload/                                   # Context-isolated IPC context bridge
-│   ├── renderer/                                  # React 19 UI (AgentChatPanel, Modals, Views)
-│   └── shared/                                    # Universal platform contracts & DTOs
-└── tests/                                         # Comprehensive Vitest test suite (146 files)
-```
-
----
-
-## Production Verification Gates
-
-Before submitting any Pull Request or release build, ensure all 3 verification gates pass cleanly:
-```bash
-npm run typecheck
-npm test
-npm run verify:boundary
+│   ├── main/                # Electron main process: dashboard (sync, chat, agents), platforms, profiles
+│   ├── preload/             # context-isolated IPC bridge (window.api)
+│   ├── renderer/            # React UI
+│   └── shared/
+│       ├── contracts/       # per-feature types: dashboard, profiles, ipc, app, logs, storage (see each AGENTS.md)
+│       └── *.ts             # thin re-export barrels keeping the old import paths
+├── tests/                   # unit, ui, architecture guards, characterization tests
+├── electron-builder.yml     # packaging (Linux AppImage/deb, macOS dmg/zip, Windows NSIS)
+└── run.sh                   # Linux helper (dev | unpack | pack | appimage)
 ```
