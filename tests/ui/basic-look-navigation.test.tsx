@@ -242,17 +242,19 @@ describe('BasicSidebarProjectTree & Basic Look Navigation', () => {
     expect(embedDiv.style.background).toBe('var(--bg-page)')
   })
 
-  it('hides and clears CardLiveSlackEmbed when hidden prop is true', () => {
-    const { container } = render(
+  it('hides CardLiveSlackEmbed when hidden prop is true, and clears on unmount', () => {
+    const { container, unmount } = render(
       <CardLiveSlackEmbed appId="slack" profileId="prof-1" hidden />
     )
 
     const embedDiv = container.firstChild as HTMLElement
     expect(embedDiv.style.display).toBe('none')
     expect(embedDiv.style.visibility).toBe('hidden')
-    expect(window.api.profiles.clearCardSlackEmbed).toHaveBeenCalled()
     expect(window.api.profiles.setEmbedVisible).toHaveBeenCalledWith(false)
     expect(window.api.profiles.activateCardSlackEmbed).not.toHaveBeenCalled()
+
+    unmount()
+    expect(window.api.profiles.clearCardSlackEmbed).toHaveBeenCalled()
   })
 
   it('renders pin button on project rows and sorts pinned projects to the top', () => {
