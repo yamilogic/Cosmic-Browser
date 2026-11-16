@@ -78,8 +78,8 @@ export async function postViaDirectApiOrBrowser(
         if (res.ok) {
           const nowTs = res.ts || `${(Date.now() / 1000).toFixed(6)}`
           await deltaStore.appendMessages({
-            profileId,
-            teamId: effectiveWorkspaceId,
+            profileId: workspace.profileId,
+            teamId: effectiveWorkspaceId || workspace.teamId,
             channelId: monitor.channelId,
             channelName: monitor.channelName,
             source,
@@ -121,8 +121,8 @@ export async function postViaDirectApiOrBrowser(
 
     const nowTs = `${(Date.now() / 1000).toFixed(6)}`
     await deltaStore.appendMessages({
-      profileId,
-      teamId: effectiveWorkspaceId,
+      profileId: workspace.profileId,
+      teamId: effectiveWorkspaceId || workspace.teamId,
       channelId: monitor.channelId,
       channelName: monitor.channelName,
       source,
@@ -147,3 +147,4 @@ export async function postViaDirectApiOrBrowser(
     }
   }
 }
+
