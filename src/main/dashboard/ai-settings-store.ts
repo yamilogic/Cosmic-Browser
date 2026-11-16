@@ -252,7 +252,7 @@ export class AiSettingsStore {
     }
     const record: AiSettingsFile = { ...data, updatedAt: new Date().toISOString() }
     await mkdir(dirname(this.filePath), { recursive: true })
-    const tmp = `${this.filePath}.tmp`
+    const tmp = `${this.filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 7)}`
     await writeFile(tmp, JSON.stringify(record, null, 2), 'utf8')
     await rename(tmp, this.filePath)
   }

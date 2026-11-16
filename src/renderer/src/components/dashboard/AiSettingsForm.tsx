@@ -45,6 +45,7 @@ export default function AiSettingsForm({ projectId }: AiSettingsFormProps): Reac
   const [testResult, setTestResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const isProject = Boolean(projectId)
   const editable = isProject ? !useGlobal : true
@@ -234,12 +235,14 @@ export default function AiSettingsForm({ projectId }: AiSettingsFormProps): Reac
     setSaving(true)
     setError(null)
     setNotice(null)
+    setConfirmDelete(false)
     try {
       const next = await window.api.dashboard.saveAiSettings(
         isProject ? { projectId, apiKey: null } : { apiKey: null }
       )
       setView(next)
-      setNotice('Saved key cleared')
+      setApiKey('')
+      setNotice(isProject ? 'Project key deleted' : 'Global key deleted')
       setLoadingModels(true)
       await loadModels()
     } catch (err) {
@@ -410,14 +413,41 @@ export default function AiSettingsForm({ projectId }: AiSettingsFormProps): Reac
           {testing ? 'Testing…' : 'Test connection'}
         </button>
         {storedHasKey ? (
-          <button
-            type="button"
-            className="dash-subtle"
-            disabled={saving}
-            onClick={() => void clearKey()}
-          >
-            {isProject ? 'Clear project key' : 'Clear global key'}
-          </button>
+          confirmDelete ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '12px', color: '#ef4444', fontWeight: 600 }}>Confirm delete?</span>
+              <button
+                type="button"
+                className="dash-primary"
+                style={{ background: '#dc2626', borderColor: '#b91c1c', padding: '4px 8px', fontSize: '11px' }}
+                disabled={saving}
+                onClick={() => void clearKey()}
+                data-testid="ai-confirm-delete-key-btn"
+              >
+                Yes, delete
+              </button>
+              <button
+                type="button"
+                className="dash-subtle"
+                style={{ padding: '4px 8px', fontSize: '11px' }}
+                disabled={saving}
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="dash-subtle"
+              style={{ color: '#ef4444', borderColor: '#f87171' }}
+              disabled={saving}
+              onClick={() => setConfirmDelete(true)}
+              data-testid="ai-delete-key-btn"
+            >
+              {isProject ? '🗑 Delete project key' : '🗑 Delete global key'}
+            </button>
+          )
         ) : null}
       </div>
 

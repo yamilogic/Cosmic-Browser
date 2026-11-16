@@ -242,6 +242,20 @@ describe('AiSettingsService.save — the Global Settings seam', () => {
     expect(view.project).toBeNull()
     expect(JSON.stringify(view)).not.toContain('global-key-2222')
   })
+
+  it('deletes global key when apiKey is passed as null and marks not-configured', async () => {
+    const store = await tmpStore()
+    const service = makeService(store)
+    await service.save({ apiKey: 'global-key-2222', model: 'global/model' })
+    expect(await store.readKey(await store.readGlobal())).toBe('global-key-2222')
+
+    // Delete key
+    const view = await service.save({ apiKey: null })
+    expect(view.global.hasKey).toBe(false)
+    expect(view.global.apiKeyMask).toBeNull()
+    expect(view.global.status).toBe('not-configured')
+    expect(await store.readKey(await store.readGlobal())).toBeNull()
+  })
 })
 
 describe('AiSettingsService.listModels', () => {

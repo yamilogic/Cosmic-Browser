@@ -205,11 +205,15 @@ export class AiSettingsService {
     }
     if (payload.projectId) {
       await this.store.saveProject(payload.projectId, patch)
+      if (payload.apiKey !== undefined) {
+        this.providers.clear()
+      }
       return this.publicView(payload.projectId)
     }
     await this.store.saveGlobal(patch)
-    // A changed key is unverified until the user runs the test.
+    // A changed or deleted key invalidates provider cache and resets verification.
     if (payload.apiKey !== undefined) {
+      this.providers.clear()
       await this.store.markVerified('not-configured')
     }
     return this.publicView()
