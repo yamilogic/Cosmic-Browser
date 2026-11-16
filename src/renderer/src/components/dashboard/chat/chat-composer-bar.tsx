@@ -168,7 +168,7 @@ export const ChatComposerBar: React.FC<ChatComposerBarProps> = ({
             query={autocompleteQuery}
             sources={sources || (socialSource ? [socialSource] : [])}
             channels={allAvailableChannels}
-            isScoped={mode === 'social'}
+            isScoped={mode === 'social' && Boolean(activeChannel)}
             onSelect={onSelectAutocomplete}
             onClose={() => setAutocompleteTrigger(null)}
           />
@@ -179,7 +179,7 @@ export const ChatComposerBar: React.FC<ChatComposerBarProps> = ({
             aria-label="Ask about this project"
             placeholder={
               activeChanDisplay
-                ? `Message ${activeChanDisplay.fullName} directly on ${platformName} (type @ for accounts, # for channels, / for commands)…`
+                ? `Message ${activeChanDisplay.fullName} directly on ${platformName} (or type / for commands)…`
                 : keyMissing
                   ? 'Add an AI key to start chatting'
                   : 'Ask about this project (type @ for accounts, # for channels, / for commands)…'

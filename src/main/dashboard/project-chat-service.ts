@@ -101,6 +101,8 @@ function normalizeMessage(value: unknown): DashboardProjectChatMessage | null {
     message.sources = row.sources.filter(isSourceRef)
   }
   if (row.stopped === true) message.stopped = true
+  if (row.failed === true) message.failed = true
+  if (typeof row.error === 'string') message.error = row.error
   if (row.a2aTask) message.a2aTask = row.a2aTask
   if (row.a2aReceived) message.a2aReceived = row.a2aReceived
   if (row.a2aResult) message.a2aResult = row.a2aResult

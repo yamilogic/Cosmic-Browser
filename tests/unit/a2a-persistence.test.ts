@@ -112,4 +112,30 @@ describe('A2A Task & Result Persistence in ProjectChatService', () => {
     expect(history.length).toBe(1)
     expect(history[0].a2aResult).toEqual(resultPayload)
   })
+
+  it('persists user outbound turns and failure status without dropping them', async () => {
+    const userTurn = {
+      role: 'user' as const,
+      content: 'hiiii how are you ??',
+      atIso: new Date().toISOString()
+    }
+
+    const failureTurn = {
+      role: 'assistant' as const,
+      content: '⚠️ Message Dispatch Failed:\n#agentworkprojecttesting: Slack could not post to #agentworkprojecttesting.',
+      atIso: new Date().toISOString(),
+      failed: true
+    }
+
+    await service.recordMessage(testProject.id, userTurn, 'C0CF72BSYKT', 'src-1')
+    await service.recordMessage(testProject.id, failureTurn, 'C0CF72BSYKT', 'src-1')
+
+    const history = await service.loadHistory(testProject.id, 'C0CF72BSYKT', 'src-1')
+    expect(history.length).toBe(2)
+    expect(history[0].role).toBe('user')
+    expect(history[0].content).toBe('hiiii how are you ??')
+    expect(history[1].role).toBe('assistant')
+    expect(history[1].failed).toBe(true)
+    expect(history[1].content).toContain('⚠️ Message Dispatch Failed')
+  })
 })

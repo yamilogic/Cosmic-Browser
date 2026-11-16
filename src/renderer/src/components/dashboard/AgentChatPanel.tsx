@@ -303,6 +303,7 @@ export default function AgentChatPanel({
   const { sendingReply, sendDirectPlatformReply } = useDirectPlatformReply({
     projectId,
     activeChannelId,
+    activeChannelName: activeChannel?.name || activeChannelId || undefined,
     platformName,
     socialSource,
     draft,

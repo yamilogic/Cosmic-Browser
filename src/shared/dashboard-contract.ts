@@ -1124,6 +1124,8 @@ export interface DashboardProjectChatMessage {
   sources?: DashboardProjectChatSourceRef[]
   /** Assistant answer was cut short by Stop. Partial text, no sources. */
   stopped?: boolean
+  failed?: boolean
+  error?: string
   a2aTask?: any
   a2aReceived?: any
   a2aResult?: any

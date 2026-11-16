@@ -302,4 +302,73 @@ describe('ComposerAutocompletePopover UI tests', () => {
     expect(stopPropagationSpy).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('suppresses @ platforms and # channels when isScoped is true', () => {
+    const onSelect = vi.fn()
+    const onClose = vi.fn()
+
+    const { unmount } = render(
+      <ComposerAutocompletePopover
+        trigger="@"
+        query=""
+        sources={sampleSources}
+        isScoped={true}
+        onSelect={onSelect}
+        onClose={onClose}
+      />
+    )
+
+    // @ inside scoped channel returns null/no items
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.queryByText('@slack')).toBeNull()
+    unmount()
+
+    // # inside scoped channel returns null/no items
+    render(
+      <ComposerAutocompletePopover
+        trigger="#"
+        query=""
+        sources={sampleSources}
+        isScoped={true}
+        onSelect={onSelect}
+        onClose={onClose}
+      />
+    )
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.queryByText('#agentworkprojecttesting')).toBeNull()
+  })
+
+  it('renders scoped channel slash commands (/send, /ai-ans, /ask, /help) when isScoped is true and trigger is /', () => {
+    const onSelect = vi.fn()
+    const onClose = vi.fn()
+
+    render(
+      <ComposerAutocompletePopover
+        trigger="/"
+        query=""
+        sources={sampleSources}
+        isScoped={true}
+        onSelect={onSelect}
+        onClose={onClose}
+      />
+    )
+
+    expect(screen.getByRole('listbox')).toBeDefined()
+    expect(screen.getByText('/send')).toBeDefined()
+    expect(screen.getByText('Send exact verbatim text directly to this channel: /send : <message>')).toBeDefined()
+
+    expect(screen.getByText('/ai-ans')).toBeDefined()
+    expect(screen.getByText('Generate AI response and send directly to this channel: /ai-ans [professional] : <prompt>')).toBeDefined()
+
+    expect(screen.getByText('/ask')).toBeDefined()
+    expect(screen.getByText('/help')).toBeDefined()
+
+    // Clicking /send inserts scoped prefix
+    fireEvent.click(screen.getByText('/send'))
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        insertText: '/send : '
+      })
+    )
+  })
 })

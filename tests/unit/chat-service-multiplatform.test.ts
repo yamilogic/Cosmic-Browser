@@ -471,4 +471,154 @@ describe('DashboardChatService — Multiplatform & Inheritance', () => {
     expect(lastMsg.text).toBe('Hello Talent Killer, here is the automated response.')
     expect(lastMsg.user).toBe('You')
   })
+
+  it('prioritizes browser direct api when project has sourcePreference browser_only', async () => {
+    const postMessageMock = vi.fn()
+    const browserProj = await monitorStore.upsertProject({
+      project: {
+        id: '',
+        name: 'Browser Only Project',
+        clientName: 'Client Co',
+        profileId: 'pf1',
+        teamId: 'T1',
+        appId: 'slack',
+        tokenSource: 'oauth',
+        sourcePreference: 'browser_only',
+        monitors: [{ channelId: 'C_SLACK', channelName: 'general' }],
+        sources: [
+          {
+            id: 'src-slack',
+            kind: 'browser',
+            platform: 'slack',
+            profileId: 'pf1',
+            workspaceId: 'T1',
+            workspaceName: 'Slack Workspace',
+            role: 'client',
+            enabled: true,
+            backfillDays: 30,
+            channels: [{ id: 'C_SLACK', name: 'general', enabled: true, agentWrite: true }],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }
+        ]
+      }
+    })
+
+    const mockDirectDispatch = vi.fn().mockResolvedValue({
+      ok: true,
+      message: {
+        id: 'msg-direct-1',
+        channelId: 'C_SLACK',
+        channelName: 'general',
+        ts: '1730000000.123456',
+        text: 'hello from direct api',
+        atIso: new Date().toISOString(),
+        source: 'client',
+        author: 'You'
+      }
+    })
+
+    const directDispatchMod = await import('../../src/main/dashboard/direct-dispatch-helper')
+    const spy = vi.spyOn(directDispatchMod, 'postViaDirectApiOrBrowser').mockImplementation(mockDirectDispatch)
+
+    const service = new DashboardChatService({
+      monitorStore,
+      deltaStore,
+      oauthTokenProvider: { tryGet: async () => 'xoxp-dummy-token' },
+      pollerFactory: () => ({
+        authTest: vi.fn(),
+        usersList: vi.fn(),
+        postMessage: postMessageMock
+      }),
+      getAppSettings: async () => appSettings
+    })
+
+    const res = await service.sendMessage({
+      projectId: browserProj.id,
+      channelId: 'C_SLACK',
+      text: 'hello from direct api'
+    })
+
+    expect(postMessageMock).not.toHaveBeenCalled()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(res.ok).toBe(true)
+    expect(res.message?.text).toBe('hello from direct api')
+    spy.mockRestore()
+  })
+
+  it('falls back to browser direct dispatch when token postMessage fails with not_in_channel', async () => {
+    const error: any = new Error('not_in_channel')
+    error.slackError = 'not_in_channel'
+    const postMessageMock = vi.fn().mockRejectedValue(error)
+
+    const fallbackProj = await monitorStore.upsertProject({
+      project: {
+        id: '',
+        name: 'Fallback Project',
+        clientName: 'Client Co',
+        profileId: 'pf1',
+        teamId: 'T1',
+        appId: 'slack',
+        tokenSource: 'oauth',
+        monitors: [{ channelId: 'C_SLACK', channelName: 'general' }],
+        sources: [
+          {
+            id: 'src-slack',
+            kind: 'browser',
+            platform: 'slack',
+            profileId: 'pf1',
+            workspaceId: 'T1',
+            workspaceName: 'Slack Workspace',
+            role: 'client',
+            enabled: true,
+            backfillDays: 30,
+            channels: [{ id: 'C_SLACK', name: 'general', enabled: true, agentWrite: true }],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }
+        ]
+      }
+    })
+
+    const mockDirectDispatch = vi.fn().mockResolvedValue({
+      ok: true,
+      message: {
+        id: 'msg-direct-2',
+        channelId: 'C_SLACK',
+        channelName: 'general',
+        ts: '1730000000.654321',
+        text: 'healed message via fallback',
+        atIso: new Date().toISOString(),
+        source: 'client',
+        author: 'You'
+      }
+    })
+
+    const directDispatchMod = await import('../../src/main/dashboard/direct-dispatch-helper')
+    const spy = vi.spyOn(directDispatchMod, 'postViaDirectApiOrBrowser').mockImplementation(mockDirectDispatch)
+
+    const service = new DashboardChatService({
+      monitorStore,
+      deltaStore,
+      oauthTokenProvider: { tryGet: async () => 'xoxp-dummy-token' },
+      pollerFactory: () => ({
+        authTest: vi.fn(),
+        usersList: vi.fn(),
+        postMessage: postMessageMock
+      }),
+      getAppSettings: async () => appSettings
+    })
+
+    const res = await service.sendMessage({
+      projectId: fallbackProj.id,
+      channelId: 'C_SLACK',
+      text: 'healed message via fallback'
+    })
+
+    expect(postMessageMock).toHaveBeenCalledTimes(1)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(res.ok).toBe(true)
+    expect(res.message?.text).toBe('healed message via fallback')
+    spy.mockRestore()
+  })
 })

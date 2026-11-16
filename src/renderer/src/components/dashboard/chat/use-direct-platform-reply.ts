@@ -6,6 +6,7 @@ import { emitXomniSync } from '../xomni-sync'
 export interface UseDirectPlatformReplyParams {
   projectId: string
   activeChannelId: string | null
+  activeChannelName?: string
   platformName: string
   socialSource?: ProjectSource | null
   draft: string
@@ -25,6 +26,7 @@ export interface UseDirectPlatformReplyReturn {
 export function useDirectPlatformReply({
   projectId,
   activeChannelId,
+  activeChannelName,
   platformName,
   socialSource,
   draft,
@@ -69,6 +71,18 @@ export function useDirectPlatformReply({
       stickRef.current = true
       scrollToBottom(true)
 
+      // Immediately persist user turn to disk so it survives periodic polling
+      void window.api.dashboard?.recordChatMessage?.({
+        projectId,
+        channelId: activeChannelId,
+        sourceId: socialSource?.id,
+        message: {
+          role: 'user',
+          content: text,
+          atIso: tempMsg.atIso
+        }
+      })
+
       try {
         const res = await window.api.dashboard.sendMessage({
           projectId,
@@ -97,13 +111,39 @@ export function useDirectPlatformReply({
           setMessages((prev) =>
             prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m))
           )
-          setNotice(res.error || `Failed to send message to ${platformName}.`)
+          const errDetail = res.error || `Failed to send message to ${platformName}.`
+          setNotice(errDetail)
+          const channelDisplay = activeChannelName || activeChannelId
+          void window.api.dashboard?.recordChatMessage?.({
+            projectId,
+            channelId: activeChannelId,
+            sourceId: socialSource?.id,
+            message: {
+              role: 'assistant',
+              content: `⚠️ Message Dispatch Failed:\n#${channelDisplay}: ${errDetail}\n\nPlease verify your platform token status, connection, or workspace session.`,
+              atIso: new Date().toISOString(),
+              failed: true
+            }
+          })
         }
       } catch (err) {
         setMessages((prev) =>
           prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m))
         )
-        setNotice(err instanceof Error ? err.message : `Error sending message to ${platformName}.`)
+        const errDetail = err instanceof Error ? err.message : `Error sending message to ${platformName}.`
+        setNotice(errDetail)
+        const channelDisplay = activeChannelName || activeChannelId
+        void window.api.dashboard?.recordChatMessage?.({
+          projectId,
+          channelId: activeChannelId,
+          sourceId: socialSource?.id,
+          message: {
+            role: 'assistant',
+            content: `⚠️ Message Dispatch Failed:\n#${channelDisplay}: ${errDetail}\n\nPlease verify your platform token status, connection, or workspace session.`,
+            atIso: new Date().toISOString(),
+            failed: true
+          }
+        })
       } finally {
         setSendingReply(false)
       }
@@ -111,6 +151,7 @@ export function useDirectPlatformReply({
     [
       draft,
       activeChannelId,
+      activeChannelName,
       sendingReply,
       projectId,
       platformName,

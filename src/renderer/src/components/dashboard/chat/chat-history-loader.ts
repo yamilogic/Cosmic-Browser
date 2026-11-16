@@ -136,6 +136,8 @@ export async function fetchUnifiedChatHistory({
           content: c.content,
           sources: c.sources,
           stopped: c.stopped,
+          isMine: c.role === 'user',
+          failed: c.failed,
           a2aTask: (c as any).a2aTask,
           a2aReceived: (c as any).a2aReceived,
           a2aResult: (c as any).a2aResult

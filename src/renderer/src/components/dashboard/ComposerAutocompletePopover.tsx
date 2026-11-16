@@ -38,6 +38,11 @@ export default function ComposerAutocompletePopover({
     const q = (query || '').toLowerCase().trim()
 
     if (trigger === '@') {
+      // In scoped channel view, suppress external platform (@slack/@teams) and account suggestions
+      if (isScoped) {
+        return []
+      }
+
       // 1. Account / Session mentions & Platform Applications
       const accounts: AutocompleteItem[] = []
       const seen = new Set<string>()
@@ -123,6 +128,11 @@ export default function ComposerAutocompletePopover({
     }
 
     if (trigger === '#') {
+      // In scoped channel view, the target channel is already selected; suppress external channel autocomplete
+      if (isScoped) {
+        return []
+      }
+
       // 2. Channel & Contact mentions across all project sources
       const chanItems: AutocompleteItem[] = []
       const seen = new Set<string>()
@@ -170,7 +180,69 @@ export default function ComposerAutocompletePopover({
     }
 
     if (trigger === '/') {
-      // 3. Slash Commands
+      if (isScoped) {
+        const scopedCommands: AutocompleteItem[] = [
+          {
+            id: 'cmd-send',
+            label: '/send',
+            sublabel: 'Send exact verbatim text directly to this channel: /send : <message>',
+            badge: 'DIRECT DISPATCH',
+            badgeColor: '#22c55e',
+            icon: '🚀',
+            insertText: '/send : ',
+            category: 'command'
+          },
+          {
+            id: 'cmd-ai-ans',
+            label: '/ai-ans',
+            sublabel: 'Generate AI response and send directly to this channel: /ai-ans [professional] : <prompt>',
+            badge: 'RAG COPILOT',
+            badgeColor: '#a855f7',
+            icon: '🤖',
+            insertText: '/ai-ans [professional] : ',
+            category: 'command'
+          },
+          {
+            id: 'cmd-ask',
+            label: '/ask',
+            sublabel: 'Private question to AI (zero external posting to channel): /ask : <question>',
+            badge: 'PRIVATE AI',
+            badgeColor: '#38bdf8',
+            icon: '💬',
+            insertText: '/ask : ',
+            category: 'command'
+          },
+          {
+            id: 'cmd-chat-only',
+            label: '/chat-only',
+            sublabel: 'Private chat query (zero external posting to channel): /chat-only : <question>',
+            badge: 'PRIVATE AI',
+            badgeColor: '#38bdf8',
+            icon: '🔒',
+            insertText: '/chat-only : ',
+            category: 'command'
+          },
+          {
+            id: 'cmd-help',
+            label: '/help',
+            sublabel: 'Show available channel commands and cheatsheet',
+            badge: 'HELP',
+            badgeColor: '#3b82f6',
+            icon: '💡',
+            insertText: '/help',
+            category: 'command'
+          }
+        ]
+        if (!q) return scopedCommands
+        return scopedCommands.filter(
+          (c) =>
+            c.label.toLowerCase().includes(q) ||
+            (c.sublabel && c.sublabel.toLowerCase().includes(q)) ||
+            (c.badge && c.badge.toLowerCase().includes(q))
+        )
+      }
+
+      // 3. Slash Commands (Global / Supervisor)
       const commands: AutocompleteItem[] = [
         {
           id: 'cmd-send',

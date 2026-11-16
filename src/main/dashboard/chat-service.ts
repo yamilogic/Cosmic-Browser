@@ -17,6 +17,7 @@ import { compareTs } from './delta-store'
 import type { MonitorStore } from './monitor-store'
 import { maskKey } from './ai-settings-store'
 import { SlackPoller } from './slack-poller'
+import { postViaDirectApiOrBrowser } from './direct-dispatch-helper'
 import {
   ACTIVITY_CACHE_TTL_MS,
   emptyActivity,
@@ -804,97 +805,35 @@ export class DashboardChatService {
     const browserSource =
       owningSource ??
       (project.sources ?? []).find(
-        (s) => s.kind === 'browser' && s.enabled !== false && s.workspaceId === workspace.teamId
+        (s) =>
+          s.kind === 'browser' &&
+          s.enabled !== false &&
+          (s.workspaceId === workspace.teamId ||
+            s.workspaceId === project.teamId ||
+            s.platform === 'slack')
       )
 
     // Helper for Direct API + browser DOM posting fallback
     const tryPostViaDirectApiOrBrowser = async (): Promise<DashboardSendMessageResult> => {
-      const effectiveWorkspaceId =
-        browserSource?.platform === 'slack' &&
-        (browserSource.workspaceId === 'teams-home' || !browserSource.workspaceId || browserSource.workspaceId === 'default')
-          ? (project.teamId?.startsWith('T') ? project.teamId : (project.teamName || 'slack-workspace'))
-          : browserSource?.workspaceId
-
-      if (!browserSource?.profileId || !effectiveWorkspaceId) {
+      if (!browserSource) {
         return { ok: false, code: 'missing_scope', error: MISSING_SCOPE_MESSAGE }
       }
-      try {
-        // Fast path: Zero-DOM Direct API posting
-        const cacheKey = `slack:${project.id}:${effectiveWorkspaceId}`
-        try {
-          const { sessionTokenExtractor } = await import('../slack-reader/session-token-extractor')
-          const { partitionForCard, partitionForProfile } = await import('../profiles/session-partition')
-          const { SlackApiClient } = await import('./slack-api-client')
+      return postViaDirectApiOrBrowser({
+        project,
+        browserSource,
+        monitor,
+        text,
+        source,
+        workspace,
+        deltaStore: this.deltaStore,
+        log: (m) => this.log(m),
+        toChatMessage: this.toChatMessage.bind(this)
+      })
+    }
 
-          const partitions = [
-            partitionForCard(project.id, 'slack'),
-            partitionForProfile(browserSource.profileId, 'slack')
-          ]
-          const creds = await sessionTokenExtractor.extractSlackSessionTokens([], cacheKey, { partitions })
-          if (creds) {
-            const client = new SlackApiClient(creds)
-            const res = await client.postChannelMessage(monitor.channelId, text)
-            if (res.ok) {
-              const nowTs = res.ts || `${(Date.now() / 1000).toFixed(6)}`
-              await this.deltaStore.appendMessages({
-                profileId: workspace.profileId,
-                teamId: workspace.teamId,
-                channelId: monitor.channelId,
-                channelName: monitor.channelName,
-                source,
-                messages: [{ ts: nowTs, user: project.selfUserId || 'me', text }]
-              })
-
-              return {
-                ok: true,
-                message: this.toChatMessage(
-                  project,
-                  { channelId: monitor.channelId, channelName: monitor.channelName },
-                  { ts: nowTs, user: project.selfUserId || 'me', text },
-                  null,
-                  source
-                )
-              }
-            }
-          }
-        } catch {
-          // Direct API failed or unavailable; fall through to browser view
-        }
-
-        const { SlackReaderView } = await import('../slack-reader/slack-reader-view')
-        const reader = new SlackReaderView({
-          profileId: browserSource.profileId,
-          workspaceId: effectiveWorkspaceId
-        })
-        const ok = await reader.postChannelMessage(monitor.channelId, text)
-        reader.destroy()
-        if (!ok) {
-          return { ok: false, code: 'browser_error', error: 'Failed to post message via browser session.' }
-        }
-
-        const nowTs = `${(Date.now() / 1000).toFixed(6)}`
-        await this.deltaStore.appendMessages({
-          profileId: workspace.profileId,
-          teamId: effectiveWorkspaceId || workspace.teamId,
-          channelId: monitor.channelId,
-          channelName: monitor.channelName,
-          source,
-          messages: [{ ts: nowTs, user: project.selfUserId || 'me', text }]
-        })
-
-        return {
-          ok: true,
-          message: this.toChatMessage(
-            project,
-            { channelId: monitor.channelId, channelName: monitor.channelName },
-            { ts: nowTs, user: project.selfUserId || 'me', text },
-            null,
-            source
-          )
-        }
-      } catch (err) {
-        return { ok: false, code: 'browser_error', error: err instanceof Error ? err.message : String(err) }
-      }
+    // Priority 1: User explicitly configured card with browser_only
+    if (project.sourcePreference === 'browser_only' && browserSource) {
+      return tryPostViaDirectApiOrBrowser()
     }
 
     if (!token) {
@@ -960,6 +899,14 @@ export class DashboardChatService {
         )
       }
     } catch (err) {
+      if (browserSource) {
+        this.log(`[dashboard] Token postMessage failed (${String(err)}), falling back to browser/Direct API`)
+        const fallbackRes = await tryPostViaDirectApiOrBrowser()
+        if (fallbackRes.ok) {
+          return fallbackRes
+        }
+      }
+
       const slackError = (err as Error & { slackError?: string }).slackError
       if (slackError === 'missing_scope') {
         return {
