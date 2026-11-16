@@ -858,13 +858,7 @@ export class DashboardChatService {
         const nowTs = `${(Date.now() / 1000).toFixed(6)}`
         await this.deltaStore.appendMessages({
           profileId: workspace.profileId,
-          teamId: workspace.teamId,
-          channelId: monitor.channelId,
-          channelName: monitor.channelName,
-          source,
-          messages: [{ ts: nowTs, user: project.selfUserId || 'me', text }]
-        })
-          teamId: workspace.teamId,
+          teamId: effectiveWorkspaceId || workspace.teamId,
           channelId: monitor.channelId,
           channelName: monitor.channelName,
           source,

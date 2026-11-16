@@ -5,7 +5,7 @@ export interface A2ATaskEvent {
   projectId: string
   platform: string
   channel?: string
-  command: 'send' | 'ai-ans' | 'read'
+  command: 'send' | 'ai-ans' | 'read' | 'ask'
   text?: string
   persona?: string
   createdAt: string

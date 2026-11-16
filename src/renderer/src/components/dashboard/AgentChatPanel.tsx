@@ -29,7 +29,9 @@ import { useAutoReplyPolicy } from './chat/use-auto-reply-policy'
 import { useA2AAgentBus } from './chat/use-a2a-agent-bus'
 import { useComposerAutocomplete } from './chat/use-composer-autocomplete'
 import { useDirectPlatformReply } from './chat/use-direct-platform-reply'
+import { executeA2ATask, resolveChildChannel } from './chat/a2a-execution-runner'
 import {
+  A2AResultEvent,
   A2ATaskEvent,
   emitA2ATask,
   isAgentOnline,
@@ -496,6 +498,25 @@ export default function AgentChatPanel({
         return
       }
 
+      // Context 1: Inside child agent channel (mode === 'social' and activeChannelId)
+      if (mode === 'social' && activeChannelId) {
+        const isAsk = /^\/(?:ask|chat-only|chat_only)\b/i.test(text)
+        const isAiAns = /^\/(?:ai-ans|ai-answer)\b/i.test(text)
+        const isSystemSlash = /^\/(?:help|help-slack|help-whatsapp|help-teams|status)\b/i.test(text)
+        const hasExplicitMention = /[@#]/.test(text)
+
+        if (!isAsk && !isAiAns && !isSystemSlash && !hasExplicitMention) {
+          // Defaults to /send: plain text (e.g. "hiii", "do your work") or "/send : text"
+          const directSend = extractDirectSendText(text)
+          const sendText = directSend !== null ? directSend : (!text.startsWith('/') ? text : '')
+          if (sendText.trim()) {
+            setDraft('')
+            void sendDirectPlatformReply(sendText.trim())
+            return
+          }
+        }
+      }
+
       lastQuestionRef.current = text
       setDraft('')
       setFailure(null)
@@ -526,75 +547,93 @@ export default function AgentChatPanel({
         const atMatch = text.match(/@(slack|teams|whatsapp)\b/i)
         if (atMatch) {
           const targetAgent = atMatch[1].toLowerCase() as 'slack' | 'teams' | 'whatsapp'
-          if (isAgentOnline(targetAgent)) {
-            // Child agent is online! Delegate via A2A protocol.
-            const colonIdx = text.indexOf(':')
-            const header = colonIdx > 0 ? text.slice(0, colonIdx) : text
-            const payload = colonIdx > 0 ? text.slice(colonIdx + 1).trim() : ''
-            const chanMatch =
-              header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|post)|\/|:|$))/i) ||
-              header.match(/#([a-zA-Z0-9_-]+)/)
-            const targetChan = chanMatch ? chanMatch[1].trim() : undefined
-            const isAiAns = /\b(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
-            const cmd = isAiAns ? 'ai-ans' : 'send'
+          const colonIdx = text.indexOf(':')
+          const header = colonIdx > 0 ? text.slice(0, colonIdx) : text
+          const payload = colonIdx > 0 ? text.slice(colonIdx + 1).trim() : ''
+          const chanMatch =
+            header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|ask|chat-only|chat_only|post)|\/|:|$))/i) ||
+            header.match(/#([a-zA-Z0-9_-]+)/)
+          const targetChan = chanMatch ? chanMatch[1].trim() : undefined
+          const isAiAns = /\b(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
+          const isAsk = /\b(?:\/ask|\/chat-only|\/chat_only)\b/i.test(header)
+          const cmd = isAiAns ? 'ai-ans' : isAsk ? 'ask' : 'send'
+          const personaMatch = header.match(/\[([a-zA-Z0-9_-]+)\]/)
+          const persona = personaMatch ? personaMatch[1].toLowerCase().trim() : 'professional'
 
-            const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-            const taskEvent: A2ATaskEvent = {
-              taskId,
-              fromAgent: 'xomni',
-              toAgent: targetAgent,
-              projectId,
-              platform: targetAgent,
-              channel: targetChan,
-              command: cmd,
-              text: payload,
-              createdAt: new Date().toISOString()
-            }
+          const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+          const createdAt = new Date().toISOString()
+          const taskEvent: A2ATaskEvent = {
+            taskId,
+            fromAgent: 'xomni',
+            toAgent: targetAgent,
+            projectId,
+            platform: targetAgent,
+            channel: targetChan,
+            command: cmd,
+            text: payload,
+            persona,
+            createdAt
+          }
 
-            const dispatchMsg: DisplayChatMessage = {
-              id: `a2a-dispatch-${taskId}`,
+          const dispatchMsg: DisplayChatMessage = {
+            id: `a2a-dispatch-${taskId}`,
+            role: 'assistant',
+            authorName: 'Xomni Supervisor',
+            atIso: taskEvent.createdAt,
+            content: '',
+            a2aTask: taskEvent
+          }
+          setMessages((prev) => [...prev, dispatchMsg])
+          void window.api.dashboard?.recordChatMessage?.({
+            projectId,
+            message: {
               role: 'assistant',
-              authorName: 'Xomni Supervisor',
-              atIso: taskEvent.createdAt,
               content: '',
+              atIso: taskEvent.createdAt,
               a2aTask: taskEvent
             }
-            setMessages((prev) => [...prev, dispatchMsg])
+          })
+
+          const { childSource, targetChannelId } = resolveChildChannel(sources, targetAgent, targetChan)
+
+          const recordResultCard = (resultEvent: A2AResultEvent): void => {
+            const resMsg: DisplayChatMessage = {
+              id: `a2a-res-${taskId}`,
+              role: 'assistant',
+              authorName: `${targetAgent.charAt(0).toUpperCase() + targetAgent.slice(1)} Agent`,
+              atIso: resultEvent.completedAt,
+              content: '',
+              a2aResult: resultEvent
+            }
+            setMessages((prev) => [...prev, resMsg])
             void window.api.dashboard?.recordChatMessage?.({
               projectId,
               message: {
                 role: 'assistant',
                 content: '',
-                atIso: taskEvent.createdAt,
-                a2aTask: taskEvent
-              }
-            })
-
-            const unsub = subscribeA2AResult(taskId, (resultEvent) => {
-              const resMsg: DisplayChatMessage = {
-                id: `a2a-res-${taskId}`,
-                role: 'assistant',
-                authorName: `${targetAgent.charAt(0).toUpperCase() + targetAgent.slice(1)} Agent`,
                 atIso: resultEvent.completedAt,
-                content: '',
                 a2aResult: resultEvent
               }
-              setMessages((prev) => [...prev, resMsg])
-              void window.api.dashboard?.recordChatMessage?.({
-                projectId,
-                message: {
-                  role: 'assistant',
-                  content: '',
-                  atIso: resultEvent.completedAt,
-                  a2aResult: resultEvent
-                }
-              })
+            })
+          }
+
+          if (isAgentOnline(targetAgent)) {
+            const unsub = subscribeA2AResult(taskId, (resultEvent) => {
+              recordResultCard(resultEvent)
               unsub()
             })
-
             emitA2ATask(taskEvent)
-            return
+          } else {
+            // Child React component is unmounted — execute autonomously and persist to both histories!
+            void executeA2ATask({
+              task: taskEvent,
+              projectId,
+              childSource,
+              targetChannelId,
+              platformName: targetAgent.charAt(0).toUpperCase() + targetAgent.slice(1)
+            }).then(recordResultCard)
           }
+          return
         }
       }
 
@@ -637,7 +676,18 @@ export default function AgentChatPanel({
         })
       }
     },
-    [draft, streaming, keyMissing, projectId, activeChannelId, socialSource?.id, mode, refreshStatus]
+    [
+      draft,
+      streaming,
+      keyMissing,
+      projectId,
+      activeChannelId,
+      socialSource?.id,
+      mode,
+      refreshStatus,
+      sendDirectPlatformReply,
+      sources
+    ]
   )
 
   useEffect(() => {
