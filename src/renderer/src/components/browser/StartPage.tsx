@@ -10,6 +10,7 @@ const CORE_PRINCIPLE = 'I do have a principle: being true to myself.'
 
 interface QuoteItem {
   id: string
+  title?: string
   text: string
 }
 
@@ -29,6 +30,17 @@ const PHILOSOPHY_QUOTES: QuoteItem[] = [
   {
     id: 'quote-4',
     text: "People endlessly speculate about morality, but desire is often the hand guiding their decisions. Give them enough wealth, power, recognition, or affection, and watch how quickly their principles become flexible. The human heart can create a thousand excuses for what it has already decided to want."
+  },
+  {
+    id: 'quote-5',
+    title: 'An Old Story',
+    text: `In the rabbit and the turtle story, they all cheered for the turtle because he won — because he crawled, but surely towards the finish line. And the rabbit? They mocked him. They said he was arrogant, that he slept, that he deserved to lose. But no one asked why he was late. Maybe he was hiding from a predator. Maybe he was caught in a trap. Maybe he faced a hundred unseen trials. While the turtle simply walked.
+
+But none of them matter, because in this world only results matter. If the rabbit had reached the goal first, would anyone remember the turtle? Would anyone care how hard he tried? They say admire hard work more than talent, but when the curtain falls, they only remember who stood on the stage last.
+
+Hard work, talent, persistence, cunning — these are not virtues. They are tools. And if you want to reach the summit, then you must use everything at your disposal: your body, your mind, your talent, your schemes, your will — and even your enemy.
+
+So let me ask you — in your story, are you the turtle, the rabbit, or the one who set the race up and watched them both?`
   }
 ]
 
@@ -147,6 +159,11 @@ export const StartPage: React.FC<StartPageProps> = ({ onNavigate }) => {
         </div>
 
         <blockquote className="cosmic-start-quote-text" data-testid="cosmic-quote-text">
+          {currentQuote.title && (
+            <div className="cosmic-quote-title" data-testid="cosmic-quote-title">
+              {currentQuote.title}
+            </div>
+          )}
           <span className="cosmic-quote-mark cosmic-quote-mark-open">“</span>
           <span className="cosmic-quote-body">{currentQuote.text}</span>
           <span className="cosmic-quote-mark cosmic-quote-mark-close">”</span>

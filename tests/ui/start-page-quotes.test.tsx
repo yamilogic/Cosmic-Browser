@@ -98,4 +98,28 @@ describe('StartPage Minimal Quotes & Logo Experience', () => {
     fireEvent.click(clearButton)
     expect(searchInput.value).toBe('')
   })
+
+  it('renders "An Old Story" quote with its title and narrative text', () => {
+    render(<StartPage onNavigate={vi.fn()} />)
+
+    const refreshBtn = screen.getByTestId('cosmic-quote-refresh-btn')
+    const quoteElement = screen.getByTestId('cosmic-quote-text')
+
+    // Cycle through quotes until "An Old Story" appears (there are 5 quotes)
+    let found = false
+    for (let i = 0; i < 5; i++) {
+      if (quoteElement.textContent?.includes('In the rabbit and the turtle story')) {
+        found = true
+        break
+      }
+      fireEvent.click(refreshBtn)
+    }
+
+    expect(found).toBe(true)
+    const title = screen.getByTestId('cosmic-quote-title')
+    expect(title).toBeTruthy()
+    expect(title.textContent).toBe('An Old Story')
+    expect(quoteElement.textContent).toContain('In the rabbit and the turtle story, they all cheered for the turtle because he won')
+    expect(quoteElement.textContent).toContain('So let me ask you — in your story, are you the turtle, the rabbit, or the one who set the race up and watched them both?')
+  })
 })
