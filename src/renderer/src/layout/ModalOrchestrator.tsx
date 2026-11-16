@@ -23,6 +23,7 @@ import { TabObservabilityHubModal } from '../components/hubs/TabObservabilityHub
 import { ProjectSettingsHubModal } from '../components/hubs/ProjectSettingsHubModal'
 import type { AgentPromptConfig } from '../../../shared/agent-audit-types'
 import { PlatformControlModal } from '../platforms/components/PlatformControlModal'
+import { FreshStartOnboardingModal } from '../components/dashboard/FreshStartOnboardingModal'
 import { useDashboardStore } from '../hooks/useDashboard'
 import { useProfileStore } from '../hooks/useProfiles'
 import {
@@ -64,6 +65,8 @@ export interface ModalOrchestratorProps {
   resolvedActiveTabTitle: string
   resolvedActiveCardProject: DashboardProject | null
   activeCompany: Company | null
+  setActiveCompany?: (c: Company) => void
+  loadProfiles?: () => Promise<void>
   activeConnectionStatus: 'connected' | 'reconnecting' | 'dormant' | 'paused'
   activePlatformSource?: ProjectSource | null
   showProjectSettingsModal: boolean
@@ -150,6 +153,8 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({
   resolvedActiveTabTitle,
   resolvedActiveCardProject,
   activeCompany,
+  setActiveCompany,
+  loadProfiles,
   activeConnectionStatus,
   activePlatformSource,
   showProjectSettingsModal,
@@ -594,28 +599,29 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({
         }}
       />
 
-      {showOnboarding && !locked ? (
-        <div className="onboarding-backdrop">
-          <div className="onboarding-card">
-            <h2>Welcome</h2>
-            <ol>
-              <li>Enter a Google email and continue.</li>
-              <li>Finish password + 2SV in the Chrome pane.</li>
-              <li>Open Slack, Teams, or WhatsApp under the profile.</li>
-            </ol>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                localStorage.setItem('onboardingDone', '1')
-                setShowOnboarding(false)
-              }}
-            >
-              Got it
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <FreshStartOnboardingModal
+        open={showOnboarding && !locked}
+        onComplete={async () => {
+          localStorage.setItem('onboardingDone', '1')
+          setShowOnboarding(false)
+          const updated = {
+            ...settings,
+            sidebarLook: 'basic' as const,
+            sidebarCollapsed: false
+          }
+          setSettings(updated)
+          try {
+            await window.api.app.setSettings(updated)
+          } catch {
+            // ignore
+          }
+        }}
+        activeCompany={activeCompany}
+        setActiveCompany={setActiveCompany}
+        handleCreateAndAuthProfile={handleCreateAndAuthProfile}
+        loadProfiles={loadProfiles || (async () => {})}
+        setToast={setToast}
+      />
 
       {locked ? (
         <LockOverlay

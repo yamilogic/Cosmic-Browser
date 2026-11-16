@@ -850,6 +850,8 @@ function App(): React.JSX.Element {
         resolvedActiveTabTitle={resolvedActiveTabTitle}
         resolvedActiveCardProject={resolvedActiveCardProject}
         activeCompany={activeCompany}
+        setActiveCompany={setActiveCompany}
+        loadProfiles={loadProfiles}
         activeConnectionStatus={activeConnectionStatus}
         activePlatformSource={activePlatformSource}
         showProjectSettingsModal={showProjectSettingsModal}
