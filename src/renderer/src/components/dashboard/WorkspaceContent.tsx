@@ -20,7 +20,8 @@ import { panelMeta } from './workspace-meta'
 import { requestMessageJump } from './jump-to-message'
 import SchedulesPage from './SchedulesPage'
 import { SourceChannelPicker } from './SourceChannelPicker'
-import { PlatformControlModal } from '../../platforms/components/PlatformControlModal'
+import { ControlModalHost } from '../../layout/ControlModalHost'
+import { embedVisibleForLayout } from './embed-layout'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { useDashboardStore } from '../../hooks/useDashboard'
 import { BASE_APP_PRESETS } from '../../../../shared/base-app-presets'
@@ -181,10 +182,10 @@ export default function WorkspaceContent({
     }
   }, [project?.id, project?.teamId, effectiveSlackTeamId, targetProfile])
 
+  const isSocialSelection = nav.openGroup === 'xomni' && Boolean(sel && isSocialChatId(sel))
+
   const isEmbedActive = useMemo(() => {
-    if (nav.openGroup === 'xomni' && sel && isSocialChatId(sel) && splitMode !== 'agent') {
-      return true
-    }
+    if (isSocialSelection) return !controlSource && embedVisibleForLayout(true, splitMode)
     if (nav.openGroup !== 'slack') return false
     if (channelPickerSourceId || controlSource) return false
     if (!sel) {
@@ -204,6 +205,7 @@ export default function WorkspaceContent({
   }, [
     nav.openGroup,
     sel,
+    isSocialSelection,
     splitMode,
     channelPickerSourceId,
     controlSource,
@@ -215,7 +217,7 @@ export default function WorkspaceContent({
   ])
 
   useEffect(() => {
-    if (nav.openGroup === 'dash' || !isEmbedActive || splitMode === 'agent') {
+    if (nav.openGroup === 'dash' || !isEmbedActive || (splitMode === 'agent' && !isSocialSelection)) {
       void window.api?.profiles?.setEmbedVisible?.(false)
       if (nav.openGroup === 'dash') {
         void window.api?.profiles?.clearCardSlackEmbed?.()
@@ -223,7 +225,7 @@ export default function WorkspaceContent({
     } else {
       void window.api?.profiles?.setEmbedVisible?.(true)
     }
-  }, [nav.openGroup, sel, channelPickerSourceId, controlSource, isEmbedActive, splitMode])
+  }, [nav.openGroup, sel, channelPickerSourceId, controlSource, isEmbedActive, isSocialSelection, splitMode])
 
   useEffect(() => {
     return () => {
@@ -309,14 +311,12 @@ export default function WorkspaceContent({
     null
 
   const controlModalElement = (
-    <PlatformControlModal
-      open={Boolean(controlSource)}
+    <ControlModalHost
       project={project}
       source={controlSource}
-      onClose={() => setControlSource(null)}
-      onSaved={() => {
-        void useDashboardStore.getState().loadSnapshot()
-      }}
+      setSource={setControlSource}
+      setToast={() => undefined}
+      restoreEmbedOnClose={false}
     />
   )
 

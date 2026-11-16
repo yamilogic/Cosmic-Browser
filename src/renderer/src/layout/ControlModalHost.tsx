@@ -12,12 +12,15 @@ export function ControlModalHost({
   project,
   source,
   setSource,
-  setToast
+  setToast,
+  restoreEmbedOnClose = true
 }: {
   project: DashboardProject | null
   source: ProjectSource | null
   setSource: (src: ProjectSource | null) => void
   setToast: (msg: string | null) => void
+  /** App-level host shows the embed again itself; WorkspaceContent's effect owns that for its own modal. */
+  restoreEmbedOnClose?: boolean
 }): React.JSX.Element | null {
   if (!project || !source) return null
   return (
@@ -27,7 +30,9 @@ export function ControlModalHost({
       source={source}
       onClose={() => {
         setSource(null)
-        void window.api?.profiles?.setEmbedVisible?.(true)
+        if (restoreEmbedOnClose) void window.api?.profiles?.setEmbedVisible?.(true)
+        // the embed re-measures its container on this event, so it never comes back at stale/zero bounds
+        window.dispatchEvent(new CustomEvent('layout-bounds-change'))
       }}
       onSaved={() => {
         void useDashboardStore.getState().loadSnapshot()
