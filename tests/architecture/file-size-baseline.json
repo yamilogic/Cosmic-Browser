@@ -1,6 +1,6 @@
 {
   "src/main/dashboard/agent-action-detector.ts": 363,
-  "src/main/dashboard/agent-action-engine.ts": 724,
+  "src/main/dashboard/agent-action-engine.ts": 715,
   "src/main/dashboard/ai-provider.ts": 363,
   "src/main/dashboard/chat-service.ts": 937,
   "src/main/dashboard/insights.ts": 575,
@@ -99,7 +99,7 @@
   "src/renderer/src/layout/ModalOrchestrator.tsx": 629,
   "src/renderer/src/layout/SidebarContainer.tsx": 393,
   "src/renderer/src/layout/useAppNavigation.ts": 458,
-  "src/renderer/src/layout/useCardOmnibox.ts": 639,
+  "src/renderer/src/layout/useCardOmnibox.ts": 637,
   "src/renderer/src/platforms/components/PlatformControlSidebar.tsx": 821,
   "src/renderer/src/platforms/components/RightTabActionSidebar.tsx": 910,
   "src/renderer/src/styles/01-base.css": 888,
