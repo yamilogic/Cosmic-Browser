@@ -24,7 +24,7 @@ import { splitBounds, viewportBounds } from './layout/AppGeometry'
 import { useAppBootstrap } from './layout/useAppBootstrap'
 import { useAppNavigation } from './layout/useAppNavigation'
 import { useCardOmnibox } from './layout/useCardOmnibox'
-import { pickControlProject, platformControlFor } from './layout/platform-control'
+import { pickControlProject, platformControlFor, splitAvailableFor } from './layout/platform-control'
 import { useTopbarMenuStore } from './lib/topbar-menu-store'
 import { AppViewRouter } from './layout/AppViewRouter'
 import { ModalOrchestrator } from './layout/ModalOrchestrator'
@@ -649,7 +649,7 @@ function App(): React.JSX.Element {
             const nextMode = splitMode === 'normal' ? 'split' : splitMode === 'split' ? 'agent' : 'normal'
             useDashboardStore.getState().setSplitMode(nextMode)
           }}
-          splitAvailable={topbarMode === 'card' ? Boolean(activeCardProject) : Boolean(splitSecondary)}
+          splitAvailable={splitAvailableFor(topbarMode, Boolean(pickControlProject(activeCardProject, resolvedActiveCardProject)), Boolean(splitSecondary))}
         />
 
         <div className="app-body flex flex-1 w-full h-[calc(100vh-76px)] overflow-hidden relative">

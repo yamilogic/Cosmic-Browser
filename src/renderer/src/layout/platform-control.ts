@@ -40,3 +40,12 @@ export function pickControlProject(
 ): DashboardProject | null {
   return active ?? resolved
 }
+
+/**
+ * Is the top-bar split button (platform embed + agent chat) usable? In card mode: whenever a card is
+ * shown (the one the rail describes, even if the company filter hides the "active" card). In browser
+ * mode: only when a secondary split target exists.
+ */
+export function splitAvailableFor(topbarMode: string, hasCardProject: boolean, hasSplitSecondary: boolean): boolean {
+  return topbarMode === 'card' ? hasCardProject : hasSplitSecondary
+}
