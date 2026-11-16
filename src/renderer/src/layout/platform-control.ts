@@ -1,4 +1,4 @@
-import type { DashboardProject } from '../../../shared/dashboard-contract'
+import type { DashboardProject, ProjectSource } from '../../../shared/dashboard-contract'
 
 export type ControlPlatform = 'slack' | 'teams' | 'whatsapp'
 
@@ -48,4 +48,20 @@ export function pickControlProject(
  */
 export function splitAvailableFor(topbarMode: string, hasCardProject: boolean, hasSplitSecondary: boolean): boolean {
   return topbarMode === 'card' ? hasCardProject : hasSplitSecondary
+}
+
+/**
+ * The source a Control button should open: the EXACT source it was clicked for (by id), otherwise
+ * the first enabled source of the platform. Several call sites used to ignore the id and open the
+ * first source of the platform, so write access could be granted on one source and checked on another.
+ */
+export function resolveControlSource(
+  sources: ProjectSource[] | undefined,
+  sourceId: string | undefined,
+  platform: string
+): ProjectSource | null {
+  const list = sources ?? []
+  const byId = sourceId ? list.find((s) => s.id === sourceId) : undefined
+  if (byId) return byId
+  return list.find((s) => (s.platform || '').toLowerCase() === platform && s.enabled !== false) ?? null
 }

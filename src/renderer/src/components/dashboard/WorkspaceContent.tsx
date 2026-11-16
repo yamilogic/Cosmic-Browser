@@ -21,6 +21,7 @@ import { requestMessageJump } from './jump-to-message'
 import SchedulesPage from './SchedulesPage'
 import { SourceChannelPicker } from './SourceChannelPicker'
 import { ControlModalHost } from '../../layout/ControlModalHost'
+import { resolveControlSource } from '../../layout/platform-control'
 import { embedVisibleForLayout } from './embed-layout'
 import { useProfileStore } from '../../hooks/useProfiles'
 import { useDashboardStore } from '../../hooks/useDashboard'
@@ -452,10 +453,7 @@ export default function WorkspaceContent({
           chatDraft={chatDraft}
           onConsumeChatDraft={onConsumeChatDraft}
           onOpenSettings={onOpenSettings}
-          onOpenControl={(_sid) => {
-            if (targetSource) setControlSource(targetSource)
-            else if (primarySource) setControlSource(primarySource)
-          }}
+          onOpenControl={(sid) => setControlSource(resolveControlSource(project.sources, sid, 'slack') ?? targetSource ?? primarySource)}
           onSelect={onSelect}
           primarySource={primarySource}
           effectiveSlackTeamId={effectiveSlackTeamId}
@@ -524,8 +522,9 @@ export default function WorkspaceContent({
           chatDraft={chatDraft}
           onConsumeChatDraft={onConsumeChatDraft}
           onOpenSettings={onOpenSettings}
-          onOpenControl={(_sid) => {
-            if (primarySource) setControlSource(primarySource)
+          onOpenControl={(sid) => {
+            const src = resolveControlSource(project.sources, sid, 'slack') ?? primarySource
+            if (src) setControlSource(src)
             else onOpenSettings()
           }}
           onSelect={onSelect}
@@ -661,11 +660,7 @@ export default function WorkspaceContent({
           chatDraft={chatDraft}
           onConsumeChatDraft={onConsumeChatDraft}
           onOpenSettings={onOpenSettings}
-          onOpenControl={(_sid) => {
-            const teamsSrc = (project.sources ?? []).find((s) => (s.platform || '').toLowerCase() === 'teams')
-            if (teamsSrc) setControlSource(teamsSrc)
-            else if (primarySource) setControlSource(primarySource)
-          }}
+          onOpenControl={(sid) => setControlSource(resolveControlSource(project.sources, sid, 'teams') ?? primarySource)}
           onSelect={onSelect}
           primarySource={primarySource}
         />
@@ -693,11 +688,7 @@ export default function WorkspaceContent({
           chatDraft={chatDraft}
           onConsumeChatDraft={onConsumeChatDraft}
           onOpenSettings={onOpenSettings}
-          onOpenControl={(_sid) => {
-            const waSrc = (project.sources ?? []).find((s) => (s.platform || '').toLowerCase() === 'whatsapp')
-            if (waSrc) setControlSource(waSrc)
-            else if (primarySource) setControlSource(primarySource)
-          }}
+          onOpenControl={(sid) => setControlSource(resolveControlSource(project.sources, sid, 'whatsapp') ?? primarySource)}
           onSelect={onSelect}
           primarySource={primarySource}
           backgroundColor="#111b21"
@@ -795,8 +786,9 @@ export default function WorkspaceContent({
             chatDraft={chatDraft}
             onConsumeChatDraft={onConsumeChatDraft}
             onOpenSettings={onOpenSettings}
-            onOpenControl={(_sid) => {
-              if (primarySource) setControlSource(primarySource)
+            onOpenControl={(sid) => {
+              const src = resolveControlSource(project.sources, sid, 'slack') ?? primarySource
+              if (src) setControlSource(src)
               else onOpenSettings()
             }}
             onSelect={onSelect}

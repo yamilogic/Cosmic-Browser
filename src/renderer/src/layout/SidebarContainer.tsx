@@ -4,6 +4,7 @@ import type { AppSettings } from '../../../shared/ipc-contract'
 import type { DashboardProject, ProjectSource } from '../../../shared/dashboard-contract'
 import type { ProfileDeleteTarget } from '../components/dashboard/DeleteConfirmNoticeModal'
 import { ProfileSidebar } from '../components/ProfileSidebar'
+import { resolveControlSource } from './platform-control'
 import DashboardRail from '../components/dashboard/DashboardRail'
 import { XomniSidebarPanel } from '../components/dashboard/XomniSidebarPanel'
 import { useDashboardStore } from '../hooks/useDashboard'
@@ -266,13 +267,8 @@ export function SidebarContainer({
             onToggleSidebar={() => setSidebarCollapsed(true)}
             onOpenControl={(sourceId) => {
               if (!activeCardProject) return
-              const src =
-                activeCardProject.sources?.find(
-                  (s) => s.id === sourceId || s.platform === 'slack'
-                ) ??
-                activeCardProject.sources?.[0] ??
-                null
-              setControlModalSource(src)
+              const sources = activeCardProject.sources
+              setControlModalSource(resolveControlSource(sources, sourceId, 'slack') ?? sources?.[0] ?? null)
             }}
             onOpenFull={() => {
               if (activeCardProject) {
