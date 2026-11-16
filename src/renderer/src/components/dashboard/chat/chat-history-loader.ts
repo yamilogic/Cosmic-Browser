@@ -107,11 +107,26 @@ export async function fetchUnifiedChatHistory({
     for (let i = 0; i < (chatResult?.messages || []).length; i++) {
       const c = chatResult.messages[i]
       const cTime = new Date(c.atIso).getTime()
-      const isDup = unified.some(
-        (u) =>
+      const isA2ACard = Boolean((c as any).a2aTask || (c as any).a2aReceived || (c as any).a2aResult)
+      const isDup = unified.some((u) => {
+        if (isA2ACard) {
+          if ((c as any).a2aTask && (u as any).a2aTask) {
+            return (u as any).a2aTask.taskId === (c as any).a2aTask.taskId
+          }
+          if ((c as any).a2aReceived && (u as any).a2aReceived) {
+            return (u as any).a2aReceived.taskId === (c as any).a2aReceived.taskId
+          }
+          if ((c as any).a2aResult && (u as any).a2aResult) {
+            return (u as any).a2aResult.taskId === (c as any).a2aResult.taskId
+          }
+          return false
+        }
+        if (!c.content.trim()) return false
+        return (
           u.content.trim() === c.content.trim() &&
           Math.abs(new Date(u.atIso).getTime() - cTime) < 5000
-      )
+        )
+      })
       if (!isDup) {
         unified.push({
           id: `pchat-${i}-${c.atIso}`,

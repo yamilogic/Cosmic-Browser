@@ -212,7 +212,19 @@ export class ProjectChatService {
   ): Promise<DashboardProjectChatMessage[]> {
     await this.assertProjectKnown(projectId)
     try {
-      const raw = await readFile(this.filePath(projectId, channelId, sourceId), 'utf8')
+      let raw: string | null = null
+      try {
+        raw = await readFile(this.filePath(projectId, channelId, sourceId), 'utf8')
+      } catch {
+        if (channelId && sourceId) {
+          try {
+            raw = await readFile(this.filePath(projectId, undefined, sourceId), 'utf8')
+          } catch {
+            raw = null
+          }
+        }
+      }
+      if (!raw) return []
       const parsed: unknown = JSON.parse(raw)
       if (!Array.isArray(parsed)) return []
       return parsed
