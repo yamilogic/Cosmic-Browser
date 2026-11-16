@@ -22,10 +22,11 @@ import { AgentWorkingHubModal } from '../components/hubs/AgentWorkingHubModal'
 import { TabObservabilityHubModal } from '../components/hubs/TabObservabilityHubModal'
 import { ProjectSettingsHubModal } from '../components/hubs/ProjectSettingsHubModal'
 import type { AgentPromptConfig } from '../../../shared/agent-audit-types'
-import { PlatformControlModal } from '../platforms/components/PlatformControlModal'
+import { ControlModalHost } from './ControlModalHost'
 import { FreshStartOnboardingModal } from '../components/dashboard/FreshStartOnboardingModal'
 import { useDashboardStore } from '../hooks/useDashboard'
 import { useProfileStore } from '../hooks/useProfiles'
+import { pickControlProject } from './platform-control'
 import {
   applyDocumentTheme,
   applySidebarDensity,
@@ -205,21 +206,12 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({
   return (
     <>
       {/* Centered Platform Control Modal (Channels 4-Tier Matrix, Schedules, Logs) */}
-      {activeCardProject && controlModalSource && (
-        <PlatformControlModal
-          open={Boolean(controlModalSource)}
-          project={activeCardProject}
-          source={controlModalSource}
-          onClose={() => {
-            setControlModalSource(null)
-            void window.api?.profiles?.setEmbedVisible?.(true)
-          }}
-          onSaved={() => {
-            void useDashboardStore.getState().loadSnapshot()
-            setToast('Platform settings saved.')
-          }}
-        />
-      )}
+      <ControlModalHost
+        project={pickControlProject(activeCardProject, resolvedActiveCardProject ?? null)}
+        source={controlModalSource}
+        setSource={setControlModalSource}
+        setToast={setToast}
+      />
 
       {/* Universal Passive API & Network Monitor Drawer (Ticket 06 & 07) */}
       <UniversalApiMonitorDrawer

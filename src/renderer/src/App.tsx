@@ -24,6 +24,7 @@ import { splitBounds, viewportBounds } from './layout/AppGeometry'
 import { useAppBootstrap } from './layout/useAppBootstrap'
 import { useAppNavigation } from './layout/useAppNavigation'
 import { useCardOmnibox } from './layout/useCardOmnibox'
+import { pickControlProject, platformControlFor } from './layout/platform-control'
 import { AppViewRouter } from './layout/AppViewRouter'
 import { ModalOrchestrator } from './layout/ModalOrchestrator'
 import { ProjectCardLogsModal } from './components/dashboard/ProjectCardLogsModal'
@@ -379,19 +380,13 @@ function App(): React.JSX.Element {
   }, [activePlatformSource, setRightControlSidebarOpen])
 
   const activePlatformControl = useMemo(() => {
-    if (topbarMode === 'card' && activeCardProject) {
-      if (basicActiveTab === 'slack') {
-        return { platform: 'slack', label: 'Slack Control', onClick: handleOpenPlatformControl }
-      }
-      if (basicActiveTab === 'teams' || basicActiveTab === 'c:teams') {
-        return { platform: 'teams', label: 'Teams Control', onClick: handleOpenPlatformControl }
-      }
-      if (basicActiveTab === 'whatsapp' || basicActiveTab === 'c:whatsapp') {
-        return { platform: 'whatsapp', label: 'WhatsApp Control', onClick: handleOpenPlatformControl }
-      }
-    }
-    return undefined
-  }, [topbarMode, activeCardProject, basicActiveTab, handleOpenPlatformControl])
+    const control = platformControlFor({
+      topbarMode,
+      hasProject: Boolean(pickControlProject(activeCardProject, resolvedActiveCardProject)),
+      basicActiveTab
+    })
+    return control ? { ...control, onClick: handleOpenPlatformControl } : undefined
+  }, [topbarMode, activeCardProject, resolvedActiveCardProject, basicActiveTab, handleOpenPlatformControl])
 
   const showEmbed = Boolean(
     !showObserverView &&
