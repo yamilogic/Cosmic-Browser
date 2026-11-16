@@ -1,3 +1,4 @@
+import { useTransientFlag } from '../../../lib/use-transient-flag'
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import type {
   ApiEndpointSpec,
@@ -28,7 +29,7 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
   const [selectedEndpointId, setSelectedEndpointId] = useState<string>('')
   const [isExecuting, setIsExecuting] = useState(false)
   const [executionResult, setExecutionResult] = useState<LiveApiExecuteResult | null>(null)
-  const [copiedCurl, setCopiedCurl] = useState(false)
+  const [copiedCurl, flashCopiedCurl] = useTransientFlag(2000)
   const [customPayloads, setCustomPayloads] = useState<Record<string, string>>({})
   const [interceptedCalls, setInterceptedCalls] = useState<InterceptedHttpRequest[]>([])
 
@@ -155,11 +156,8 @@ export const TabApisSection: React.FC<TabApisSectionProps> = ({
 
   const handleCopyCurl = useCallback(() => {
     if (!generatedCurl) return
-    navigator.clipboard.writeText(generatedCurl).then(() => {
-      setCopiedCurl(true)
-      setTimeout(() => setCopiedCurl(false), 2000)
-    }).catch(() => {})
-  }, [generatedCurl])
+    navigator.clipboard.writeText(generatedCurl).then(flashCopiedCurl).catch(() => {})
+  }, [generatedCurl, flashCopiedCurl])
 
   const handleExecuteRequest = useCallback(async () => {
     if (!selectedEndpoint) return

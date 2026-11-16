@@ -87,7 +87,7 @@
   "src/renderer/src/components/hubs/ProfileHubView.tsx": 312,
   "src/renderer/src/components/hubs/ProjectSettingsHubModal.tsx": 736,
   "src/renderer/src/components/hubs/tab-observability/tab-api-endpoints.ts": 360,
-  "src/renderer/src/components/hubs/tab-observability/TabApisSection.tsx": 708,
+  "src/renderer/src/components/hubs/tab-observability/TabApisSection.tsx": 706,
   "src/renderer/src/components/hubs/tab-observability/TabSecurityRadarSection.tsx": 714,
   "src/renderer/src/components/hubs/tab-observability/TabStorageSection.tsx": 490,
   "src/renderer/src/components/hubs/TabObservabilityHubModal.tsx": 582,
