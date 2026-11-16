@@ -102,7 +102,6 @@ export default function AgentChatPanel({
     autocompleteTrigger,
     setAutocompleteTrigger,
     autocompleteQuery,
-    triggerPos,
     justSelectedRef,
     handleDraftChange: onDraftChange,
     handleSelectAutocomplete: onSelectAutocomplete
