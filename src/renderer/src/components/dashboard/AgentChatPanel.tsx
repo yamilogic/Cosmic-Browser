@@ -27,6 +27,8 @@ import { ChatComposerBar } from './chat/chat-composer-bar'
 import { fetchUnifiedChatHistory } from './chat/chat-history-loader'
 import { useAutoReplyPolicy } from './chat/use-auto-reply-policy'
 import { useA2AAgentBus } from './chat/use-a2a-agent-bus'
+import { useComposerAutocomplete } from './chat/use-composer-autocomplete'
+import { useDirectPlatformReply } from './chat/use-direct-platform-reply'
 import {
   A2ATaskEvent,
   emitA2ATask,
@@ -94,13 +96,17 @@ export default function AgentChatPanel({
   const [confirmClear, setConfirmClear] = useState(false)
   const [showJump, setShowJump] = useState(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-  const [sendingReply, setSendingReply] = useState(false)
 
-  // Autocomplete state
-  const [autocompleteTrigger, setAutocompleteTrigger] = useState<'@' | '#' | '/' | null>(null)
-  const [autocompleteQuery, setAutocompleteQuery] = useState<string>('')
-  const [triggerPos, setTriggerPos] = useState<number>(-1)
-  const justSelectedRef = useRef<boolean>(false)
+  // Autocomplete state for @, #, /
+  const {
+    autocompleteTrigger,
+    setAutocompleteTrigger,
+    autocompleteQuery,
+    triggerPos,
+    justSelectedRef,
+    handleDraftChange: onDraftChange,
+    handleSelectAutocomplete: onSelectAutocomplete
+  } = useComposerAutocomplete()
 
   // Track active channel when in social mode
   const [activeChannelId, setActiveChannelId] = useState<string | null>(() => {
@@ -155,51 +161,18 @@ export default function AgentChatPanel({
     setNotice
   })
 
-  const handleDraftChange = useCallback((text: string) => {
-    setDraft(text)
-    const textarea = composerRef.current
-    if (!textarea) return
-
-    const cursor = textarea.selectionStart ?? text.length
-    const textBeforeCursor = text.slice(0, cursor)
-
-    const match = textBeforeCursor.match(/(?:^|\s)([@#/])([a-zA-Z0-9_-]*)$/)
-    if (match) {
-      setAutocompleteTrigger(match[1] as '@' | '#' | '/')
-      setAutocompleteQuery(match[2] || '')
-      setTriggerPos(cursor - (match[2]?.length || 0) - 1)
-    } else {
-      setAutocompleteTrigger(null)
-      setAutocompleteQuery('')
-      setTriggerPos(-1)
-    }
-  }, [])
+  const handleDraftChange = useCallback(
+    (text: string) => {
+      onDraftChange(text, composerRef.current, setDraft)
+    },
+    [onDraftChange]
+  )
 
   const handleSelectAutocomplete = useCallback(
     (item: AutocompleteItem) => {
-      const textarea = composerRef.current
-      if (!textarea || triggerPos < 0) return
-
-      justSelectedRef.current = true
-      setTimeout(() => {
-        justSelectedRef.current = false
-      }, 150)
-
-      const before = draft.slice(0, triggerPos)
-      const after = draft.slice(textarea.selectionStart ?? draft.length)
-      const nextDraft = `${before}${item.insertText}${after}`
-      setDraft(nextDraft)
-      setAutocompleteTrigger(null)
-      setAutocompleteQuery('')
-      setTriggerPos(-1)
-
-      setTimeout(() => {
-        textarea.focus()
-        const newCursorPos = before.length + item.insertText.length
-        textarea.setSelectionRange(newCursorPos, newCursorPos)
-      }, 10)
+      onSelectAutocomplete(item, composerRef.current, draft, setDraft)
     },
-    [draft, triggerPos]
+    [onSelectAutocomplete, draft]
   )
 
   const allAvailableChannels = useMemo(() => {
@@ -326,78 +299,19 @@ export default function AgentChatPanel({
   }, [loadChannelAndChatHistory, activeChannelId])
 
   // ---- direct message sending to current active platform channel --------
-  const sendDirectPlatformReply = useCallback(
-    async (textOverride?: string): Promise<void> => {
-      const text = (textOverride ?? draft).trim()
-      if (!text || !activeChannelId || sendingReply) return
-
-      const tempId = `temp-${Date.now()}`
-      const tempMsg: DisplayChatMessage = {
-        id: tempId,
-        role: 'user',
-        authorName: 'You',
-        atIso: new Date().toISOString(),
-        content: text,
-        isMine: true,
-        pending: true
-      }
-
-      setDraft('')
-      setSendingReply(true)
-      setFailure(null)
-      setNotice(null)
-      setMessages((prev) => [...prev, tempMsg])
-      emitXomniSync({
-        projectId,
-        channelId: activeChannelId,
-        sourceId: socialSource?.id,
-        type: 'user-message',
-        payload: tempMsg
-      })
-      stickRef.current = true
-      scrollToBottom(true)
-
-      try {
-        const res = await window.api.dashboard.sendMessage({
-          projectId,
-          channelId: activeChannelId,
-          text
-        })
-
-        if (res.ok && res.message) {
-          const sent = res.message
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === tempId
-                ? {
-                    id: `${platformName.toLowerCase()}-${sent.channelId}-${sent.ts}`,
-                    role: 'user',
-                    authorName: 'You',
-                    atIso: sent.atIso,
-                    content: sent.text,
-                    isMine: true,
-                    pending: false
-                  }
-                : m
-            )
-          )
-        } else {
-          setMessages((prev) =>
-            prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m))
-          )
-          setNotice(res.error || `Failed to send message to ${platformName}.`)
-        }
-      } catch (err) {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m))
-        )
-        setNotice(err instanceof Error ? err.message : `Error sending message to ${platformName}.`)
-      } finally {
-        setSendingReply(false)
-      }
-    },
-    [draft, activeChannelId, sendingReply, projectId, platformName, scrollToBottom, socialSource?.id]
-  )
+  const { sendingReply, sendDirectPlatformReply } = useDirectPlatformReply({
+    projectId,
+    activeChannelId,
+    platformName,
+    socialSource,
+    draft,
+    setDraft,
+    setMessages,
+    setNotice,
+    setFailure,
+    scrollToBottom,
+    stickRef
+  })
 
   const refreshStatus = useCallback((): void => {
     void window.api.dashboard
