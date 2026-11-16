@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LogCategory, LogEntry, LogLevel } from '../../../../shared/ipc-contract'
+import { useDashboardStore } from '../../hooks/useDashboard'
 
 function formatRelativeTime(isoString: string): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000))
@@ -21,7 +22,11 @@ function formatExactTime(isoString: string): string {
 }
 
 export function LogsObservabilityTab(): React.JSX.Element {
+  const snapshot = useDashboardStore((s) => s.snapshot)
+  const projectList = snapshot?.projects || []
+
   const [logs, setLogs] = useState<LogEntry[]>([])
+  const [projectScope, setProjectScope] = useState<string>('all')
   const [levelFilter, setLevelFilter] = useState<LogLevel | 'all'>('all')
   const [categoryFilter, setCategoryFilter] = useState<LogCategory | 'all'>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -36,12 +41,17 @@ export function LogsObservabilityTab(): React.JSX.Element {
   // Load initial logs
   const refreshLogs = useCallback(async () => {
     try {
-      const recent = await window.api.logs.getRecent()
-      setLogs(recent || [])
+      if (projectScope === 'all') {
+        const recent = await window.api.logs.getRecent()
+        setLogs(recent || [])
+      } else {
+        const scoped = await window.api.logs.getProjectLogs(projectScope)
+        setLogs(scoped || [])
+      }
     } catch (err) {
       console.error('Failed to load logs', err)
     }
-  }, [])
+  }, [projectScope])
 
   useEffect(() => {
     void refreshLogs()
@@ -50,6 +60,7 @@ export function LogsObservabilityTab(): React.JSX.Element {
   // Real-time live log subscription
   useEffect(() => {
     const unsubscribe = window.api.logs.onLogEntry((entry: LogEntry) => {
+      if (projectScope !== 'all' && entry.projectId !== projectScope) return
       setLogs((prev) => {
         const cutoff = retentionMinutes > 0 ? Date.now() - retentionMinutes * 60 * 1000 : 0
         const filtered = cutoff > 0 ? prev.filter((e) => new Date(e.ts).getTime() >= cutoff) : prev
@@ -57,7 +68,7 @@ export function LogsObservabilityTab(): React.JSX.Element {
       })
     })
     return () => unsubscribe()
-  }, [retentionMinutes])
+  }, [retentionMinutes, projectScope])
 
   // Periodic sweeper & relative timer updater every 5s
   useEffect(() => {
@@ -91,7 +102,11 @@ export function LogsObservabilityTab(): React.JSX.Element {
 
   const handleClearLogs = async (): Promise<void> => {
     try {
-      await window.api.logs.clear()
+      if (projectScope === 'all') {
+        await window.api.logs.clear()
+      } else {
+        await window.api.logs.clearProjectLogs(projectScope)
+      }
       setLogs([])
     } catch (err) {
       console.error('Failed to clear logs', err)
@@ -245,6 +260,22 @@ export function LogsObservabilityTab(): React.JSX.Element {
       <div className="logs-control-bar">
         {/* Left Side: Filters & Search */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {/* Project Scope Filter */}
+          <select
+            value={projectScope}
+            onChange={(e) => setProjectScope(e.target.value)}
+            className="logs-select"
+            aria-label="Filter by project scope"
+            style={{ fontWeight: 600, color: '#c084fc', borderColor: 'rgba(168, 85, 247, 0.4)' }}
+          >
+            <option value="all">🌐 All Projects &amp; System</option>
+            {projectList.map((p) => (
+              <option key={p.project.id} value={p.project.id}>
+                📦 {p.project.name || p.project.id}
+              </option>
+            ))}
+          </select>
+
           {/* Level Filter */}
           <select
             value={levelFilter}
@@ -268,10 +299,17 @@ export function LogsObservabilityTab(): React.JSX.Element {
             aria-label="Filter by category"
           >
             <option value="all">Category: All</option>
+            <option value="schedule">⚡ Schedules [SCHED]</option>
+            <option value="scrape">🔄 Scrape Cycles [SCRAPE]</option>
+            <option value="ai">🧠 AI &amp; Auto-Reply [AI]</option>
+            <option value="permission">🔒 Permissions [PERM]</option>
+            <option value="dispatch">📤 Dispatches [SEND]</option>
+            <option value="throttle">⚠️ Rate Limits &amp; Throttle [RATE]</option>
+            <option value="a2a">🤖 A2A Protocols [A2A]</option>
+            <option value="sync">Sync Engine [SYNC]</option>
             <option value="ui">UI Clicks &amp; Modals [UI]</option>
             <option value="nav">Navigation [NAV]</option>
             <option value="ipc">IPC Bridge [IPC]</option>
-            <option value="sync">Sync Engine [SYNC]</option>
             <option value="auth">Authentication [AUTH]</option>
             <option value="sec">Security Audit [SEC]</option>
             <option value="error">Errors [ERROR]</option>

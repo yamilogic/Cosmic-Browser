@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react'
 import { formatShortModelName } from '../../components/dashboard/AgentChatPanel'
+import { RightSidebarCollapsedRail } from './RightSidebarCollapsedRail'
 
 export interface RightTabActionSidebarProps {
   open: boolean
@@ -38,6 +39,7 @@ export interface RightTabActionSidebarProps {
   onOpenAgentPrompt?: () => void
   onOpenAgentWorking?: () => void
   onOpenProjectObservability?: () => void
+  onOpenProjectCardLogs?: () => void
   onOpenTabObservability?: (initialTab?: 'apis' | 'storage' | 'security', scope?: 'tab' | 'project') => void
 }
 
@@ -72,6 +74,7 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   onOpenAgentPrompt,
   onOpenAgentWorking,
   onOpenProjectObservability,
+  onOpenProjectCardLogs,
   onOpenTabObservability
 }) => {
   const [width, setWidth] = useState(initialWidth)
@@ -214,129 +217,22 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
   // Collapsed Mode: 44px Slim Vertical Rail (Symmetrical to Left Sidebar Rail)
   if (!open) {
     return (
-      <aside
-        className="right-tab-action-sidebar is-collapsed"
-        style={{
-          width: 44,
-          minWidth: 44,
-          maxWidth: 44,
-          height: '100%',
-          background: '#16171d',
-          borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          padding: '10px 0',
-          gap: 8,
-          position: 'relative',
-          zIndex: 20,
-          userSelect: 'none',
-          flexShrink: 0
-        }}
-        aria-label="Tab Actions and Agent Sidebar (Collapsed)"
-      >
-        {/* Button 1: Current Tab */}
-        <button
-          type="button"
-          className="right-rail-icon-btn"
-          data-testid="right-rail-tab-btn"
-          onClick={() => {
-            setActiveView('tab')
-            onToggleOpen?.()
-          }}
-          title={`Current Tab: ${activeTabTitle || 'Platform Webview'} (Click to open Tab Tools)`}
-          aria-label="Open Current Tab tools"
-          style={railBtnStyle}
-        >
-          <span>{platformIcon}</span>
-        </button>
-
-        {/* Button 2: Current Agent */}
-        <button
-          type="button"
-          className="right-rail-icon-btn"
-          data-testid="right-rail-agent-btn"
-          onClick={() => {
-            setActiveView('agent')
-            onToggleOpen?.()
-          }}
-          title={`Current Agent: ${resolvedAgentTitle} · ${projectName || 'Project'} (Click to view Agent Info)`}
-          aria-label="Open Current Agent info"
-          style={railBtnStyle}
-        >
-          <span>🤖</span>
-        </button>
-
-        {/* Button 3 (Dashboard Only): Dashboard Edit */}
-        {isDashboard && (onOpenDashboardEdit || onOpenDashboardSettings) && (
-          <button
-            type="button"
-            className="right-rail-icon-btn right-rail-dashboard-edit-btn"
-            data-testid="right-rail-dashboard-edit-btn"
-            onClick={onOpenDashboardEdit || onOpenDashboardSettings}
-            title="Dashboard Edit: Manage visible cards & rule overrides"
-            aria-label="Open Dashboard Edit"
-            style={railBtnStyle}
-          >
-            <span>🎛️</span>
-          </button>
-        )}
-
-        {/* Bottom Symmetrical Group: Project Observability & Project Settings (On ALL Tabs) */}
-        <div
-          style={{
-            marginTop: 'auto',
-            paddingTop: 8,
-            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 8
-          }}
-        >
-          {(onOpenProjectObservability || onOpenTabObservability) && (
-            <button
-              type="button"
-              className="right-rail-icon-btn right-rail-observability-btn"
-              data-testid="right-rail-observability-btn"
-              onClick={() => {
-                if (onOpenProjectObservability) {
-                  onOpenProjectObservability()
-                } else {
-                  onOpenTabObservability?.('security')
-                }
-              }}
-              title={
-                projectName
-                  ? `Project Observability & Security (Project Level): Multiplatform metrics for ${projectName}`
-                  : 'Project Observability & Security (Project Level)'
-              }
-              aria-label="Open Project Observability & Security"
-              style={railBtnStyle}
-            >
-              <span>🛡️</span>
-            </button>
-          )}
-
-          {(onOpenProjectSettings || onOpenDashboardSettings) && (
-            <button
-              type="button"
-              className="right-rail-icon-btn right-rail-settings-btn right-rail-project-settings-btn"
-              data-testid="right-rail-project-settings-btn"
-              onClick={onOpenProjectSettings || onOpenDashboardSettings}
-              title={
-                projectName
-                  ? `Project Card Settings: Manage active card schedules, channels & rules for ${projectName}`
-                  : 'Project Card Settings'
-              }
-              aria-label="Open Project Card Settings"
-              style={railBtnStyle}
-            >
-              <span>⚙️</span>
-            </button>
-          )}
-        </div>
-      </aside>
+      <RightSidebarCollapsedRail
+        onToggleOpen={onToggleOpen}
+        onSelectView={(view) => setActiveView(view)}
+        activeTabTitle={activeTabTitle}
+        platformIcon={platformIcon}
+        resolvedAgentTitle={resolvedAgentTitle}
+        projectName={projectName}
+        isDashboard={isDashboard}
+        onOpenDashboardEdit={onOpenDashboardEdit}
+        onOpenDashboardSettings={onOpenDashboardSettings}
+        onOpenProjectSettings={onOpenProjectSettings}
+        onOpenProjectCardLogs={onOpenProjectCardLogs}
+        onOpenProjectObservability={onOpenProjectObservability}
+        onOpenTabObservability={onOpenTabObservability}
+        railBtnStyle={railBtnStyle}
+      />
     )
   }
 
@@ -420,6 +316,20 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
               style={headerBtnStyle}
             >
               🎛️
+            </button>
+          )}
+
+          {onOpenProjectCardLogs && (
+            <button
+              type="button"
+              onClick={onOpenProjectCardLogs}
+              className="right-sidebar-logs-btn right-sidebar-project-logs-btn"
+              data-testid="right-sidebar-header-project-logs-btn"
+              title="Project Card Logs (15m)"
+              aria-label="Open Project Card Logs"
+              style={headerBtnStyle}
+            >
+              📜
             </button>
           )}
 
@@ -789,6 +699,26 @@ export const RightTabActionSidebar: React.FC<RightTabActionSidebarProps> = ({
                     </div>
                   </div>
                 </button>
+
+                {/* 1C. Project Card Logs */}
+                {onOpenProjectCardLogs && (
+                  <button
+                    type="button"
+                    data-testid="right-sidebar-project-logs-action-btn"
+                    onClick={onOpenProjectCardLogs}
+                    style={actionBtnStyle('rgba(168, 85, 247, 0.08)', 'rgba(168, 85, 247, 0.25)')}
+                  >
+                    <span style={{ fontSize: 20 }}>📜</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 650, fontSize: 13, color: '#c084fc' }}>
+                        Project Card Logs
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, lineHeight: 1.3 }}>
+                        15-minute live stream of schedules, scrape cycles, AI actions, and rate limits
+                      </div>
+                    </div>
+                  </button>
+                )}
 
                 {/* 2. Project Observability & Security */}
                 <button

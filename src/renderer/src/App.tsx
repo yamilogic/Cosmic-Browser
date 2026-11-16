@@ -26,6 +26,7 @@ import { useAppNavigation } from './layout/useAppNavigation'
 import { useCardOmnibox } from './layout/useCardOmnibox'
 import { AppViewRouter } from './layout/AppViewRouter'
 import { ModalOrchestrator } from './layout/ModalOrchestrator'
+import { ProjectCardLogsModal } from './components/dashboard/ProjectCardLogsModal'
 
 function App(): React.JSX.Element {
   const [email, setEmail] = useState('')
@@ -51,6 +52,7 @@ function App(): React.JSX.Element {
   const [cardAddProject, setCardAddProject] = useState<DashboardProject | null>(null)
   const [activeCustomLinkId, setActiveCustomLinkId] = useState<string | null>(null)
   const [controlModalSource, setControlModalSource] = useState<ProjectSource | null>(null)
+  const [showProjectCardLogsModal, setShowProjectCardLogsModal] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS)
   const [locked, setLocked] = useState(false)
   const [unlocking, setUnlocking] = useState(false)
@@ -794,6 +796,7 @@ function App(): React.JSX.Element {
             }}
             onOpenAgentPrompt={() => setShowAgentPromptHub(true)}
             onOpenAgentWorking={() => setShowAgentWorkingHub(true)}
+            onOpenProjectCardLogs={() => setShowProjectCardLogsModal(true)}
             onOpenProjectObservability={() => {
               setObservabilityScope('project')
               setTabObservabilityTab('security')
@@ -893,6 +896,13 @@ function App(): React.JSX.Element {
         handleSelectCustomLink={handleSelectCustomLink}
         unlocking={unlocking}
         setUnlocking={setUnlocking}
+      />
+
+      <ProjectCardLogsModal
+        open={showProjectCardLogsModal}
+        onClose={() => setShowProjectCardLogsModal(false)}
+        projectId={resolvedActiveCardProject?.id || activeCardProject?.id}
+        projectName={resolvedActiveCardProject?.name || activeCardProject?.name}
       />
 
       {toast ? (
