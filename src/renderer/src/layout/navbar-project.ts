@@ -37,3 +37,15 @@ export function selectProjectFromNavbar(projectId: string, profileId: string): v
   void window.api?.profiles?.setEmbedVisible?.(false)
   void window.api?.profiles?.clearCardSlackEmbed?.()
 }
+
+/**
+ * Cards for the bookmark bar: the pinned ones, in pin order. Pins live in snapshot.pinnedOrder (the
+ * sidebar toggles them there in both the Basic and the Cosmic look); a card without a pin never shows.
+ */
+export function pinnedProjectsFor(
+  projects: DashboardProject[],
+  pinnedOrder: string[] | undefined
+): DashboardProject[] {
+  const byId = new Map(projects.map((p) => [p.id, p]))
+  return (pinnedOrder ?? []).map((id) => byId.get(id)).filter((p): p is DashboardProject => Boolean(p))
+}

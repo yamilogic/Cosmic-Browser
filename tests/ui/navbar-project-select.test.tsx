@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  pinnedProjectsFor,
   selectProjectFromNavbar,
   visibleNavbarProjects
 } from '../../src/renderer/src/layout/navbar-project'
@@ -78,5 +79,27 @@ describe('useReportTopbarMenuOpen', () => {
     act(() => rerender({ open: true }))
     unmount()
     expect(useTopbarMenuStore.getState().open).toBe(false)
+  })
+})
+
+/**
+ * Pinning a card (sidebar, Basic or Cosmic look) stores the id in snapshot.pinnedOrder. The bookmark
+ * bar used to filter on a `p.isPinned` field that does not exist, so a pinned card never appeared
+ * there ("Pin project cards from the sidebar to bookmark them here" stayed even after pinning).
+ */
+describe('pinnedProjectsFor', () => {
+  const list = [proj('a'), proj('b'), proj('c')]
+
+  it('returns the pinned cards in pin order (newest pin first, as the sidebar stores it)', () => {
+    expect(pinnedProjectsFor(list, ['c', 'a']).map((p) => p.id)).toEqual(['c', 'a'])
+  })
+
+  it('ignores ids that are not in the visible list (deleted / hidden / other company)', () => {
+    expect(pinnedProjectsFor(list, ['zzz', 'b']).map((p) => p.id)).toEqual(['b'])
+  })
+
+  it('nothing pinned (or no snapshot yet) -> empty, so the hint shows', () => {
+    expect(pinnedProjectsFor(list, [])).toEqual([])
+    expect(pinnedProjectsFor(list, undefined)).toEqual([])
   })
 })

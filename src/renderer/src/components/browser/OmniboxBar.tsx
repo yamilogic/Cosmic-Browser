@@ -788,7 +788,7 @@ export const OmniboxBar: React.FC<OmniboxBarProps> = ({
                   className={`cosmic-bookmark-item cosmic-bookmark-project-card ${isActive ? 'is-active' : ''}`}
                   title={`Open ${name} workspace`}
                 >
-                  <span className="cosmic-bookmark-proj-icon">📁</span>
+                  <span className="cosmic-bookmark-proj-icon">📌</span>
                   <span className="cosmic-bookmark-proj-name">{name}</span>
                 </button>
               )

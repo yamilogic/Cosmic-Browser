@@ -9,7 +9,7 @@ import { getBaseLayoutItems } from '../../../shared/base-app-presets'
 import { useDashboardStore } from '../hooks/useDashboard'
 import { useProfileStore } from '../hooks/useProfiles'
 import { viewportBounds } from './AppGeometry'
-import { selectProjectFromNavbar, visibleNavbarProjects } from './navbar-project'
+import { pinnedProjectsFor, selectProjectFromNavbar, visibleNavbarProjects } from './navbar-project'
 
 export interface UseCardOmniboxProps {
   companies: Company[]
@@ -429,9 +429,7 @@ export function useCardOmnibox({
     }
   }, [projectsList])
 
-  const pinnedProjects = useMemo(() => {
-    return projectsList.filter((p) => (p as any).isPinned)
-  }, [projectsList])
+  const pinnedProjects = useMemo(() => pinnedProjectsFor(projectsList, snapshot?.pinnedOrder), [projectsList, snapshot?.pinnedOrder])
 
   const handleSelectPinnedProject = useCallback((projectId: string) => {
     handleSelectProjectFromNavbar(projectId)
