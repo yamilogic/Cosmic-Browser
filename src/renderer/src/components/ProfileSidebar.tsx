@@ -1066,7 +1066,7 @@ export const ProfileSidebar = memo(function ProfileSidebar({
               aria-label="New Freelancer Project Card"
             >
               <span className="nav-btn-icon">📁</span>
-              <span className="nav-btn-text">+ Freelancer Card</span>
+              <span className="nav-btn-text">+ Freelancer</span>
             </button>
           ) : null}
 

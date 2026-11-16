@@ -773,7 +773,7 @@
   padding: 8px 0 2px 0;
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   width: 100%;
 }
