@@ -12,6 +12,7 @@ import {
   type AIPersonaKey,
   generatePersonaReply
 } from './ai-personas'
+import { buildAiAnsSystemPrompt, generateAiAnswer } from './ai-ans'
 
 export interface AgentAction {
   type:
@@ -583,19 +584,9 @@ export async function executeAgentAction(
       if (ctx.llmGenerate) {
         try {
           const personaDef = persona in AI_PERSONAS ? AI_PERSONAS[persona as AIPersonaKey] : AI_PERSONAS.professional
-          const groundedSystem = [
-            `[ROLE & TONE: ${personaDef.label.toUpperCase()}]`,
-            personaDef.instruction,
-            `Channel or Contact: #${channel.name}`,
-            historyRows.length > 0
-              ? `Recent Messages:\n${historyRows.slice(-10).map((m) => `${m.userName || m.userId}: ${m.text}`).join('\n')}`
-              : ''
-          ].filter(Boolean).join('\n\n')
-
-          synthesizedText = await ctx.llmGenerate(promptInstruction, groundedSystem)
-          if (!synthesizedText || !synthesizedText.trim()) {
-            throw new Error('Empty LLM response')
-          }
+          const history = historyRows.map((m) => ({ user: m.userName || m.userId, text: m.text }))
+          const system = buildAiAnsSystemPrompt({ persona: personaDef, channelName: channel.name, history })
+          synthesizedText = await generateAiAnswer(ctx.llmGenerate, promptInstruction, system)
         } catch {
           synthesizedText = generatePersonaReply({
             personaKey: persona,
