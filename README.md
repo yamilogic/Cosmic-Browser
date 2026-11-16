@@ -46,28 +46,63 @@ The following authoritative specifications and manuals live in [`docs/`](docs/):
 
 ## Quickstart & CLI Commands
 
-Commands can be executed from the **repository root** or from inside **`Building-cosmic/`**:
+### Prerequisites
+- **Node.js**: >= 20.x
+- **Package Manager**: `npm` (bundled with Node.js) or `pnpm`
 
+### 1. Installation & Environment
 ```bash
-# 1. Start Cosmic Desktop Application
-npm run start:cosmic
-# Or via launcher wrapper:
-./launch-cosmic.sh
+# Clone the repository
+git clone https://github.com/yamilogic/Cosmic-Browser.git
+cd Cosmic-Browser
 
-# 2. Run in Development Mode
+# Install dependencies
+npm install
+
+# Copy environment template (optional - you can also configure keys in the UI)
+cp .env.example .env
+```
+
+### 2. Multi-Platform Run Commands
+
+#### Linux
+```bash
+# Start in development mode (hot reloading)
 npm run dev
 
-# 3. Full TypeScript Typecheck
+# Or run unpacked production binary
+npm run start:cosmic
+# (Or using runner script: ./run.sh dev or ./run.sh unpack)
+```
+
+#### Windows (PowerShell or Command Prompt)
+```powershell
+# Start in development mode
+npm run dev
+
+# Build Windows installer/binary
+npm run build:win
+```
+
+#### macOS (Intel & Apple Silicon)
+```bash
+# Start in development mode
+npm run dev
+
+# Build macOS app
+npm run build:mac
+```
+
+### 3. Verification & Testing
+```bash
+# 1. Full TypeScript Typecheck (Node + Web)
 npm run typecheck
 
-# 4. Run Verification Suite & Stabilization Boundary Check
-npm run verify:boundary
-
-# 5. Run Unit & Multiplatform Test Suite
+# 2. Run Complete Test Suite (146 files, 1298 tests)
 npm test
 
-# 6. Build Unpacked Application Binary
-npm run build:unpack
+# 3. Code formatting
+npm run format
 ```
 
 ---
@@ -75,18 +110,17 @@ npm run build:unpack
 ## Project Directory Layout
 
 ```
-Building-cosmic/
+Cosmic-Browser/
 ├── docs/                                          # Authoritative system specifications
 │   ├── ARCHITECTURE.md                            # High-level architecture & boundaries
 │   ├── CONTROLLER_PAGE_GUIDE.md                   # Platform Control Modal & audit logs guide
 │   ├── COSMIC_SYSTEM_SPECIFICATION.md             # End-to-end system specification
 │   └── PERMISSIONS_AND_HIERARCHY.md               # Permissions, 6 policies, 6 personas
 ├── GLOSSARY.md                                    # Domain vocabulary & shared definitions
-├── FINAL_COSMIC_DUAL_REPO_STABILIZATION_POLICY.md # Dual-repo boundary & zero-bloat policy
 ├── package.json                                   # Application dependencies and scripts
 ├── electron-builder.yml                           # Electron packaging configuration
 ├── electron.vite.config.ts                        # Electron Vite build pipeline
-├── launch-cosmic.sh                               # Linux standalone runtime launcher
+├── run.sh                                         # Multi-platform Linux standalone runner
 ├── scripts/
 │   ├── verify-cosmic-boundary.mjs                 # Boundary enforcement & bloat checker
 │   └── patch-electron-mac-identity.mjs            # macOS identity patcher
@@ -99,22 +133,16 @@ Building-cosmic/
 │   ├── preload/                                   # Context-isolated IPC context bridge
 │   ├── renderer/                                  # React 19 UI (AgentChatPanel, Modals, Views)
 │   └── shared/                                    # Universal platform contracts & DTOs
-└── tests/                                         # Comprehensive Vitest test suite
+└── tests/                                         # Comprehensive Vitest test suite (146 files)
 ```
 
 ---
 
-## Dual-Repo Synchronization Protocol
+## Production Verification Gates
 
-Cosmic is maintained across three synchronized GitHub remotes:
-- **`origin`**: Primary development upstream (`yamilogic/Cosmic-Autonomous-Agent`).
-- **`agentcoders`**: AgentWork feature branch upstream (`ashutosh1975272/Cosmic-AgentCoders`).
-- **`final-cosmic`**: Clean, zero-bloat production release (`yamilogic/Final-Cosmic-Application`).
-
-Before pushing any commit, ensure all 4 stabilization gates pass:
+Before submitting any Pull Request or release build, ensure all 3 verification gates pass cleanly:
 ```bash
 npm run typecheck
 npm test
 npm run verify:boundary
-npm run build:unpack
 ```
