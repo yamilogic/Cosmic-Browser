@@ -366,7 +366,7 @@ export class ProjectChatService {
             channelId,
             sourceId
           )
-          sink.done({ projectId, runId, content: actionRes.replyMarkdown, sources: [], stopped: false })
+          sink.done({ projectId, runId, content: actionRes.replyMarkdown, sources: [], stopped: false, actionOk: actionRes.ok })
           return
         }
       }
@@ -517,7 +517,7 @@ export class ProjectChatService {
             channelId,
             sourceId
           )
-          sink.done({ projectId, runId, content: combined, sources: [], stopped: false })
+          sink.done({ projectId, runId, content: combined, sources: [], stopped: false, actionOk: actionRes.ok })
           return
         }
       }

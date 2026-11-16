@@ -64,7 +64,10 @@ export function registerLogsIpc(): () => void {
       message: string
       meta?: unknown
     }) => {
-      log.action(payload.category, payload.level, payload.message, payload.meta)
+      // renderer entries about one card carry meta.projectId so they show in that card's logs
+      const projectId = (payload.meta as { projectId?: string } | undefined)?.projectId
+      if (projectId) log.project(projectId, payload.level, payload.category, payload.message, payload.meta)
+      else log.action(payload.category, payload.level, payload.message, payload.meta)
     }
   )
 

@@ -173,6 +173,8 @@ export interface DashboardProjectChatDoneEvent {
   content: string
   sources: DashboardProjectChatSourceRef[]
   stopped: boolean
+  /** Set when the run executed an agent action (/send, /ai-ans, ...): whether that action succeeded. */
+  actionOk?: boolean
 }
 
 export interface DashboardProjectChatErrorEvent {
