@@ -35,7 +35,7 @@
   "src/renderer/src/components/dashboard/AccordionSection.tsx": 413,
   "src/renderer/src/components/dashboard/AccountsManagementModal.tsx": 974,
   "src/renderer/src/components/dashboard/AddPlatformPage.tsx": 1458,
-  "src/renderer/src/components/dashboard/AgentChatPanel.tsx": 985,
+  "src/renderer/src/components/dashboard/AgentChatPanel.tsx": 892,
   "src/renderer/src/components/dashboard/AgentCockpitCard.tsx": 444,
   "src/renderer/src/components/dashboard/AiSettingsForm.tsx": 460,
   "src/renderer/src/components/dashboard/BasicSidebarProjectTree.tsx": 455,

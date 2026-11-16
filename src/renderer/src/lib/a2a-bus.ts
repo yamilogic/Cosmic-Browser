@@ -6,6 +6,9 @@ export interface A2ATaskEvent {
   platform: string
   channel?: string
   command: 'send' | 'ai-ans' | 'read' | 'ask'
+  /** Resolved target channel id (set by the dispatcher once the channel is known). */
+  channelId?: string
+  status?: 'pending' | 'running' | 'done' | 'failed'
   text?: string
   persona?: string
   createdAt: string
@@ -28,26 +31,34 @@ const taskListeners = new Map<string, Set<TaskListener>>()
 const resultListeners = new Map<string, Set<ResultListener>>()
 const onlineAgents = new Map<string, number>()
 
-export function registerAgentOnline(agent: string): () => void {
-  const current = onlineAgents.get(agent) ?? 0
-  onlineAgents.set(agent, current + 1)
+/**
+ * Bus key: an agent, optionally scoped to ONE project. A scoped child ("slack of project A") never
+ * sees tasks of project B; unscoped listeners keep the legacy "any project" behaviour.
+ */
+const keyOf = (agent: string, projectId?: string): string => (projectId ? `${projectId}::${agent}` : agent)
+
+export function registerAgentOnline(agent: string, projectId?: string): () => void {
+  const key = keyOf(agent, projectId)
+  const current = onlineAgents.get(key) ?? 0
+  onlineAgents.set(key, current + 1)
   return () => {
-    const count = (onlineAgents.get(agent) ?? 1) - 1
+    const count = (onlineAgents.get(key) ?? 1) - 1
     if (count <= 0) {
-      onlineAgents.delete(agent)
+      onlineAgents.delete(key)
     } else {
-      onlineAgents.set(agent, count)
+      onlineAgents.set(key, count)
     }
   }
 }
 
-export function isAgentOnline(agent: string): boolean {
-  return (onlineAgents.get(agent) ?? 0) > 0
+export function isAgentOnline(agent: string, projectId?: string): boolean {
+  return (onlineAgents.get(keyOf(agent, projectId)) ?? 0) > 0
 }
 
 export function emitA2ATask(event: A2ATaskEvent): void {
-  const listeners = taskListeners.get(event.toAgent)
-  if (listeners && listeners.size > 0) {
+  const targets = [taskListeners.get(event.toAgent), taskListeners.get(keyOf(event.toAgent, event.projectId))]
+  for (const listeners of targets) {
+    if (!listeners) continue
     for (const listener of listeners) {
       try {
         listener(event)
@@ -58,20 +69,21 @@ export function emitA2ATask(event: A2ATaskEvent): void {
   }
 }
 
-export function subscribeA2ATasks(agent: string, listener: TaskListener): () => void {
-  let set = taskListeners.get(agent)
+export function subscribeA2ATasks(agent: string, listener: TaskListener, projectId?: string): () => void {
+  const key = keyOf(agent, projectId)
+  let set = taskListeners.get(key)
   if (!set) {
     set = new Set()
-    taskListeners.set(agent, set)
+    taskListeners.set(key, set)
   }
   set.add(listener)
 
   return () => {
-    const existing = taskListeners.get(agent)
+    const existing = taskListeners.get(key)
     if (existing) {
       existing.delete(listener)
       if (existing.size === 0) {
-        taskListeners.delete(agent)
+        taskListeners.delete(key)
       }
     }
   }

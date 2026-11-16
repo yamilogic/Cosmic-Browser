@@ -14,6 +14,7 @@ import { emitXomniSync, subscribeXomniSync } from './xomni-sync'
 import {
   copyText,
   dropOptimisticUser,
+  childDirectSendText,
   extractDirectSendText,
   formatChannelDisplayName,
   formatShortModelName,
@@ -29,14 +30,9 @@ import { useAutoReplyPolicy } from './chat/use-auto-reply-policy'
 import { useA2AAgentBus } from './chat/use-a2a-agent-bus'
 import { useComposerAutocomplete } from './chat/use-composer-autocomplete'
 import { useDirectPlatformReply } from './chat/use-direct-platform-reply'
-import { executeA2ATask, resolveChildChannel } from './chat/a2a-execution-runner'
-import {
-  A2AResultEvent,
-  A2ATaskEvent,
-  emitA2ATask,
-  isAgentOnline,
-  subscribeA2AResult
-} from '../../lib/a2a-bus'
+import { delegateToChild } from './chat/delegate-to-child'
+import { upsertById } from './chat/message-list'
+import { parseDelegation } from './chat/parse-delegation'
 
 export { formatChannelDisplayName, formatShortModelName }
 export type { DisplayChatMessage }
@@ -501,20 +497,12 @@ export default function AgentChatPanel({
 
       // Context 1: Inside child agent channel (mode === 'social' and activeChannelId)
       if (mode === 'social' && activeChannelId) {
-        const isAsk = /^\/(?:ask|chat-only|chat_only)\b/i.test(text)
-        const isAiAns = /^\/(?:ai-ans|ai-answer)\b/i.test(text)
-        const isSystemSlash = /^\/(?:help|help-slack|help-whatsapp|help-teams|status)\b/i.test(text)
-        const hasExplicitMention = /[@#]/.test(text)
-
-        if (!isAsk && !isAiAns && !isSystemSlash && !hasExplicitMention) {
-          // Defaults to /send: plain text (e.g. "hiii", "do your work") or "/send : text"
-          const directSend = extractDirectSendText(text)
-          const sendText = directSend !== null ? directSend : (!text.startsWith('/') ? text : '')
-          if (sendText.trim()) {
-            setDraft('')
-            void sendDirectPlatformReply(sendText.trim())
-            return
-          }
+        // Defaults to /send: plain text (e.g. "hiii", "hi @bob") or "/send : text" posts to this channel
+        const sendText = childDirectSendText(text)
+        if (sendText) {
+          setDraft('')
+          void sendDirectPlatformReply(sendText)
+          return
         }
       }
 
@@ -543,99 +531,18 @@ export default function AgentChatPanel({
         payload: userMsg
       })
 
-      // Check for A2A delegation in Xomni mode:
-      if (mode !== 'social') {
-        const atMatch = text.match(/@(slack|teams|whatsapp)\b/i)
-        if (atMatch) {
-          const targetAgent = atMatch[1].toLowerCase() as 'slack' | 'teams' | 'whatsapp'
-          const colonIdx = text.indexOf(':')
-          const header = colonIdx > 0 ? text.slice(0, colonIdx) : text
-          const payload = colonIdx > 0 ? text.slice(colonIdx + 1).trim() : ''
-          const chanMatch =
-            header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|ask|chat-only|chat_only|post)|\/|:|$))/i) ||
-            header.match(/#([a-zA-Z0-9_-]+)/)
-          const targetChan = chanMatch ? chanMatch[1].trim() : undefined
-          const isAiAns = /\b(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
-          const isAsk = /\b(?:\/ask|\/chat-only|\/chat_only)\b/i.test(header)
-          const cmd = isAiAns ? 'ai-ans' : isAsk ? 'ask' : 'send'
-          const personaMatch = header.match(/\[([a-zA-Z0-9_-]+)\]/)
-          const persona = personaMatch ? personaMatch[1].toLowerCase().trim() : 'professional'
-
-          const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-          const createdAt = new Date().toISOString()
-          const taskEvent: A2ATaskEvent = {
-            taskId,
-            fromAgent: 'xomni',
-            toAgent: targetAgent,
-            projectId,
-            platform: targetAgent,
-            channel: targetChan,
-            command: cmd,
-            text: payload,
-            persona,
-            createdAt
-          }
-
-          const dispatchMsg: DisplayChatMessage = {
-            id: `a2a-dispatch-${taskId}`,
-            role: 'assistant',
-            authorName: 'Xomni Supervisor',
-            atIso: taskEvent.createdAt,
-            content: '',
-            a2aTask: taskEvent
-          }
-          setMessages((prev) => [...prev, dispatchMsg])
-          void window.api.dashboard?.recordChatMessage?.({
-            projectId,
-            message: {
-              role: 'assistant',
-              content: '',
-              atIso: taskEvent.createdAt,
-              a2aTask: taskEvent
-            }
-          })
-
-          const { childSource, targetChannelId } = resolveChildChannel(sources, targetAgent, targetChan)
-
-          const recordResultCard = (resultEvent: A2AResultEvent): void => {
-            const resMsg: DisplayChatMessage = {
-              id: `a2a-res-${taskId}`,
-              role: 'assistant',
-              authorName: `${targetAgent.charAt(0).toUpperCase() + targetAgent.slice(1)} Agent`,
-              atIso: resultEvent.completedAt,
-              content: '',
-              a2aResult: resultEvent
-            }
-            setMessages((prev) => [...prev, resMsg])
-            void window.api.dashboard?.recordChatMessage?.({
-              projectId,
-              message: {
-                role: 'assistant',
-                content: '',
-                atIso: resultEvent.completedAt,
-                a2aResult: resultEvent
-              }
-            })
-          }
-
-          if (isAgentOnline(targetAgent)) {
-            const unsub = subscribeA2AResult(taskId, (resultEvent) => {
-              recordResultCard(resultEvent)
-              unsub()
-            })
-            emitA2ATask(taskEvent)
-          } else {
-            // Child React component is unmounted — execute autonomously and persist to both histories!
-            void executeA2ATask({
-              task: taskEvent,
-              projectId,
-              childSource,
-              targetChannelId,
-              platformName: targetAgent.charAt(0).toUpperCase() + targetAgent.slice(1)
-            }).then(recordResultCard)
-          }
-          return
-        }
+      // Parent (Xomni) only: an explicit @slack | @teams | @whatsapp message is delegated to that
+      // child agent. Everything else is answered by the parent itself and never reaches a child.
+      const delegation = mode !== 'social' ? parseDelegation(text) : null
+      if (delegation) {
+        await delegateToChild({
+          text,
+          delegation,
+          projectId,
+          sources,
+          upsertLocal: (m) => setMessages((prev) => upsertById(prev, m))
+        })
+        return
       }
 
       // Standard direct dispatch via backend projectChat

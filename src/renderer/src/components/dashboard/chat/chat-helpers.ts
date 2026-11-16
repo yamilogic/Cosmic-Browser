@@ -135,6 +135,21 @@ export function extractDirectSendText(text: string): string | null {
   return null
 }
 
+/**
+ * Text a channel-scoped CHILD chat posts to its channel, or null when the input is a command for the
+ * agent engine. No `@slack #channel` prefix is needed in a child chat, and `@` / `#` inside plain
+ * text stay plain text; a command with a header ("@AgentWork #chan /send : x", "/ask : q") is not
+ * auto-posted (that would send the header line itself).
+ */
+export function childDirectSendText(text: string): string | null {
+  const t = text.trim()
+  if (/^\/(?:ask|chat-only|chat_only|ai-ans|ai-answer|help|help-slack|help-whatsapp|help-teams|status)\b/i.test(t)) return null
+  const direct = extractDirectSendText(t)
+  if (direct !== null) return direct.trim() || null
+  if (/(?:^|\s)\/(?:send|ai-ans|ai-answer|ask|chat-only|chat_only|post)\b/i.test(t)) return null
+  return t && !t.startsWith('/') ? t : null
+}
+
 export function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&

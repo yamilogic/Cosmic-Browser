@@ -1,186 +1,101 @@
-import type { ProjectSource } from '../../../../../shared/dashboard-contract'
+import type { DashboardProjectChatMessage } from '../../../../../shared/dashboard-contract'
 import { A2AResultEvent, A2ATaskEvent, emitA2AResult } from '../../../lib/a2a-bus'
-import { cleanChannel } from './chat-helpers'
-
-export function resolveChildChannel(
-  sources?: ProjectSource[],
-  targetAgent?: string,
-  targetChan?: string
-): { childSource?: ProjectSource; targetChannelId?: string } {
-  const childSource = (sources ?? []).find(
-    (s) => s.platform.toLowerCase() === (targetAgent || '').toLowerCase() && s.enabled !== false
-  )
-  let targetChannelId: string | undefined
-  if (childSource?.channels && targetChan) {
-    const cleanTarget = cleanChannel(targetChan)
-    const matched = childSource.channels.find(
-      (c) => c.id === targetChan || cleanChannel(c.name) === cleanTarget
-    )
-    if (matched) targetChannelId = matched.id
-  }
-  if (!targetChannelId && childSource?.channels && childSource.channels.length > 0) {
-    targetChannelId = childSource.channels[0].id
-  }
-  return { childSource, targetChannelId }
-}
+import { runProjectChatAndWait } from './await-chat-run'
+import type { ChannelTarget } from './resolve-child-channel'
 
 export interface ExecuteA2ATaskParams {
   task: A2ATaskEvent
   projectId: string
-  childSource?: ProjectSource | null
-  targetChannelId?: string
-  platformName?: string
+  /** Where the task runs. When it has no channel, `target.error` explains why. */
+  target: ChannelTarget
 }
 
 /**
- * Autonomously executes an A2A delegation task and records received and completion
- * cards to the child agent's chat history on disk.
+ * The ONE executor of a delegated task (parent -> child). It runs the command for real, waits for
+ * the real outcome, records the cards in the child's chat file, logs, and emits the result.
+ *   send    posts the exact text to the channel
+ *   ai-ans  generates an answer and POSTS it (fails if the post fails)
+ *   ask     answers in chat only, never posts
  */
-export async function executeA2ATask({
-  task,
-  projectId,
-  childSource,
-  targetChannelId
-}: ExecuteA2ATaskParams): Promise<A2AResultEvent> {
-  const plat = task.toAgent
-  const chanName = task.channel || 'channel'
+export async function executeA2ATask({ task, projectId, target }: ExecuteA2ATaskParams): Promise<A2AResultEvent> {
+  const { source, channel } = target
+  const chanName = channel?.name ?? task.channel ?? 'channel'
 
-  // 1. Record task received card in child agent chat history on disk
-  if (childSource?.id) {
-    void window.api.dashboard?.recordChatMessage?.({
-      projectId,
-      channelId: targetChannelId,
-      sourceId: childSource.id,
-      message: {
-        role: 'assistant',
-        content: '',
-        atIso: task.createdAt,
-        a2aReceived: task
-      }
-    })
+  const record = async (message: DashboardProjectChatMessage): Promise<void> => {
+    if (!source || !channel) return
+    try {
+      await window.api.dashboard?.recordChatMessage?.({ projectId, message, channelId: channel.id, sourceId: source.id })
+    } catch {
+      /* history is best-effort; the result still goes back to the parent */
+    }
+  }
+  const log = (level: 'info' | 'error', message: string): void => {
+    try {
+      void window.api.logs?.logAction?.('a2a', level, message, { projectId, taskId: task.taskId, channelId: channel?.id })
+    } catch {
+      /* logging must never break a delegation */
+    }
+  }
+  const finish = async (ok: boolean, summary: string, detail?: string): Promise<A2AResultEvent> => {
+    const result: A2AResultEvent = {
+      taskId: task.taskId,
+      fromAgent: task.toAgent,
+      toAgent: 'xomni',
+      ok,
+      summary,
+      detail,
+      completedAt: new Date().toISOString()
+    }
+    await record({ role: 'assistant', content: '', atIso: result.completedAt, a2aResult: result })
+    log(ok ? 'info' : 'error', `A2A ${task.command} #${chanName}: ${summary}`)
+    emitA2AResult(result)
+    return result
   }
 
-  let resultEvent: A2AResultEvent
+  if (!source || !channel) return finish(false, target.error ?? `Could not find #${chanName}.`)
 
-  if (task.command === 'send') {
-    try {
-      const sendRes = await window.api.dashboard.sendMessage({
-        projectId,
-        channelId: targetChannelId || '',
-        text: task.text || '',
-        isAgent: true
-      })
+  await record({
+    role: 'assistant',
+    content: '',
+    atIso: task.createdAt,
+    a2aReceived: { ...task, channelId: channel.id, status: 'running' }
+  })
+  log('info', `A2A ${task.command} → #${chanName} (task ${task.taskId})`)
 
-      const ok = Boolean(sendRes && sendRes.ok)
-      resultEvent = {
-        taskId: task.taskId,
-        fromAgent: plat,
-        toAgent: 'xomni',
-        ok,
-        summary: ok
-          ? `Delivered "${task.text}" to #${chanName}`
-          : `Delivery failed: ${sendRes?.error || 'Direct API error'}`,
-        detail: task.text,
-        completedAt: new Date().toISOString()
-      }
-    } catch (err: unknown) {
-      resultEvent = {
-        taskId: task.taskId,
-        fromAgent: plat,
-        toAgent: 'xomni',
-        ok: false,
-        summary: `Error dispatching to #${chanName}`,
-        detail: err instanceof Error ? err.message : String(err),
-        completedAt: new Date().toISOString()
-      }
+  const text = task.text ?? ''
+  try {
+    if (task.command === 'send') {
+      const res = await window.api.dashboard.sendMessage({ projectId, channelId: channel.id, text, isAgent: true })
+      return res?.ok
+        ? finish(true, `Delivered "${text}" to #${chanName}`, text)
+        : finish(false, `Delivery failed: ${res?.error || 'unknown error'}`, text)
     }
-  } else if (task.command === 'ai-ans') {
-    try {
+    if (task.command === 'ai-ans') {
       const persona = task.persona || 'professional'
-      const actionPrompt = `/ai-ans #${task.channel || targetChannelId || ''} [${persona}] : ${task.text || 'Please provide an appropriate response.'}`
-
-      const chatRes = await window.api.dashboard.projectChat({
+      const out = await runProjectChatAndWait({
         projectId,
-        message: actionPrompt,
-        channelId: targetChannelId || undefined,
-        sourceId: childSource?.id
+        message: `/ai-ans #${chan(channel.name)} [${persona}] : ${text || 'Please provide an appropriate response.'}`,
+        channelId: channel.id,
+        sourceId: source.id
       })
-
-      const ok = Boolean(chatRes && chatRes.ok)
-      resultEvent = {
-        taskId: task.taskId,
-        fromAgent: plat,
-        toAgent: 'xomni',
-        ok,
-        summary: ok
-          ? `Generated AI response and posted to #${chanName}`
-          : `Failed to post AI response: ${(chatRes as { error?: string })?.error || 'Engine error'}`,
-        completedAt: new Date().toISOString()
-      }
-    } catch (err: unknown) {
-      resultEvent = {
-        taskId: task.taskId,
-        fromAgent: plat,
-        toAgent: 'xomni',
-        ok: false,
-        summary: `Error generating AI reply for #${chanName}`,
-        detail: err instanceof Error ? err.message : String(err),
-        completedAt: new Date().toISOString()
-      }
+      const ok = out.ok && out.actionOk !== false
+      return ok
+        ? finish(true, `Generated an answer and posted it to #${chanName}`, out.content)
+        : finish(false, `Could not post the AI answer to #${chanName}`, out.error || out.content)
     }
-  } else {
-    // /ask or /chat-only: private channel query (zero external post)
-    try {
-      const queryPrompt = `/ask #${task.channel || targetChannelId || ''} : ${task.text || 'Please summarize the latest conversation.'}`
-
-      const chatRes = await window.api.dashboard.projectChat({
-        projectId,
-        message: queryPrompt,
-        channelId: targetChannelId || undefined,
-        sourceId: childSource?.id
-      })
-
-      const ok = Boolean(chatRes && chatRes.ok)
-      resultEvent = {
-        taskId: task.taskId,
-        fromAgent: plat,
-        toAgent: 'xomni',
-        ok,
-        summary: ok
-          ? `Queried #${chanName} privately (zero external post)`
-          : `Query failed: ${(chatRes as { error?: string })?.error || 'Engine error'}`,
-        completedAt: new Date().toISOString()
-      }
-    } catch (err: unknown) {
-      resultEvent = {
-        taskId: task.taskId,
-        fromAgent: plat,
-        toAgent: 'xomni',
-        ok: false,
-        summary: `Error querying #${chanName}`,
-        detail: err instanceof Error ? err.message : String(err),
-        completedAt: new Date().toISOString()
-      }
-    }
-  }
-
-  // 2. Record completion card in child agent chat history on disk
-  if (childSource?.id) {
-    void window.api.dashboard?.recordChatMessage?.({
+    // ask / read: answer in chat only. Nothing is posted anywhere.
+    const out = await runProjectChatAndWait({
       projectId,
-      channelId: targetChannelId,
-      sourceId: childSource.id,
-      message: {
-        role: 'assistant',
-        content: '',
-        atIso: resultEvent.completedAt,
-        a2aResult: resultEvent
-      }
+      message: `/ask : ${text || 'Please summarize the latest conversation.'}`,
+      channelId: channel.id,
+      sourceId: source.id
     })
+    return out.ok
+      ? finish(true, `Answered from #${chanName} (nothing was posted)`, out.content)
+      : finish(false, `Could not answer from #${chanName}`, out.error)
+  } catch (err) {
+    return finish(false, `Error running ${task.command} on #${chanName}`, err instanceof Error ? err.message : String(err))
   }
-
-  // 3. Emit result event to notify active listeners
-  emitA2AResult(resultEvent)
-
-  return resultEvent
 }
+
+const chan = (name: string): string => name.replace(/^[#@]+/, '')
