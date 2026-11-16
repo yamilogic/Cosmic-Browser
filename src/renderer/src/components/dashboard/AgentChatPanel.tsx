@@ -639,6 +639,15 @@ export default function AgentChatPanel({
               a2aTask: taskEvent
             }
             setMessages((prev) => [...prev, dispatchMsg])
+            void window.api.dashboard?.recordChatMessage?.({
+              projectId,
+              message: {
+                role: 'assistant',
+                content: '',
+                atIso: taskEvent.createdAt,
+                a2aTask: taskEvent
+              }
+            })
 
             const unsub = subscribeA2AResult(taskId, (resultEvent) => {
               const resMsg: DisplayChatMessage = {
@@ -650,6 +659,15 @@ export default function AgentChatPanel({
                 a2aResult: resultEvent
               }
               setMessages((prev) => [...prev, resMsg])
+              void window.api.dashboard?.recordChatMessage?.({
+                projectId,
+                message: {
+                  role: 'assistant',
+                  content: '',
+                  atIso: resultEvent.completedAt,
+                  a2aResult: resultEvent
+                }
+              })
               unsub()
             })
 

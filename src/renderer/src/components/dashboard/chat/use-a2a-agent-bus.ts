@@ -34,19 +34,6 @@ export function useA2AAgentBus({
     const unregister = registerAgentOnline(plat)
 
     const unsubscribe = subscribeA2ATasks(plat, async (task) => {
-      // Append received task card to child agent chat
-      const recMsg: DisplayChatMessage = {
-        id: `a2a-rec-${task.taskId}`,
-        role: 'assistant',
-        authorName: 'Xomni Supervisor',
-        atIso: task.createdAt,
-        content: '',
-        a2aReceived: task
-      }
-      setMessages((prev) => [...prev, recMsg])
-      stickRef.current = true
-      scrollToBottom(true)
-
       // Resolve channel
       let targetChannelId = activeChannelId
       if (task.channel && socialSource.channels) {
@@ -59,6 +46,30 @@ export function useA2AAgentBus({
       if (!targetChannelId && socialSource.channels && socialSource.channels.length > 0) {
         targetChannelId = socialSource.channels[0].id
       }
+
+      // Append received task card to child agent chat
+      const recMsg: DisplayChatMessage = {
+        id: `a2a-rec-${task.taskId}`,
+        role: 'assistant',
+        authorName: 'Xomni Supervisor',
+        atIso: task.createdAt,
+        content: '',
+        a2aReceived: task
+      }
+      setMessages((prev) => [...prev, recMsg])
+      void window.api.dashboard?.recordChatMessage?.({
+        projectId,
+        channelId: targetChannelId || undefined,
+        sourceId: socialSource.id,
+        message: {
+          role: 'assistant',
+          content: '',
+          atIso: task.createdAt,
+          a2aReceived: task
+        }
+      })
+      stickRef.current = true
+      scrollToBottom(true)
 
       // Execute command autonomously
       if (task.command === 'send' && task.text) {
@@ -93,6 +104,17 @@ export function useA2AAgentBus({
             a2aResult: resultEvent
           }
           setMessages((prev) => [...prev, resultMsg])
+          void window.api.dashboard?.recordChatMessage?.({
+            projectId,
+            channelId: targetChannelId || undefined,
+            sourceId: socialSource.id,
+            message: {
+              role: 'assistant',
+              content: '',
+              atIso: resultEvent.completedAt,
+              a2aResult: resultEvent
+            }
+          })
           stickRef.current = true
           scrollToBottom(true)
         } catch (err: any) {
@@ -109,9 +131,12 @@ export function useA2AAgentBus({
         }
       } else if (task.command === 'ai-ans') {
         try {
+          const targetName = task.channel || targetChannelId || ''
+          const actionPrompt = `/ai-ans #${targetName} [professional] : ${task.text || 'Please provide an appropriate response.'}`
+
           const chatRes = await window.api.dashboard.projectChat({
             projectId,
-            message: task.text || 'Answer question',
+            message: actionPrompt,
             channelId: targetChannelId || undefined,
             sourceId: socialSource.id
           })
@@ -138,6 +163,17 @@ export function useA2AAgentBus({
             a2aResult: resultEvent
           }
           setMessages((prev) => [...prev, resultMsg])
+          void window.api.dashboard?.recordChatMessage?.({
+            projectId,
+            channelId: targetChannelId || undefined,
+            sourceId: socialSource.id,
+            message: {
+              role: 'assistant',
+              content: '',
+              atIso: resultEvent.completedAt,
+              a2aResult: resultEvent
+            }
+          })
           stickRef.current = true
           scrollToBottom(true)
         } catch (err: any) {

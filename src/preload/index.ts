@@ -379,6 +379,15 @@ const api: IpcApi = {
       ipcRenderer.invoke(IpcChannels.DashboardProjectChatClear, query) as Promise<{
         ok: boolean
       }>,
+    recordChatMessage: (payload: {
+      projectId: string
+      message: any
+      channelId?: string
+      sourceId?: string
+    }) =>
+      ipcRenderer.invoke(IpcChannels.DashboardRecordChatMessage, payload) as Promise<{
+        ok: boolean
+      }>,
     getProjectChatStatus: (projectId: string) =>
       ipcRenderer.invoke(
         IpcChannels.DashboardProjectChatStatus,

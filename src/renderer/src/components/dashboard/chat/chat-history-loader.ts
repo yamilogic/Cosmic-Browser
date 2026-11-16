@@ -120,7 +120,10 @@ export async function fetchUnifiedChatHistory({
           atIso: c.atIso,
           content: c.content,
           sources: c.sources,
-          stopped: c.stopped
+          stopped: c.stopped,
+          a2aTask: (c as any).a2aTask,
+          a2aReceived: (c as any).a2aReceived,
+          a2aResult: (c as any).a2aResult
         })
       }
     }

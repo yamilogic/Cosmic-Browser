@@ -865,6 +865,25 @@ export function registerDashboardIpc(deps: DashboardIpcDeps): DashboardIpcRegist
         return { ok: true }
       }
     )
+    handleInvoke(
+      IpcChannels.DashboardRecordChatMessage,
+      async (payload: {
+        projectId: string
+        message: any
+        channelId?: string
+        sourceId?: string
+      }) => {
+        if (!payload?.projectId || !payload?.message) {
+          return { ok: false }
+        }
+        return service.recordMessage(
+          String(payload.projectId),
+          payload.message,
+          payload.channelId ? String(payload.channelId) : undefined,
+          payload.sourceId ? String(payload.sourceId) : undefined
+        )
+      }
+    )
   }
 
   // v3 — our team workspace: connect once, pin its channels, every card reads it.

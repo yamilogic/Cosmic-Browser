@@ -24,6 +24,7 @@ import type {
   DashboardProjectChatDoneEvent,
   DashboardProjectChatErrorEvent,
   DashboardProjectChatHistoryResult,
+  DashboardProjectChatMessage,
   DashboardProjectChatPayload,
   DashboardProjectChatStartResult,
   DashboardProjectChatStatus,
@@ -208,6 +209,7 @@ export const IpcChannels = {
   DashboardProjectChatChunk: 'dashboard:project-chat-chunk',
   DashboardProjectChatDone: 'dashboard:project-chat-done',
   DashboardProjectChatError: 'dashboard:project-chat-error',
+  DashboardRecordChatMessage: 'dashboard:record-chat-message',
 
   DashboardGetAiSettings: 'dashboard:get-ai-settings',
   DashboardSaveAiSettings: 'dashboard:save-ai-settings',
@@ -585,6 +587,12 @@ export interface IpcApi {
     clearProjectChat: (
       query: string | { projectId: string; channelId?: string; sourceId?: string }
     ) => Promise<{ ok: boolean }>
+    recordChatMessage: (payload: {
+      projectId: string
+      message: DashboardProjectChatMessage
+      channelId?: string
+      sourceId?: string
+    }) => Promise<{ ok: boolean }>
     getProjectChatStatus: (projectId: string) => Promise<DashboardProjectChatStatus>
     onProjectChatChunk: (callback: (event: DashboardProjectChatChunkEvent) => void) => () => void
     onProjectChatDone: (callback: (event: DashboardProjectChatDoneEvent) => void) => () => void
@@ -750,6 +758,7 @@ export type {
   DashboardProjectChatDoneEvent,
   DashboardProjectChatErrorEvent,
   DashboardProjectChatHistoryResult,
+  DashboardProjectChatMessage,
   DashboardProjectChatPayload,
   DashboardProjectChatStartResult,
   DashboardProjectChatStatus,

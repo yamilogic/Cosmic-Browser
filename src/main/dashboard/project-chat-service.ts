@@ -101,6 +101,9 @@ function normalizeMessage(value: unknown): DashboardProjectChatMessage | null {
     message.sources = row.sources.filter(isSourceRef)
   }
   if (row.stopped === true) message.stopped = true
+  if (row.a2aTask) message.a2aTask = row.a2aTask
+  if (row.a2aReceived) message.a2aReceived = row.a2aReceived
+  if (row.a2aResult) message.a2aResult = row.a2aResult
   return message
 }
 
@@ -225,6 +228,16 @@ export class ProjectChatService {
     await this.assertProjectKnown(projectId)
     await mkdir(this.rootDir, { recursive: true })
     await writeFile(this.filePath(projectId, channelId, sourceId), '[]', 'utf8')
+  }
+
+  async recordMessage(
+    projectId: string,
+    message: DashboardProjectChatMessage,
+    channelId?: string,
+    sourceId?: string
+  ): Promise<{ ok: boolean }> {
+    await this.appendMessage(projectId, message, channelId, sourceId)
+    return { ok: true }
   }
 
   private async saveHistory(
