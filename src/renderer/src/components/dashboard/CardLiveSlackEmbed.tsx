@@ -82,9 +82,7 @@ export default function CardLiveSlackEmbed({
   }, [projectId, profileId, appId])
 
   useEffect(() => {
-    const currentKey = projectId ? `card:${projectId}:${appId}` : `${profileId}:${appId}`
     if (hidden) {
-      void window.api.profiles.clearCardSlackEmbed(currentKey)
       void window.api.profiles.setEmbedVisible(false)
       return undefined
     }
