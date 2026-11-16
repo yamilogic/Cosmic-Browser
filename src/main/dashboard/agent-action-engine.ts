@@ -635,13 +635,16 @@ export async function executeAgentAction(
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
       if (!res.ok) {
+        const isPermission = res.code === 'permission_denied'
         return wrapCardReply({
           handled: true,
           action,
           ok: false,
-          cardType: 'permission_denied',
+          cardType: isPermission ? 'permission_denied' : 'slack_dispatch',
           cardData: { channelId: channel.id, channelName: channel.name, error: res.error },
-          replyMarkdown: `❌ **Failed to Dispatch AI Response to #${channel.name}**: ${res.error || 'Unknown error'}`
+          replyMarkdown: isPermission
+            ? `⚠️ **Agent Write Permission Required**: Channel or contact **#${channel.name}** is not authorized for posting.`
+            : `❌ **Failed to Dispatch AI Response to #${channel.name}**: ${res.error || 'Unknown error'}`
         })
       }
 

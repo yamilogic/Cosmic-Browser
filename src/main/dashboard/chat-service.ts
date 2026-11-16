@@ -187,33 +187,36 @@ export class DashboardChatService {
     project: DashboardProject,
     source: DashboardSource
   ): Promise<ChatWorkspace | null> {
-    if (source === 'ours') {
-      if (!this.teamWorkspace) return null
+    if (source === 'ours' && this.teamWorkspace) {
       const connection = await this.teamWorkspace.getConnection()
-      if (!connection) return null
-      return {
-        source: 'ours',
-        profileId: connection.profileId,
-        teamId: connection.teamId,
-        token: connection.token,
-        monitors: connection.channels
+      if (connection) {
+        return {
+          source: 'ours',
+          profileId: connection.profileId,
+          teamId: connection.teamId,
+          token: connection.token,
+          monitors: connection.channels
+        }
       }
     }
     const resolved = resolveProjectMessageSources(project)
-    const clientSource = resolved.find((workspace) => workspace.role === 'client')
+    const matchingSource = resolved.find((w) => w.role === source) ?? resolved[0]
+    const roleMonitors = resolved
+      .filter((w) => w.role === source)
+      .flatMap((w) => w.channels.map((c) => ({ channelId: c.channelId, channelName: c.channelName })))
+    const allMonitors = roleMonitors.length > 0
+      ? roleMonitors
+      : resolved.flatMap((w) => w.channels.map((c) => ({ channelId: c.channelId, channelName: c.channelName })))
+    if (allMonitors.length === 0 && project.monitors.length > 0) {
+      allMonitors.push(...project.monitors.map((m) => ({ channelId: m.channelId, channelName: m.channelName })))
+    }
+
     return {
-      source: 'client',
-      profileId: clientSource?.profileId ?? project.profileId,
-      teamId: clientSource?.teamId ?? project.teamId,
+      source,
+      profileId: matchingSource?.profileId ?? project.profileId,
+      teamId: matchingSource?.teamId ?? project.teamId,
       token: await this.tokenFor(project),
-      monitors: resolved
-        .filter((workspace) => workspace.role === 'client')
-        .flatMap((workspace) =>
-          workspace.channels.map((channel) => ({
-            channelId: channel.channelId,
-            channelName: channel.channelName
-          }))
-        )
+      monitors: allMonitors
     }
   }
 
@@ -789,12 +792,18 @@ export class DashboardChatService {
 
     // Helper for Direct API + browser DOM posting fallback
     const tryPostViaDirectApiOrBrowser = async (): Promise<DashboardSendMessageResult> => {
-      if (!browserSource?.profileId || !browserSource?.workspaceId) {
+      const effectiveWorkspaceId =
+        browserSource?.platform === 'slack' &&
+        (browserSource.workspaceId === 'teams-home' || !browserSource.workspaceId || browserSource.workspaceId === 'default')
+          ? (project.teamId?.startsWith('T') ? project.teamId : (project.teamName || 'slack-workspace'))
+          : browserSource?.workspaceId
+
+      if (!browserSource?.profileId || !effectiveWorkspaceId) {
         return { ok: false, code: 'missing_scope', error: MISSING_SCOPE_MESSAGE }
       }
       try {
         // Fast path: Zero-DOM Direct API posting
-        const cacheKey = `slack:${project.id}:${browserSource.workspaceId}`
+        const cacheKey = `slack:${project.id}:${effectiveWorkspaceId}`
         try {
           const { sessionTokenExtractor } = await import('../slack-reader/session-token-extractor')
           const { partitionForCard, partitionForProfile } = await import('../profiles/session-partition')
@@ -838,7 +847,7 @@ export class DashboardChatService {
         const { SlackReaderView } = await import('../slack-reader/slack-reader-view')
         const reader = new SlackReaderView({
           profileId: browserSource.profileId,
-          workspaceId: browserSource.workspaceId
+          workspaceId: effectiveWorkspaceId
         })
         const ok = await reader.postChannelMessage(monitor.channelId, text)
         reader.destroy()
@@ -849,6 +858,12 @@ export class DashboardChatService {
         const nowTs = `${(Date.now() / 1000).toFixed(6)}`
         await this.deltaStore.appendMessages({
           profileId: workspace.profileId,
+          teamId: workspace.teamId,
+          channelId: monitor.channelId,
+          channelName: monitor.channelName,
+          source,
+          messages: [{ ts: nowTs, user: project.selfUserId || 'me', text }]
+        })
           teamId: workspace.teamId,
           channelId: monitor.channelId,
           channelName: monitor.channelName,

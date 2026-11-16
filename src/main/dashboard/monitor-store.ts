@@ -509,7 +509,65 @@ export class MonitorStore {
   private async read(): Promise<MonitorFile> {
     try {
       const raw = await readFile(this.filePath, 'utf8')
-      return JSON.parse(raw) as MonitorFile
+      const data = JSON.parse(raw) as MonitorFile
+      let dirty = false
+
+      if (Array.isArray(data.projects)) {
+        for (const project of data.projects) {
+          if (!project || !Array.isArray(project.sources)) continue
+          const effectiveSlackTeamId =
+            project.teamId && project.teamId.startsWith('T')
+              ? project.teamId
+              : project.sources.find((s) => s.platform === 'slack' && s.workspaceId?.startsWith('T'))?.workspaceId
+
+          // 1. Heal Slack sources with contaminated or empty workspaceId
+          for (const s of project.sources) {
+            if (s.platform === 'slack') {
+              if (
+                effectiveSlackTeamId &&
+                (s.workspaceId === 'teams-home' || !s.workspaceId || s.workspaceId === 'default')
+              ) {
+                s.workspaceId = effectiveSlackTeamId
+                if (!s.workspaceName || s.workspaceName === 'Personal' || s.workspaceName === 'default') {
+                  s.workspaceName = project.teamName || 'Slack Workspace'
+                }
+                dirty = true
+              }
+            }
+          }
+
+          // 2. If there are duplicate Slack sources where one has channels and another has 0 channels:
+          const slackSources = project.sources.filter((s) => s.platform === 'slack')
+          if (slackSources.length > 1) {
+            const hasChannelsSrc = slackSources.find((s) => (s.channels ?? []).length > 0)
+            const emptySrc = slackSources.find((s) => (s.channels ?? []).length === 0)
+            if (hasChannelsSrc && emptySrc) {
+              project.sources = project.sources.filter((s) => s.id !== emptySrc.id)
+              dirty = true
+            }
+          }
+
+          // 3. Heal channelOwners for Slack channels
+          if (data.channelOwners && effectiveSlackTeamId) {
+            for (const s of project.sources) {
+              if (s.platform === 'slack') {
+                for (const c of s.channels ?? []) {
+                  if (data.channelOwners[c.id] === 'teams-home' || !data.channelOwners[c.id]) {
+                    data.channelOwners[c.id] = effectiveSlackTeamId
+                    dirty = true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (dirty) {
+        void this.write(data).catch(() => {})
+      }
+
+      return data
     } catch {
       return { projects: [], manualTokens: {} }
     }
