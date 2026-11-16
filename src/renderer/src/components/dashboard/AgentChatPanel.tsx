@@ -14,6 +14,7 @@ import { emitXomniSync, subscribeXomniSync } from './xomni-sync'
 import {
   copyText,
   dropOptimisticUser,
+  extractDirectSendText,
   formatChannelDisplayName,
   formatShortModelName,
   isSlashCommandOrExplicitDispatch,
@@ -850,7 +851,10 @@ export default function AgentChatPanel({
       }
 
       event.preventDefault()
-      if (activeChannel && !isSlashCommandOrExplicitDispatch(draft)) {
+      const directText = extractDirectSendText(draft)
+      if (activeChannel && directText) {
+        void sendDirectPlatformReply(directText)
+      } else if (activeChannel && !isSlashCommandOrExplicitDispatch(draft)) {
         void sendDirectPlatformReply()
       } else {
         void send()
@@ -980,7 +984,7 @@ export default function AgentChatPanel({
           stopping={stopping}
           onStop={() => void stop()}
           onSend={() => void send()}
-          onSendDirectPlatformReply={() => void sendDirectPlatformReply()}
+          onSendDirectPlatformReply={(override) => void sendDirectPlatformReply(override)}
           platformName={platformName}
           liveMessage={liveMessage}
         />

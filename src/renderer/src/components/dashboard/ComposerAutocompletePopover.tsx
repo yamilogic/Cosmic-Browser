@@ -193,6 +193,26 @@ export default function ComposerAutocompletePopover({
           category: 'command'
         },
         {
+          id: 'cmd-ask',
+          label: '/ask',
+          sublabel: 'Private channel query (zero external posting): /ask : <question>',
+          badge: 'PRIVATE AI',
+          badgeColor: '#38bdf8',
+          icon: '💬',
+          insertText: '/ask : ',
+          category: 'command'
+        },
+        {
+          id: 'cmd-chat-only',
+          label: '/chat-only',
+          sublabel: 'Private chat query (zero external posting): /chat-only : <question>',
+          badge: 'PRIVATE AI',
+          badgeColor: '#38bdf8',
+          icon: '🔒',
+          insertText: '/chat-only : ',
+          category: 'command'
+        },
+        {
           id: 'cmd-help',
           label: '/help',
           sublabel: 'Show interactive cheatsheet of all accounts, channels, and commands',

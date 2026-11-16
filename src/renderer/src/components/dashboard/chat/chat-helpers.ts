@@ -112,10 +112,27 @@ export function formatShortModelName(model: string): string {
 export function isSlashCommandOrExplicitDispatch(text: string): boolean {
   const t = text.trim()
   return (
-    /^\/(?:send|ai-ans|ai-answer|help|help-slack|help-whatsapp|help-teams|scrape|status|clear)\b/i.test(t) ||
+    /^\/(?:send|ai-ans|ai-answer|ask|chat-only|chat_only|help|help-slack|help-whatsapp|help-teams|scrape|status|clear)\b/i.test(t) ||
     /(?:^|\s)@\S+.*?:/.test(t) ||
     /(?:^|\s)#\S+.*?:/.test(t)
   )
+}
+
+/**
+ * Extracts plain text from a "/send : text" or "/send text" input when typed inside an active channel,
+ * ensuring default channel send behavior without requiring explicit channel tagging.
+ */
+export function extractDirectSendText(text: string): string | null {
+  const t = text.trim()
+  if (/^\/send\s*:\s*([\s\S]+)$/i.test(t)) {
+    const m = t.match(/^\/send\s*:\s*([\s\S]+)$/i)
+    return m ? m[1].trim() : null
+  }
+  if (/^\/send\s+([^@#:][\s\S]*)$/i.test(t)) {
+    const m = t.match(/^\/send\s+([^@#:][\s\S]*)$/i)
+    return m ? m[1].trim() : null
+  }
+  return null
 }
 
 export function prefersReducedMotion(): boolean {

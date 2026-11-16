@@ -77,13 +77,17 @@ export function detectAgentAction(
     const header = p.slice(0, colonIdx).trim()
     const payload = p.slice(colonIdx + 1).trim()
 
-    const isAiAns = /\b(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
-    const isSend = /\b(?:\/send|send|post)\b/i.test(header) || /[@#]/.test(header)
+    const isAiAns = /(?:^|\s|\b)(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
+    const isAskOnly = /(?:^|\s|\b)(?:\/ask|\/chat-only|\/chat_only|ask|chat-only)\b/i.test(header)
+    const isSend =
+      (/(?:^|\s|\b)(?:\/send|send|post)\b/i.test(header) || /[@#]/.test(header)) &&
+      !isAskOnly &&
+      !isAiAns
 
-    if (isAiAns || isSend) {
+    if (isAiAns || isAskOnly || isSend) {
       const atMatch = header.match(/@([a-zA-Z0-9_-]+)/)
       const hashMatch =
-        header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|post)|\/|:|$))/i) ||
+        header.match(/#([a-zA-Z0-9_\s-]+?)(?=\s+(?:\/(?:send|ai-ans|ai-answer|ask|chat-only|chat_only|post)|\/|:|$))/i) ||
         header.match(/#([a-zA-Z0-9_-]+)/)
       const personaMatch = header.match(/\[([a-zA-Z0-9_-]+)\]/)
 
@@ -130,6 +134,16 @@ export function detectAgentAction(
       const target = rawTarget || activeChannelId || undefined
       const persona = personaMatch ? personaMatch[1].toLowerCase().trim() : 'professional'
 
+      if (isAskOnly) {
+        return {
+          type: 'chat_only_query',
+          platform: rawPlatform,
+          channelNameOrId: target,
+          targetChannels: target ? [target] : undefined,
+          text: payload || 'Please summarize the latest conversation.'
+        }
+      }
+
       if (isAiAns) {
         return {
           type: 'generate_ai_reply',
@@ -172,6 +186,27 @@ export function detectAgentAction(
       targetChannels: rawTarget ? [rawTarget] : undefined,
       persona,
       text: instruction
+    }
+  }
+
+  // 1F. Private Chat Query (/ask or /chat-only) without colon:
+  // Examples:
+  // /ask what was discussed today?
+  // /chat-only summarize recent deliverables
+  // /ask @slack #agentwork tell me 10 anime names
+  const askMatch = p.match(
+    /^(?:\/ask|\/chat-only|\/chat_only)\s*(?:@([a-zA-Z0-9_-]+)\s+)?(?:#([a-zA-Z0-9_-]+)\s*)?(?::\s*|\s+)?([\s\S]*)$/i
+  )
+  if (askMatch) {
+    const rawPlatform = normalizePlatformName(askMatch[1]?.trim()) || askMatch[1]?.trim()
+    const rawTarget = askMatch[2]?.trim() || activeChannelId
+    const query = askMatch[3]?.trim() || 'Please summarize the latest updates.'
+    return {
+      type: 'chat_only_query',
+      platform: rawPlatform,
+      channelNameOrId: rawTarget,
+      targetChannels: rawTarget ? [rawTarget] : undefined,
+      text: query
     }
   }
 

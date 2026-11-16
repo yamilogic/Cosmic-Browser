@@ -22,6 +22,7 @@ export interface AgentAction {
     | 'list_capabilities'
     | 'generate_ai_reply'
     | 'show_help'
+    | 'chat_only_query'
   channelNameOrId?: string
   targetChannels?: string[]
   platform?: string
@@ -657,6 +658,54 @@ export async function executeAgentAction(
           `Delivered via ${targetPlatform === 'slack' ? 'Direct API' : 'Direct Web Session'} at ${now}.\n\n*Response Dispatched:*\n${synthesizedText}`
         ].join('\n')
       })
+    }
+
+    case 'chat_only_query': {
+      // Channel or project scoped query that ONLY answers in the chat UI
+      // NEVER posts to any external Slack/Teams/WhatsApp channel!
+      const targetQuery = action.channelNameOrId
+      let historyRows: DashboardChatMessage[] = []
+      let channelName = targetQuery || 'Project'
+
+      if (targetQuery && chatService) {
+        const resolved = resolveProjectChannel(project, targetQuery)
+        if (resolved) {
+          channelName = resolved.channel.name
+          try {
+            const page = await chatService.loadMessages({ projectId, channelId: resolved.channel.id, limit: 15 })
+            historyRows = page.messages || []
+          } catch {
+            historyRows = []
+          }
+        }
+      }
+
+      const queryText = action.text || 'Please summarize the latest updates.'
+      let reply: string
+      if (ctx.llmGenerate) {
+        try {
+          const sys = [
+            `You are Cosmic AI Copilot assisting with #${channelName}.`,
+            `IMPORTANT: This is a private UI query. Do NOT send or dispatch anything to any channel. Answer the user's question directly and concisely based on recent channel history.`,
+            historyRows.length > 0
+              ? `Recent Channel Messages:\n${historyRows.slice(-10).map((m) => `${m.userName || m.userId}: ${m.text}`).join('\n')}`
+              : 'No recent messages in history.'
+          ].join('\n\n')
+
+          reply = await ctx.llmGenerate(queryText, sys)
+        } catch (err) {
+          reply = `Could not generate AI response: ${err instanceof Error ? err.message : String(err)}`
+        }
+      } else {
+        reply = `[Private Chat Query for #${channelName}]: ${queryText}`
+      }
+
+      return {
+        handled: true,
+        action,
+        ok: true,
+        replyMarkdown: reply
+      }
     }
 
     default:

@@ -6,7 +6,7 @@ import type {
   ProjectSourceChannel
 } from '../../../../../shared/dashboard-contract'
 import ComposerAutocompletePopover, { AutocompleteItem } from '../ComposerAutocompletePopover'
-import { isSlashCommandOrExplicitDispatch } from './chat-helpers'
+import { extractDirectSendText, isSlashCommandOrExplicitDispatch } from './chat-helpers'
 
 export interface ChatComposerBarProps {
   mode: string
@@ -34,7 +34,7 @@ export interface ChatComposerBarProps {
   stopping: boolean
   onStop: () => void
   onSend: () => void
-  onSendDirectPlatformReply: () => void
+  onSendDirectPlatformReply: (textOverride?: string) => void
   platformName: string
   liveMessage: string
 }
@@ -152,7 +152,10 @@ export const ChatComposerBar: React.FC<ChatComposerBarProps> = ({
         className="chat-composer"
         onSubmit={(event) => {
           event.preventDefault()
-          if (activeChannel && !isSlashCommandOrExplicitDispatch(draft)) {
+          const directText = extractDirectSendText(draft)
+          if (activeChannel && directText) {
+            onSendDirectPlatformReply(directText)
+          } else if (activeChannel && !isSlashCommandOrExplicitDispatch(draft)) {
             onSendDirectPlatformReply()
           } else {
             onSend()

@@ -176,4 +176,39 @@ describe('agent-action-commands tests', () => {
     expect(action?.channelNameOrId).toBe('agentworkprojecttesting')
     expect(action?.text).toBe('update status now')
   })
+
+  it('correctly handles private chat query /ask with colon and channel', () => {
+    const action = detectAgentAction(
+      '#agentworkprojecttesting /ask : what was discussed today?',
+      dummyProject
+    )
+    expect(action).not.toBeNull()
+    expect(action?.type).toBe('chat_only_query')
+    expect(action?.channelNameOrId).toBe('agentworkprojecttesting')
+    expect(action?.text).toBe('what was discussed today?')
+  })
+
+  it('correctly handles private chat query /chat-only without colon', () => {
+    const action = detectAgentAction(
+      '/chat-only summarize the main blockers',
+      dummyProject,
+      'C_ACTIVE_123'
+    )
+    expect(action).not.toBeNull()
+    expect(action?.type).toBe('chat_only_query')
+    expect(action?.channelNameOrId).toBe('C_ACTIVE_123')
+    expect(action?.text).toBe('summarize the main blockers')
+  })
+
+  it('correctly handles /ask without colon in active channel', () => {
+    const action = detectAgentAction(
+      '/ask give me 10 anime names',
+      dummyProject,
+      'C_ACTIVE_123'
+    )
+    expect(action).not.toBeNull()
+    expect(action?.type).toBe('chat_only_query')
+    expect(action?.channelNameOrId).toBe('C_ACTIVE_123')
+    expect(action?.text).toBe('give me 10 anime names')
+  })
 })
