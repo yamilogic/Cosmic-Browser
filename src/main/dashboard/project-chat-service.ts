@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   DashboardProjectChatChunkEvent,
@@ -8,7 +8,6 @@ import type {
   DashboardProjectChatErrorEvent,
   DashboardProjectChatMessage,
   DashboardProjectChatPayload,
-  DashboardProjectChatSourceRef,
   DashboardProjectChatStartResult,
   DashboardProjectChatStatus
 } from '../../shared/dashboard-contract'
@@ -28,10 +27,11 @@ import type { InsightEngine } from './insight-engine'
 import type { MonitorStore } from './monitor-store'
 import type { DashboardChatService } from './chat-service'
 import type { DashboardSyncEngine } from './sync-engine'
+import { ChatHistoryFiles } from './chat-history-file'
+import { makeLlmGenerate, parentPostingGuard } from './chat-action-guard'
 import type { DashboardScheduleStore } from './schedule-store'
 import { detectAgentAction, executeAgentAction, formatChannelPermissionsContext } from './agent-action-engine'
 
-const MAX_HISTORY = 200
 const PROJECT_ID_RE = /^[A-Za-z0-9_-]{1,100}$/
 
 export interface ChatProvider {
@@ -74,39 +74,6 @@ export class ProjectChatError extends Error {
 interface ActiveRun {
   runId: string
   controller: AbortController
-}
-
-function isSourceRef(value: unknown): value is DashboardProjectChatSourceRef {
-  if (!value || typeof value !== 'object') return false
-  const row = value as Record<string, unknown>
-  return (
-    (row.source === 'client' || row.source === 'ours') &&
-    typeof row.channelId === 'string' &&
-    typeof row.channelName === 'string' &&
-    typeof row.ts === 'string'
-  )
-}
-
-function normalizeMessage(value: unknown): DashboardProjectChatMessage | null {
-  if (!value || typeof value !== 'object') return null
-  const row = value as Record<string, unknown>
-  if (row.role !== 'user' && row.role !== 'assistant') return null
-  if (typeof row.content !== 'string') return null
-  const message: DashboardProjectChatMessage = {
-    role: row.role,
-    content: row.content,
-    atIso: typeof row.atIso === 'string' ? row.atIso : new Date(0).toISOString()
-  }
-  if (Array.isArray(row.sources)) {
-    message.sources = row.sources.filter(isSourceRef)
-  }
-  if (row.stopped === true) message.stopped = true
-  if (row.failed === true) message.failed = true
-  if (typeof row.error === 'string') message.error = row.error
-  if (row.a2aTask) message.a2aTask = row.a2aTask
-  if (row.a2aReceived) message.a2aReceived = row.a2aReceived
-  if (row.a2aResult) message.a2aResult = row.a2aResult
-  return message
 }
 
 function httpStatusOf(err: unknown): number | null {
@@ -164,6 +131,7 @@ export class ProjectChatService {
   private readonly syncEngine?: DashboardSyncEngine
   private readonly scheduleStore?: DashboardScheduleStore
   private readonly runs = new Map<string, ActiveRun>()
+  private readonly history = new ChatHistoryFiles()
 
   constructor(deps: ProjectChatDeps) {
     this.rootDir = join(deps.rootDir, 'chat')
@@ -214,25 +182,13 @@ export class ProjectChatService {
   ): Promise<DashboardProjectChatMessage[]> {
     await this.assertProjectKnown(projectId)
     try {
-      let raw: string | null = null
-      try {
-        raw = await readFile(this.filePath(projectId, channelId, sourceId), 'utf8')
-      } catch {
-        if (channelId && sourceId) {
-          try {
-            raw = await readFile(this.filePath(projectId, undefined, sourceId), 'utf8')
-          } catch {
-            raw = null
-          }
-        }
+      const exact = await this.history.read(this.filePath(projectId, channelId, sourceId))
+      if (exact) return exact
+      // legacy: a channel view with no file of its own shows the source-level file (read only)
+      if (channelId && sourceId) {
+        return (await this.history.read(this.filePath(projectId, undefined, sourceId))) ?? []
       }
-      if (!raw) return []
-      const parsed: unknown = JSON.parse(raw)
-      if (!Array.isArray(parsed)) return []
-      return parsed
-        .map(normalizeMessage)
-        .filter((message): message is DashboardProjectChatMessage => message !== null)
-        .slice(-MAX_HISTORY)
+      return []
     } catch {
       return []
     }
@@ -254,19 +210,6 @@ export class ProjectChatService {
     return { ok: true }
   }
 
-  private async saveHistory(
-    projectId: string,
-    messages: DashboardProjectChatMessage[],
-    channelId?: string,
-    sourceId?: string
-  ): Promise<void> {
-    await mkdir(this.rootDir, { recursive: true })
-    const target = this.filePath(projectId, channelId, sourceId)
-    const tmp = `${target}.tmp`
-    await writeFile(tmp, JSON.stringify(messages.slice(-MAX_HISTORY)), 'utf8')
-    await rename(tmp, target)
-  }
-
   private async appendMessage(
     projectId: string,
     message: DashboardProjectChatMessage,
@@ -274,9 +217,7 @@ export class ProjectChatService {
     sourceId?: string
   ): Promise<void> {
     await this.assertProjectKnown(projectId)
-    const history = await this.loadHistory(projectId, channelId, sourceId)
-    history.push(message)
-    await this.saveHistory(projectId, history, channelId, sourceId)
+    await this.history.upsert(this.filePath(projectId, channelId, sourceId), message)
   }
 
   isRunning(projectId: string, channelId?: string, sourceId?: string): boolean {
@@ -395,6 +336,14 @@ export class ProjectChatService {
       // Check if user prompt is an autonomous agent command (e.g. Slack post, read channel, scrape, schedule)
       const project = (await this.monitorStore.listProjects()).find((p) => p.id === projectId)
       const directAction = project ? detectAgentAction(question, project, channelId) : null
+      const guidance = parentPostingGuard(directAction, channelId, sourceId)
+      if (guidance) {
+        // Parent scope never posts: answer with guidance, persist it, and stop (nothing is sent).
+        await this.appendMessage(projectId, { role: 'assistant', content: guidance, atIso: new Date().toISOString() }, channelId, sourceId)
+        sink.chunk({ projectId, runId, chunk: guidance })
+        sink.done({ projectId, runId, content: guidance, sources: [], stopped: false })
+        return
+      }
       if (directAction && project) {
         const actionRes = await executeAgentAction(directAction, {
           projectId,
@@ -403,24 +352,7 @@ export class ProjectChatService {
           syncEngine: this.syncEngine,
           scheduleStore: this.scheduleStore,
           monitorStore: this.monitorStore,
-          llmGenerate: async (prompt: string, systemPrompt?: string): Promise<string> => {
-            const provider = this.providerFactory({
-              apiKey,
-              model: settings.chatModel
-            })
-            const messages = [
-              ...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt }] : []),
-              { role: 'user' as const, content: prompt }
-            ]
-            let full = ''
-            for await (const chunk of provider.streamChat(messages, {
-              signal: controller.signal,
-              temperature: 0.3
-            })) {
-              full += chunk
-            }
-            return full.trim()
-          }
+          llmGenerate: makeLlmGenerate(this.providerFactory({ apiKey, model: settings.chatModel }), controller.signal)
         })
         if (actionRes.handled) {
           sink.chunk({ projectId, runId, chunk: actionRes.replyMarkdown })
@@ -554,7 +486,8 @@ export class ProjectChatService {
       }
 
       // Check if LLM emitted an action block that needs execution
-      const modelAction = project ? detectAgentAction(content, project, channelId) : null
+      let modelAction = project ? detectAgentAction(content, project, channelId) : null
+      if (parentPostingGuard(modelAction, channelId, sourceId)) modelAction = null // never auto-post from the parent
       if (modelAction && project) {
         const actionRes = await executeAgentAction(modelAction, {
           projectId,

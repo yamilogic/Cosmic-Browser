@@ -78,7 +78,7 @@ export function detectAgentAction(
     const payload = p.slice(colonIdx + 1).trim()
 
     const isAiAns = /(?:^|\s|\b)(?:\/ai-ans|\/ai-answer|ai-ans)\b/i.test(header)
-    const isAskOnly = /(?:^|\s|\b)(?:\/ask|\/chat-only|\/chat_only|ask|chat-only)\b/i.test(header)
+    const isAskOnly = /(?:^|\s)(?:\/ask|\/chat-only|\/chat_only)\b/i.test(header) // slash only: "I want to ask: x" is plain text
     const isSend =
       (/(?:^|\s|\b)(?:\/send|send|post)\b/i.test(header) || /[@#]/.test(header)) &&
       !isAskOnly &&

@@ -6,7 +6,7 @@
   "src/main/dashboard/insights.ts": 575,
   "src/main/dashboard/metrics.ts": 450,
   "src/main/dashboard/monitor-store.ts": 575,
-  "src/main/dashboard/project-chat-service.ts": 629,
+  "src/main/dashboard/project-chat-service.ts": 562,
   "src/main/dashboard/scheduler.ts": 546,
   "src/main/dashboard/slack-api-client.ts": 479,
   "src/main/dashboard/slack-poller.ts": 385,
