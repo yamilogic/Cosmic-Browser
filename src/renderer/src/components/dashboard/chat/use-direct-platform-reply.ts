@@ -60,6 +60,7 @@ export function useDirectPlatformReply({
       setMessages((prev) => [...prev, tempMsg])
       emitXomniSync({
         projectId,
+        scope: 'social',
         channelId: activeChannelId,
         sourceId: socialSource?.id,
         type: 'user-message',

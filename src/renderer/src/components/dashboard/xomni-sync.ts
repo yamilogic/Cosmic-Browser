@@ -14,6 +14,7 @@ export interface XomniSyncUserMessage {
 
 export interface XomniSyncEvent {
   projectId: string
+  scope?: 'xomni' | 'social'
   sourceId?: string
   channelId?: string
   type: 'user-message' | 'stream-chunk' | 'stream-done' | 'stream-error' | 'clear-chat'

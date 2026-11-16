@@ -328,7 +328,7 @@ export default function AgentChatPanel({
   const onChunk = useCallback(
     (event: { projectId: string; runId: string; chunk: string }): void => {
       if (event.projectId !== projectId) return
-      if (runIdRef.current && event.runId !== runIdRef.current) return
+      if (!runIdRef.current || event.runId !== runIdRef.current) return
       setStreaming(true)
       setStreamText((previous) => previous + event.chunk)
     },
@@ -345,7 +345,7 @@ export default function AgentChatPanel({
       stopped?: boolean
     }): void => {
       if (event.projectId !== projectId) return
-      if (runIdRef.current && event.runId !== runIdRef.current) return
+      if (!runIdRef.current || event.runId !== runIdRef.current) return
       completedRef.current.add(event.runId)
       runIdRef.current = null
       setStreaming(false)
@@ -381,7 +381,7 @@ export default function AgentChatPanel({
       retryable: boolean
     }): void => {
       if (event.projectId !== projectId) return
-      if (runIdRef.current && event.runId !== runIdRef.current) return
+      if (!runIdRef.current || event.runId !== runIdRef.current) return
       completedRef.current.add(event.runId)
       runIdRef.current = null
       setStreaming(false)
@@ -412,6 +412,13 @@ export default function AgentChatPanel({
   useEffect(() => {
     const unsub = subscribeXomniSync((event) => {
       if (event.projectId !== projectId) return
+      const currentScope = mode === 'social' ? 'social' : 'xomni'
+      if (event.scope && event.scope !== currentScope) return
+      if (currentScope === 'social') {
+        if (event.sourceId && socialSource?.id && event.sourceId !== socialSource.id) return
+        if (event.channelId && activeChannelId && event.channelId !== activeChannelId) return
+      }
+
       if (event.type === 'user-message' && event.payload) {
         const msg = event.payload as DisplayChatMessage
         setMessages((prev) => {
@@ -434,7 +441,7 @@ export default function AgentChatPanel({
       }
     })
     return () => unsub()
-  }, [projectId, scrollToBottom])
+  }, [projectId, mode, socialSource?.id, activeChannelId, scrollToBottom])
 
   // ---- A2A (Agent-to-Agent) Child Presence & Incoming Task Bus ----------
   useA2AAgentBus({
@@ -507,6 +514,7 @@ export default function AgentChatPanel({
       setMessages((previous) => [...previous, userMsg])
       emitXomniSync({
         projectId,
+        scope: mode === 'social' ? 'social' : 'xomni',
         channelId: activeChannelId ?? undefined,
         sourceId: socialSource?.id,
         type: 'user-message',
@@ -738,6 +746,7 @@ export default function AgentChatPanel({
       stickRef.current = true
       emitXomniSync({
         projectId,
+        scope: mode === 'social' ? 'social' : 'xomni',
         channelId: activeChannelId ?? undefined,
         sourceId: socialSource?.id,
         type: 'clear-chat'
