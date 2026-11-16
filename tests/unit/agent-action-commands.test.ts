@@ -201,11 +201,7 @@ describe('agent-action-commands tests', () => {
   })
 
   it('correctly handles /ask without colon in active channel', () => {
-    const action = detectAgentAction(
-      '/ask give me 10 anime names',
-      dummyProject,
-      'C_ACTIVE_123'
-    )
+    const action = detectAgentAction('/ask give me 10 anime names', dummyProject, 'C_ACTIVE_123')
     expect(action).not.toBeNull()
     expect(action?.type).toBe('chat_only_query')
     expect(action?.channelNameOrId).toBe('C_ACTIVE_123')

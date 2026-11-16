@@ -82,7 +82,7 @@ export const ProjectCardLogsModal: React.FC<ProjectCardLogsModalProps> = ({
     })
   }, [logs, selectedCategory, selectedLevel, searchQuery])
 
-  const handleClear = async () => {
+  const handleClear = async (): Promise<void> => {
     if (!projectId) return
     await window.api.logs.clearProjectLogs(projectId)
     setLogs([])
@@ -168,7 +168,8 @@ export const ProjectCardLogsModal: React.FC<ProjectCardLogsModalProps> = ({
                 </span>
               </div>
               <p style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 0 0' }}>
-                Ephemeral in-memory telemetry for rate limits, schedules, scrape cycles, AI auto-replies, and dispatches.
+                Ephemeral in-memory telemetry for rate limits, schedules, scrape cycles, AI
+                auto-replies, and dispatches.
               </p>
             </div>
           </div>
@@ -241,7 +242,9 @@ export const ProjectCardLogsModal: React.FC<ProjectCardLogsModalProps> = ({
                       ? '1px solid #a855f7'
                       : '1px solid rgba(255, 255, 255, 0.08)',
                   backgroundColor:
-                    selectedCategory === c.key ? 'rgba(168, 85, 247, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+                    selectedCategory === c.key
+                      ? 'rgba(168, 85, 247, 0.2)'
+                      : 'rgba(255, 255, 255, 0.03)',
                   color: selectedCategory === c.key ? '#f3e8ff' : '#94a3b8',
                   fontSize: 11.5,
                   cursor: 'pointer',
@@ -295,7 +298,16 @@ export const ProjectCardLogsModal: React.FC<ProjectCardLogsModalProps> = ({
           />
 
           {/* Auto-scroll toggle */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#94a3b8', cursor: 'pointer' }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 11,
+              color: '#94a3b8',
+              cursor: 'pointer'
+            }}
+          >
             <input
               type="checkbox"
               checked={autoScroll}
@@ -320,16 +332,14 @@ export const ProjectCardLogsModal: React.FC<ProjectCardLogsModalProps> = ({
           {filteredLogs.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
               <span style={{ fontSize: 32 }}>📜</span>
-              <p style={{ marginTop: 8 }}>No logs found for this project card in the last 15 minutes.</p>
+              <p style={{ marginTop: 8 }}>
+                No logs found for this project card in the last 15 minutes.
+              </p>
             </div>
           ) : (
             filteredLogs.map((entry) => {
               const levelColor =
-                entry.level === 'error'
-                  ? '#ef4444'
-                  : entry.level === 'warn'
-                    ? '#f59e0b'
-                    : '#38bdf8'
+                entry.level === 'error' ? '#ef4444' : entry.level === 'warn' ? '#f59e0b' : '#38bdf8'
               const timeStr = new Date(entry.ts).toLocaleTimeString()
 
               return (
@@ -346,9 +356,7 @@ export const ProjectCardLogsModal: React.FC<ProjectCardLogsModalProps> = ({
                     gap: 10
                   }}
                 >
-                  <span style={{ color: '#64748b', fontSize: 11, flexShrink: 0 }}>
-                    {timeStr}
-                  </span>
+                  <span style={{ color: '#64748b', fontSize: 11, flexShrink: 0 }}>{timeStr}</span>
                   <span
                     style={{
                       fontSize: 10,

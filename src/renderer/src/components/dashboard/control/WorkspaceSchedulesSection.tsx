@@ -122,9 +122,7 @@ export const WorkspaceSchedulesSection: React.FC<WorkspaceSchedulesSectionProps>
             borderTop: '1px solid rgba(255, 255, 255, 0.06)'
           }}
         >
-          <span style={{ fontSize: 13, color: '#cbd5e1', fontWeight: 500 }}>
-            Scrape Frequency:
-          </span>
+          <span style={{ fontSize: 13, color: '#cbd5e1', fontWeight: 500 }}>Scrape Frequency:</span>
           <select
             value={intervalMinutes}
             disabled={savingSchedule || !scheduleEnabled}

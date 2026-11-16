@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { mkdir, rm } from 'fs/promises'
 import { join } from 'path'
@@ -34,7 +35,10 @@ describe('A2A Task & Result Persistence in ProjectChatService', () => {
   })
 
   beforeEach(async () => {
-    tempDir = join(tmpdir(), `cosmic-a2a-test-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`)
+    tempDir = join(
+      tmpdir(),
+      `cosmic-a2a-test-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    )
     await mkdir(tempDir, { recursive: true })
     service = new ProjectChatService({
       rootDir: tempDir,

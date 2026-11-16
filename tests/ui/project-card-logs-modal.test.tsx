@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -95,9 +96,7 @@ describe('ProjectCardLogsModal UI', () => {
     expect(screen.getByText('Project Card Logs')).toBeTruthy()
     expect(screen.getByText('Alpha Workspace')).toBeTruthy()
     expect(screen.getByText('Sync poller schedule fired every 5m')).toBeTruthy()
-    expect(
-      screen.getByText('Slack API rate threshold reached, backing off 2500ms')
-    ).toBeTruthy()
+    expect(screen.getByText('Slack API rate threshold reached, backing off 2500ms')).toBeTruthy()
     expect(screen.getByText('Copilot query failed: context quota exceeded')).toBeTruthy()
     expect(
       screen.getByText((_content, element) => element?.textContent === 'Showing 3 of 3 entries')
@@ -123,12 +122,8 @@ describe('ProjectCardLogsModal UI', () => {
       fireEvent.click(throttleChip)
     })
 
-    expect(
-      screen.getByText('Slack API rate threshold reached, backing off 2500ms')
-    ).toBeTruthy()
-    expect(
-      screen.queryByText('Sync poller schedule fired every 5m')
-    ).toBeNull()
+    expect(screen.getByText('Slack API rate threshold reached, backing off 2500ms')).toBeTruthy()
+    expect(screen.queryByText('Sync poller schedule fired every 5m')).toBeNull()
   })
 
   it('filters logs by level selector', async () => {
@@ -173,9 +168,7 @@ describe('ProjectCardLogsModal UI', () => {
       fireEvent.change(searchInput, { target: { value: 'rate threshold' } })
     })
 
-    expect(
-      screen.getByText('Slack API rate threshold reached, backing off 2500ms')
-    ).toBeTruthy()
+    expect(screen.getByText('Slack API rate threshold reached, backing off 2500ms')).toBeTruthy()
     expect(screen.queryByText('Copilot query failed: context quota exceeded')).toBeNull()
   })
 
@@ -221,9 +214,7 @@ describe('ProjectCardLogsModal UI', () => {
       })
     })
 
-    expect(
-      screen.getByText('Direct API message posted to channel #general')
-    ).toBeTruthy()
+    expect(screen.getByText('Direct API message posted to channel #general')).toBeTruthy()
   })
 
   it('clears project logs when clear button is clicked', async () => {
@@ -246,7 +237,9 @@ describe('ProjectCardLogsModal UI', () => {
     })
 
     expect((window as any).api.logs.clearProjectLogs).toHaveBeenCalledWith(testProjectId)
-    expect(screen.getByText(/No logs found for this project card in the last 15 minutes/i)).toBeTruthy()
+    expect(
+      screen.getByText(/No logs found for this project card in the last 15 minutes/i)
+    ).toBeTruthy()
   })
 
   it('calls onClose when close button is clicked', async () => {

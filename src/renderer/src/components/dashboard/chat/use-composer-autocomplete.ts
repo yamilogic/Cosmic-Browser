@@ -1,7 +1,27 @@
-import { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import type { AutocompleteItem } from '../ComposerAutocompletePopover'
 
-export function useComposerAutocomplete() {
+export interface UseComposerAutocompleteReturn {
+  autocompleteTrigger: '@' | '#' | '/' | null
+  setAutocompleteTrigger: React.Dispatch<React.SetStateAction<'@' | '#' | '/' | null>>
+  autocompleteQuery: string
+  triggerPos: number
+  justSelectedRef: React.MutableRefObject<boolean>
+  handleDraftChange: (
+    text: string,
+    textarea: HTMLTextAreaElement | null,
+    setDraft: (t: string) => void
+  ) => void
+  handleSelectAutocomplete: (
+    item: AutocompleteItem,
+    textarea: HTMLTextAreaElement | null,
+    draft: string,
+    setDraft: (t: string) => void
+  ) => void
+  closeAutocomplete: () => void
+}
+
+export function useComposerAutocomplete(): UseComposerAutocompleteReturn {
   const [autocompleteTrigger, setAutocompleteTrigger] = useState<'@' | '#' | '/' | null>(null)
   const [autocompleteQuery, setAutocompleteQuery] = useState<string>('')
   const [triggerPos, setTriggerPos] = useState<number>(-1)

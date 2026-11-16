@@ -17,6 +17,11 @@ export interface UseDirectPlatformReplyParams {
   stickRef: React.MutableRefObject<boolean>
 }
 
+export interface UseDirectPlatformReplyReturn {
+  sendingReply: boolean
+  sendDirectPlatformReply: (textOverride?: string) => Promise<void>
+}
+
 export function useDirectPlatformReply({
   projectId,
   activeChannelId,
@@ -29,7 +34,7 @@ export function useDirectPlatformReply({
   setFailure,
   scrollToBottom,
   stickRef
-}: UseDirectPlatformReplyParams) {
+}: UseDirectPlatformReplyParams): UseDirectPlatformReplyReturn {
   const [sendingReply, setSendingReply] = useState(false)
 
   const sendDirectPlatformReply = useCallback(
