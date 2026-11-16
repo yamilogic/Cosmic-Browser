@@ -105,9 +105,9 @@ describe('StartPage Minimal Quotes & Logo Experience', () => {
     const refreshBtn = screen.getByTestId('cosmic-quote-refresh-btn')
     const quoteElement = screen.getByTestId('cosmic-quote-text')
 
-    // Cycle through quotes until "An Old Story" appears (there are 5 quotes)
+    // Cycle through quotes until "An Old Story" appears (there are 7 quotes)
     let found = false
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       if (quoteElement.textContent?.includes('In the rabbit and the turtle story')) {
         found = true
         break
@@ -121,5 +121,46 @@ describe('StartPage Minimal Quotes & Logo Experience', () => {
     expect(title.textContent).toBe('An Old Story')
     expect(quoteElement.textContent).toContain('In the rabbit and the turtle story, they all cheered for the turtle because he won')
     expect(quoteElement.textContent).toContain('So let me ask you — in your story, are you the turtle, the rabbit, or the one who set the race up and watched them both?')
+  })
+
+  it('renders "A beauty is not easy to pursue" quote when cycling', () => {
+    render(<StartPage onNavigate={vi.fn()} />)
+
+    const refreshBtn = screen.getByTestId('cosmic-quote-refresh-btn')
+    const quoteElement = screen.getByTestId('cosmic-quote-text')
+
+    let found = false
+    for (let i = 0; i < 7; i++) {
+      if (quoteElement.textContent?.includes('A beauty is not easy to pursue')) {
+        found = true
+        break
+      }
+      fireEvent.click(refreshBtn)
+    }
+
+    expect(found).toBe(true)
+    expect(quoteElement.textContent).toContain("A beauty is not easy to pursue. Only a naive person thinks of using love to conquer a beauty.")
+    expect(quoteElement.textContent).toContain('Know what is precious, guard it well, and let the rest follow the way of humanity.')
+  })
+
+  it('renders "Love is not easy to define" multiline quote when cycling', () => {
+    render(<StartPage onNavigate={vi.fn()} />)
+
+    const refreshBtn = screen.getByTestId('cosmic-quote-refresh-btn')
+    const quoteElement = screen.getByTestId('cosmic-quote-text')
+
+    let found = false
+    for (let i = 0; i < 7; i++) {
+      if (quoteElement.textContent?.includes('Love is not easy to define')) {
+        found = true
+        break
+      }
+      fireEvent.click(refreshBtn)
+    }
+
+    expect(found).toBe(true)
+    expect(quoteElement.textContent).toContain('Love is not easy to define, because love itself is pure.')
+    expect(quoteElement.textContent).toContain('Like a mother with a newborn')
+    expect(quoteElement.textContent).toContain('Not because love requires it, but because it is the only thing that feels right.')
   })
 })
